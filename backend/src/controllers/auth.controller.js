@@ -23,6 +23,7 @@ exports.login = asyncHandler(async (req, res) => {
     identifier: identifier || email || phone,
     password,
   });
+  await payments.refreshUserEntitlement(user);
   res.json({ token, user: user.toPublic() });
 });
 
@@ -57,6 +58,7 @@ exports.verifyOtp = asyncHandler(async (req, res) => {
   const phone = req.body.mobile || req.body.phone;
   const { otp, code, requestId, name } = req.body;
   const { user, token, isNew, profileComplete } = await auth.verifyOtp({ phone, otp, code, requestId, name });
+  if (!isNew) await payments.refreshUserEntitlement(user);
   res.json({ token, user: user.toPublic(), isNew, profileComplete });
 });
 
@@ -66,14 +68,26 @@ exports.verifyOtp = asyncHandler(async (req, res) => {
 exports.verifyMsg91Widget = asyncHandler(async (req, res) => {
   const { mobile, accessToken, name } = req.body;
   const { user, token, isNew, profileComplete } = await auth.verifyWidgetOtp({ mobile, accessToken, name });
+  if (!isNew) await payments.refreshUserEntitlement(user);
   res.json({ token, user: user.toPublic(), isNew, profileComplete });
 });
 
 // POST /api/auth/google  { idToken }  — verify Google ID token, find-or-create, return JWT
 exports.google = asyncHandler(async (req, res) => {
   const { idToken } = req.body;
-  const { user, token, isNew, profileComplete } = await auth.loginWithGoogle({ idToken });
-  res.json({ token, user: user.toPublic(), isNew, profileComplete });
+  try {
+    const { user, token, isNew, profileComplete } = await auth.loginWithGoogle({ idToken });
+    if (!isNew) await payments.refreshUserEntitlement(user);
+    res.json({ token, user: user.toPublic(), isNew, profileComplete });
+  } catch (error) {
+    console.error('[auth/google]', {
+      code: error?.code || null,
+      status: error?.status || 500,
+      message: error?.message || String(error),
+      tokenLen: typeof idToken === 'string' ? idToken.length : 0,
+    });
+    throw error;
+  }
 });
 
 // POST /api/auth/set-password  (protected)  { email?, password }

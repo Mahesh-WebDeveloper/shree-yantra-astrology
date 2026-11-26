@@ -1,5 +1,5 @@
 import React from 'react';
-import Svg, { Path, Circle, Rect, Polyline, Polygon, Line, G } from 'react-native-svg';
+import Svg, { Path, Circle, Rect, Polygon, Line } from 'react-native-svg';
 
 export interface IconProps {
   color: string;
@@ -10,45 +10,43 @@ export interface IconProps {
 
 const base = (size = 24) => ({ width: size, height: size, viewBox: '0 0 24 24' });
 
-export const HomeIcon = ({ color, size }: IconProps) => (
-  <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-    <Path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    <Polyline points="9 22 9 12 15 12 15 22" />
+export const HomeIcon = ({ color, size, fillOpacity = 0 }: IconProps) => (
+  <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M4 10.1 10.8 4a1.8 1.8 0 0 1 2.4 0l6.8 6.1v8.2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"
+      fill={color} fillOpacity={fillOpacity} />
+    <Path d="M9.5 20.3v-5.1a1.4 1.4 0 0 1 1.4-1.4h2.2a1.4 1.4 0 0 1 1.4 1.4v5.1" />
   </Svg>
 );
 
 export const ChoghadiyaIcon = ({ color, size, fillOpacity = 0.12 }: IconProps) => (
   <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-    <Circle cx={12} cy={12} r={8.5} fill={color} fillOpacity={fillOpacity} />
-    <Path d="M12 6.5v5.5l3.4 2" />
-    <Path d="M5.5 4.5 3.8 6.2M18.5 4.5l1.7 1.7" />
-    <Circle cx={12} cy={12} r={1.2} fill={color} />
+    <Circle cx={12} cy={12} r={8.3} fill={color} fillOpacity={fillOpacity} />
+    <Path d="M12 7.4v4.9l3 1.9M12 3.7v1M20.3 12h-1M12 20.3v-1M3.7 12h1" />
   </Svg>
 );
 
-export const KundliIcon = ({ color, size }: IconProps) => (
-  <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-    <Rect x={3.5} y={3.5} width={17} height={17} rx={1.2} />
-    <Path d="M3.5 12h17M12 3.5v17M3.5 3.5l17 17M20.5 3.5l-17 17" />
-    <Circle cx={12} cy={12} r={1.6} fill={color} />
+export const KundliIcon = ({ color, size, fillOpacity = 0 }: IconProps) => (
+  <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.45} strokeLinecap="round" strokeLinejoin="round">
+    <Rect x={3.4} y={3.4} width={17.2} height={17.2} rx={2} fill={color} fillOpacity={fillOpacity} />
+    <Path d="m12 3.4 8.6 8.6-8.6 8.6L3.4 12zM4.3 4.3l15.4 15.4m0-15.4L4.3 19.7" />
   </Svg>
 );
 
 export const LibraryIcon = ({ color, size, fillOpacity = 0.12 }: IconProps) => (
   <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
     <Path
-      d="M5 4.5c0-1 1-1.8 2.2-1.3L12 5.2l4.8-2c1.2-.5 2.2.3 2.2 1.3v14c0 .8-.8 1.3-1.5 1L12 17.3l-5.5 2.2c-.7.3-1.5-.2-1.5-1z"
+      d="M12 5.8C9.7 4 6.5 3.7 3.6 4.8v13.5c3-1.1 5.9-.7 8.4 1 2.5-1.7 5.4-2.1 8.4-1V4.8C17.5 3.7 14.3 4 12 5.8z"
       fill={color}
       fillOpacity={fillOpacity}
     />
-    <Path d="M12 5.2v12.1M8 7.5h1.8M14.2 7.5H16" />
+    <Path d="M12 5.8v13.5M6.7 8.3c1-.1 1.8.1 2.6.5m8-.5c-1-.1-1.8.1-2.6.5M6.7 11.5c1-.1 1.8.1 2.6.5m8-.5c-1-.1-1.8.1-2.6.5" />
   </Svg>
 );
 
-export const ProfileIcon = ({ color, size }: IconProps) => (
-  <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-    <Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-    <Circle cx={12} cy={7} r={4} />
+export const ProfileIcon = ({ color, size, fillOpacity = 0 }: IconProps) => (
+  <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round">
+    <Circle cx={12} cy={7.5} r={3.6} fill={color} fillOpacity={fillOpacity} />
+    <Path d="M4.7 19.6a7.5 7.5 0 0 1 14.6 0H4.7z" fill={color} fillOpacity={fillOpacity} />
   </Svg>
 );
 
@@ -67,9 +65,9 @@ export const BellIcon = ({ color, size }: IconProps) => (
 
 export const MenuIcon = ({ color, size }: IconProps) => (
   <Svg {...base(size)} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-    <Line x1={4} y1={7} x2={20} y2={7} />
-    <Line x1={4} y1={12} x2={20} y2={12} />
-    <Line x1={4} y1={17} x2={20} y2={17} />
+    <Line x1={4.5} y1={7} x2={19.5} y2={7} />
+    <Line x1={4.5} y1={12} x2={16.5} y2={12} />
+    <Line x1={4.5} y1={17} x2={19.5} y2={17} />
   </Svg>
 );
 

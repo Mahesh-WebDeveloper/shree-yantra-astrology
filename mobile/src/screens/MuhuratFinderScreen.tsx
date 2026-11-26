@@ -44,7 +44,7 @@ const fmtDob = (d: Date | null) => (d ? `${String(d.getDate()).padStart(2, '0')}
 // tappable field that opens a picker — same look as BirthDetailsScreen's PickerField
 function PickerField({ icon, label, value, onPress, theme, lang }: any) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.pf, { backgroundColor: theme.isDark ? 'rgba(0,0,0,0.55)' : '#fffdf7', borderColor: pressed ? theme.gold1 : (theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.30)') }]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.pf, { backgroundColor: theme.cardBg2, borderColor: pressed ? theme.gold1 : (theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.30)') }]}>
       <View style={styles.pfIcon}>{icon}</View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.pfLabel, { color: theme.goldText }]}>{label.toUpperCase()}</Text>
@@ -63,13 +63,15 @@ function parse12(t?: string) {
   if (ap === 'PM' && h < 12) h += 12; if (ap === 'AM' && h === 12) h = 0;
   return { h, m: mm };
 }
+const selectedTime = (item: MuhuratItem) => item.time.recommended ?? item.time.abhijit;
 function buildIcs(item: MuhuratItem, title: string, place: string) {
   const { d, m, y } = dmyParts(item.dmy);
-  const s = item.time.abhijit ? parse12(item.time.abhijit.start) : { h: 9, m: 0 };
-  const e = item.time.abhijit ? parse12(item.time.abhijit.end) : { h: 10, m: 0 };
+  const s = parse12(selectedTime(item)?.start);
+  const e = parse12(selectedTime(item)?.end);
+  if (!s || !e) throw new Error('Missing calendar window');
   const fmt = (hh: number, mm: number) => `${y}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ShreeYantra//Muhurat//EN', 'BEGIN:VEVENT',
-    `DTSTART:${fmt((s || { h: 9 }).h, (s || { m: 0 }).m)}`, `DTEND:${fmt((e || { h: 10 }).h, (e || { m: 0 }).m)}`,
+    `DTSTART;TZID=Asia/Kolkata:${fmt(s.h, s.m)}`, `DTEND;TZID=Asia/Kolkata:${fmt(e.h, e.m)}`,
     `SUMMARY:${title}`, `LOCATION:${place || ''}`, `DESCRIPTION:Shubh Muhurat (score ${item.score}/100)`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
 
@@ -89,7 +91,7 @@ function Detail({ item, lang, theme, onLight }: { item: MuhuratItem; lang: 'en' 
     { k: lang === 'hi' ? 'चंद्र राशि' : 'Moon Sign', v: L(item.moonSign) },
     ...(item.chandra ? [{ k: lang === 'hi' ? 'चंद्रबल' : 'Chandrabal', v: L(item.chandra.label), good: true }] : []),
     ...(item.tara ? [{ k: lang === 'hi' ? 'ताराबल' : 'Tara Bal', v: `${lang === 'hi' ? item.tara.hi : item.tara.en}`, good: true }] : []),
-    { k: lang === 'hi' ? 'चौघड़िया' : 'Choghadiya', v: item.flags.choghadiya || '—' },
+    { k: lang === 'hi' ? 'चौघड़िया' : 'Choghadiya', v: (lang === 'hi' ? ({ Labh: 'लाभ', Amrit: 'अमृत', Shubh: 'शुभ' } as Record<string,string>)[item.flags.choghadiya || ''] : item.flags.choghadiya) || '—' },
   ];
   return (
     <View style={{ marginTop: 12, gap: 12 }}>
@@ -99,13 +101,13 @@ function Detail({ item, lang, theme, onLight }: { item: MuhuratItem; lang: 'en' 
           {rows.map((r) => (
             <View key={r.k} style={[styles.pCell, { borderColor: border, backgroundColor: onLight ? 'rgba(255,255,255,0.5)' : (theme.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,253,247,0.85)') }]}>
               <Text style={[styles.pLabel, { color: muted }]}>{r.k}</Text>
-              <Text style={[styles.pValue, { color: r.good ? green : txt }]} numberOfLines={1}>{r.v}</Text>
+              <Text style={[styles.pValue, { color: r.good ? green : txt }]} >{r.v}</Text>
             </View>
           ))}
         </View>
       </View>
       <View>
-        <Text style={[styles.secH, { color: green }]}>{lang === 'hi' ? '✔ अच्छे कारण (Why)' : '✔ Good points (Why)'}</Text>
+        <Text style={[styles.secH, { color: green }]}>{lang === 'hi' ? 'अनुकूल संकेत' : '✔ Good points (Why)'}</Text>
         <View style={{ gap: 5 }}>
           {item.breakdown.filter((b) => b.ok && b.pts >= 5).map((b) => (
             <View key={b.key} style={styles.whyRow}>
@@ -116,10 +118,9 @@ function Detail({ item, lang, theme, onLight }: { item: MuhuratItem; lang: 'en' 
         </View>
       </View>
       <View>
-        <Text style={[styles.secH, { color: '#c67a5a' }]}>{lang === 'hi' ? '⛔ हटाई गई चीज़ें' : '⛔ Avoided'}</Text>
+        <Text style={[styles.secH, { color: '#c67a5a' }]}>{lang === 'hi' ? 'राहुकाल' : 'Rahu Kaal'}</Text>
         <Text style={[styles.avoidTxt, { color: muted }]}>
-          {lang === 'hi' ? 'राहुकाल हटाया · भद्रा नहीं · पंचक नहीं · दुर्मुहूर्त हटाया' : 'Rahu Kaal removed · No Bhadra · No Panchak · Durmuhurat removed'}
-          {item.time.rahuKaal ? `  (राहुकाल ${item.time.rahuKaal.start}–${item.time.rahuKaal.end})` : ''}
+          {item.time.rahuKaal ? `${item.time.rahuKaal.start} – ${item.time.rahuKaal.end}` : '—'}
         </Text>
       </View>
     </View>
@@ -134,14 +135,14 @@ function HeroBest({ item, lang, theme, expanded, onToggle, place, periodLabel }:
   const top = item.breakdown.filter((b: any) => b.ok && b.pts >= 5).slice(0, 6);
   return (
     <View style={styles.heroGlow}>
-      <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+      <LinearGradient colors={['#fff8e9', '#f4e4c6', '#e8cb96']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         {['✦', '✦', '✦'].map((s, i) => <Text key={i} style={[styles.spark, [{ top: 10, right: 14 }, { top: 40, right: 40, fontSize: 9 }, { bottom: 60, left: 16, fontSize: 8 }][i]]}>{s}</Text>)}
         <Text style={styles.heroCrown}>🏆 {periodLabel}</Text>
         {!!item.special && <View style={styles.heroSpecial}><Text style={styles.heroSpecialTxt}>⭐ {lang === 'hi' ? item.special.hi : item.special.en} — {lang === 'hi' ? 'खरीदारी के लिए अति शुभ' : 'best day to buy'}</Text></View>}
         {/* DATE = biggest */}
         <Text style={styles.heroDate}>{dateStr}</Text>
         <Text style={styles.heroWd}>{wd}</Text>
-        {!!item.time.abhijit && <Text style={styles.heroTime}>🕐 {item.time.abhijit.start} – {item.time.abhijit.end}</Text>}
+        {!!selectedTime(item) && <Text style={styles.heroTime}>🕐 {selectedTime(item)?.start} – {selectedTime(item)?.end}</Text>}
         {!!place && <Text style={styles.heroPlace} numberOfLines={1}>📍 {place}</Text>}
         {/* score block, explained */}
         <View style={styles.heroScoreBox}>
@@ -150,7 +151,7 @@ function HeroBest({ item, lang, theme, expanded, onToggle, place, periodLabel }:
           <Text style={styles.heroScoreNum}>{item.score}<Text style={styles.heroScoreMax}> / 100</Text>  ·  <Text style={styles.heroRating}>{lang === 'hi' ? item.rating.hi : item.rating.en}</Text></Text>
         </View>
         <View style={styles.heroWhy}>
-          {top.map((b: any) => <Text key={b.key} style={styles.heroChk} numberOfLines={1}>✔ {lang === 'hi' ? b.hi : b.en}</Text>)}
+          {top.map((b: any) => <Text key={b.key} style={styles.heroChk} >✔ {lang === 'hi' ? b.hi : b.en}</Text>)}
         </View>
         <Pressable onPress={() => { hTap(); ease(); onToggle(); }} style={styles.heroBtn}>
           <Text style={styles.heroBtnTxt}>{expanded ? (lang === 'hi' ? 'बंद करें ▲' : 'Close ▲') : (lang === 'hi' ? 'पूरी जानकारी देखें ▼' : 'View full details ▼')}</Text>
@@ -171,7 +172,7 @@ function RankCard({ item, rank, lang, theme, expanded, onToggle }: any) {
     <View style={[styles.rankCard, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.92)' }]}>
       <Pressable onPress={() => { hTap(); ease(); onToggle(); }} style={styles.rankTop}>
         <Text style={styles.rankMedal}>{medal}</Text>
-        <LinearGradient colors={item.score >= 92 ? ['#eab94f', '#9f6b16'] : ['#cdb079', '#7a5a24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.dateThumb}>
+        <LinearGradient colors={item.score >= 92 ? ['#583c16', '#362510'] : ['#49323c', '#30222c']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.dateThumb}>
           <Text style={styles.thumbDay}>{d}</Text>
           <Text style={styles.thumbMon}>{(lang === 'hi' ? MON_HI_SH : MON)[(m - 1) % 12]}</Text>
           <Text style={styles.thumbWd} numberOfLines={1}>{String(wd).slice(0, 3)}</Text>
@@ -180,7 +181,7 @@ function RankCard({ item, rank, lang, theme, expanded, onToggle }: any) {
           <View style={styles.rankHeadRow}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[styles.rankWd, { color: theme.text }]} numberOfLines={1}>{wd}{item.special ? <Text style={{ color: theme.gold1, fontFamily: fonts.interBold }}>  ⭐ {lang === 'hi' ? item.special.hi : item.special.en}</Text> : null}</Text>
-              <Text style={[styles.rankRating, { color: theme.gold2 }]} numberOfLines={1}>{lang === 'hi' ? item.rating.hi : item.rating.en}{item.time.abhijit ? ` · 🕐 ${item.time.abhijit.start}` : ''}</Text>
+              <Text style={[styles.rankRating, { color: theme.gold2 }]} numberOfLines={1}>{lang === 'hi' ? item.rating.hi : item.rating.en}{selectedTime(item) ? ` · 🕐 ${selectedTime(item)?.start}` : ''}</Text>
             </View>
             <View style={[styles.scorePill, { backgroundColor: item.score >= 92 ? 'rgba(62,199,122,0.14)' : 'rgba(233,184,80,0.16)', borderColor: item.score >= 92 ? '#3ec77a66' : theme.gold2 + '66' }]}>
               <Text style={[styles.scorePillNum, { color: item.score >= 92 ? (theme.isDark ? '#8fe0ad' : '#2c8a52') : theme.gold1 }]}>{item.score}</Text>
@@ -188,7 +189,7 @@ function RankCard({ item, rank, lang, theme, expanded, onToggle }: any) {
             </View>
           </View>
           <View style={styles.chipRow}>
-            {top.map((b: any) => <Text key={b.key} style={[styles.goodChip, { color: theme.isDark ? '#8fe0ad' : '#2c8a52', borderColor: '#3ec77a44' }]} numberOfLines={1}>✔ {lang === 'hi' ? b.hi.split('(')[0].split('—')[0].trim() : b.en.split('(')[0].split('—')[0].trim()}</Text>)}
+            {top.map((b: any) => <Text key={b.key} style={[styles.goodChip, { color: theme.isDark ? '#8fe0ad' : '#2c8a52', borderColor: '#3ec77a44' }]} >✔ {lang === 'hi' ? b.hi.split('(')[0].split('—')[0].trim() : b.en.split('(')[0].split('—')[0].trim()}</Text>)}
           </View>
         </View>
         <Text style={[styles.rankChevron, { color: theme.gold2 }]}>{expanded ? '▲' : '▼'}</Text>
@@ -226,6 +227,8 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   const [sel, setSel] = useState<'r3' | 'r6' | 'year' | number>('r3');
   const [birth1, setBirth1] = useState<any>({ dob: null, time: '', placeText: '', loc: null });
   const [birth2, setBirth2] = useState<any>({ dob: null, time: '', placeText: '', loc: null });
+  const [reportPlace, setReportPlace] = useState('');
+  const [reportPeriod, setReportPeriod] = useState('');
   const [result, setResult] = useState<MuhuratResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -256,10 +259,6 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
     });
   }, [lang]);
 
-  // accuracy meter — location only 88, +name 93, +birth 99
-  // Panchang factors are astronomically exact for ANY input; a mapped naam-rashi adds
-  // exact Chandrabal → name-based selection is treated as 100% accurate.
-  const accuracy = ((birth1.dob && (birth1.loc || birth1.placeText)) || (req.name !== 'none' && rashi)) ? 100 : 96;
   const birthPayload = (bv: any): MuhuratBirthInput | null => (bv?.dob ? { date: fmtDob(bv.dob), time: bv.time || undefined, place: bv.loc?.place || bv.placeText || undefined, lat: bv.loc?.lat, lng: bv.loc?.lng } : null);
 
   const periodLabel = useMemo(() => {
@@ -301,8 +300,11 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
         nameRashi: req.name !== 'none' ? rashi : null,
         birth: birthPayload(birth1), birth2: req.couple ? birthPayload(birth2) : null,
       });
+      setReportPlace(loc?.place || placeText.trim());
+      setReportPeriod(periodLabel);
       setResult(res);
-      if (!res.items.length && !res.target) setError(lang === 'hi' ? 'इस अवधि में कोई शुभ मुहूर्त नहीं मिला — आगे का महीना चुनें।' : 'No auspicious muhurat here — try a later month.');
+      if (res.skipped) setError(lang === 'hi' ? `इस खोज में ${res.skipped} दिन का पंचांग उपलब्ध नहीं था।` : `Panchang unavailable for ${res.skipped} days in this search.`);
+      else if (!res.items.length && !res.target) setError(lang === 'hi' ? 'इस अवधि में कोई शुभ मुहूर्त नहीं मिला — आगे का महीना चुनें।' : 'No auspicious muhurat here — try a later month.');
       // auto-scroll to the results so the user lands on them
       setTimeout(() => {
         const s = scrollRef.current;
@@ -319,8 +321,8 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   const askJyotishi = () => {
     hTap();
     const b = result?.best; const tg = result?.target;
-    const bStr = b ? `${b.dmy} (${b.weekday}, ${b.time.abhijit ? b.time.abhijit.start + '-' + b.time.abhijit.end : ''}, score ${b.score}/100)` : '';
-    const place = loc?.place || placeText || '';
+    const bStr = b ? `${b.dmy} (${b.weekday}, ${selectedTime(b) ? selectedTime(b)?.start + '-' + selectedTime(b)?.end : ''}, score ${b.score}/100)` : '';
+    const place = reportPlace;
     const q = lang === 'hi'
       ? `${catTitle} के लिए ${place} में मुहूर्त पूछना है। ऐप ने सर्वश्रेष्ठ दिन ${bStr} बताया है${tg ? `, और मेरी चुनी तारीख ${tg.dmy} ${tg.ok ? 'भी शुभ है' : 'शुभ नहीं है'}` : ''}. क्या यह सही है, इस दिन क्या ध्यान रखूँ, और कोई सरल उपाय बताइए?`
       : `I want a muhurat for ${catTitle} in ${place}. The app suggests the best day ${bStr}${tg ? `, and my chosen date ${tg.dmy} is ${tg.ok ? 'also good' : 'not auspicious'}` : ''}. Is this right, what should I keep in mind, and any simple remedy?`;
@@ -329,7 +331,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   const sharePdf = async () => {
     if (!result || busy) return; setBusy(true);
     try {
-      const html = buildMuhuratHtml(result, loc?.place || placeText || '');
+      const html = buildMuhuratHtml(result, reportPlace);
       const { uri } = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: catTitle, UTI: 'com.adobe.pdf' });
     } catch {} finally { setBusy(false); }
@@ -337,7 +339,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   const shareText = async () => {
     if (!result?.best) return;
     const b = result.best; const { d, m, y } = dmyParts(b.dmy);
-    const msg = `🏆 ${catTitle} — ${lang === 'hi' ? 'सर्वश्रेष्ठ मुहूर्त' : 'Best Muhurat'}\n📅 ${d} ${MON[(m - 1) % 12]} ${y} (${b.weekday})\n🕐 ${b.time.abhijit ? `${b.time.abhijit.start} – ${b.time.abhijit.end}` : ''}\n⭐ ${b.score}/100 ${b.rating.en}\n📍 ${loc?.place || placeText || ''}`;
+    const msg = `🏆 ${catTitle} — ${lang === 'hi' ? 'सर्वश्रेष्ठ मुहूर्त' : 'Best Muhurat'}\n📅 ${d} ${MON[(m - 1) % 12]} ${y} (${b.weekday})\n🕐 ${selectedTime(b) ? `${selectedTime(b)?.start} – ${selectedTime(b)?.end}` : ''}\n⭐ ${b.score}/100 ${lang === 'hi' ? b.rating.hi : b.rating.en}\n📍 ${reportPlace}`;
     try { await Share.share({ message: msg }); } catch {}
   };
   // Open the calendar DIRECTLY with the event pre-filled (Google Calendar template
@@ -347,20 +349,21 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
     try {
       const p2 = (n: number) => (n < 10 ? '0' : '') + n;
       const { d, m, y } = dmyParts(b.dmy);
-      const s = (b.time.abhijit ? parse12(b.time.abhijit.start) : null) || { h: 9, m: 0 };
-      const e = (b.time.abhijit ? parse12(b.time.abhijit.end) : null) || { h: 10, m: 0 };
+      const s = parse12(selectedTime(b)?.start);
+      const e = parse12(selectedTime(b)?.end);
+      if (!s || !e) return;
       const stamp = (hh: number, mm: number) => `${y}${p2(m)}${p2(d)}T${p2(hh)}${p2(mm)}00`;
       const url = `https://calendar.google.com/calendar/render?action=TEMPLATE`
         + `&text=${encodeURIComponent(`${catTitle} ${lang === 'hi' ? 'मुहूर्त' : 'Muhurat'}`)}`
-        + `&dates=${stamp(s.h, s.m)}/${stamp(e.h, e.m)}`
+        + `&ctz=Asia%2FKolkata&dates=${stamp(s.h, s.m)}/${stamp(e.h, e.m)}`
         + `&details=${encodeURIComponent(`${lang === 'hi' ? 'शुभ मुहूर्त' : 'Shubh Muhurat'} — ${b.score}/100`)}`
-        + `&location=${encodeURIComponent(loc?.place || placeText || '')}`;
+        + `&location=${encodeURIComponent(reportPlace)}`;
       // Open the calendar directly. Don't gate on canOpenURL — on Android 11+ it
       // returns false for https due to package visibility, wrongly forcing the .ics path.
       try {
         await Linking.openURL(url);
       } catch {
-        const ics = buildIcs(b, `${catTitle} Muhurat`, loc?.place || placeText || '');
+        const ics = buildIcs(b, `${catTitle} Muhurat`, reportPlace);
         const uri = `${FileSystem.cacheDirectory}muhurat.ics`;
         await FileSystem.writeAsStringAsync(uri, ics, { encoding: FileSystem.EncodingType.UTF8 });
         if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'text/calendar', dialogTitle: lang === 'hi' ? 'कैलेंडर में जोड़ें' : 'Add to Calendar' });
@@ -371,17 +374,17 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   return (
     <Page title={catTitle} onBack={() => { hTap(); navigation.goBack(); }} scrollRef={scrollRef}>
       {/* compact category header (small) */}
-      <LinearGradient colors={cat?.colors || ['#eab94f', '#9f6b16']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.catHero}>
+      <LinearGradient colors={['#24141e', '#49301d', '#352619']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.catHero}>
         <Text style={styles.catEmoji}>{cat?.emoji || '🕉'}</Text>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.catName} numberOfLines={1}>{catTitle}</Text>
-          <Text style={styles.catBlurb} numberOfLines={1}>{lang === 'hi' ? cat?.blurb.hi : cat?.blurb.en}</Text>
+          <Text style={styles.catBlurb}>{lang === 'hi' ? cat?.blurb.hi : cat?.blurb.en}</Text>
         </View>
       </LinearGradient>
 
       {/* form */}
       <View style={styles.form}>
-        <BirthPlaceField label={lang === 'hi' ? 'स्थान (कहाँ कार्य होगा) *' : 'Location (where the event is) *'} value={placeText} onChangeText={setPlaceText}
+        <BirthPlaceField label={lang === 'hi' ? 'स्थान (कहाँ कार्य होगा) *' : 'Location (where the event is) *'} value={placeText} onChangeText={v => { setPlaceText(v); setLoc(null); }}
           onSelect={(it: LocationSuggestion | null) => setLoc(it ? { place: it.description, lat: it.lat ?? undefined, lng: it.lng ?? undefined } : null)}
           placeholder={lang === 'hi' ? 'शहर / गाँव' : 'City / village'} />
 
@@ -434,17 +437,6 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
             {/* always-open headline */}
             <Text style={[styles.advTitle, { color: theme.gold1 }]}>{req.name !== 'none' ? (lang === 'hi' ? '🙏 नाम से मुहूर्त देखें' : '🙏 See Muhurat by Name') : (lang === 'hi' ? '🙏 जन्म विवरण से मुहूर्त देखें' : '🙏 See Muhurat by Birth Details')}</Text>
             <Text style={[styles.advSub, { color: theme.textMuted }]}>{req.birth === 'required' ? (lang === 'hi' ? 'सटीक मुहूर्त हेतु जन्म विवरण भरें' : 'Fill birth details for an accurate muhurat') : (lang === 'hi' ? 'वैकल्पिक — अधिक सटीकता के लिए' : 'Optional — for higher accuracy')}</Text>
-            {/* accuracy meter */}
-            <View style={styles.accWrap}>
-              <View style={styles.accHead}>
-                <Text style={[styles.accLabel, { color: theme.textMuted }]}>{lang === 'hi' ? 'सटीकता' : 'Accuracy'}</Text>
-                <Text style={[styles.accVal, { color: theme.gold1 }]}>{accuracy}%</Text>
-              </View>
-              <View style={[styles.accTrack, { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.16)' : 'rgba(154,107,22,0.14)' }]}>
-                <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.accFill, { width: `${accuracy}%` }]} />
-              </View>
-              <Text style={[styles.accNote, { color: theme.textMuted }]}>{lang === 'hi' ? 'पंचांग गणना हमेशा 100% सटीक है। नाम से चंद्रबल भी सटीक जुड़ता है; जन्म विवरण ताराबल भी जोड़ देता है।' : 'The panchang is always 100% exact. Your name adds accurate Chandrabal; birth details also add Tara Bal.'}</Text>
-            </View>
             {/* always visible — no collapse */}
             <View style={{ gap: 14, marginTop: 12 }}>
               {req.name !== 'none' && (
@@ -460,7 +452,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
         )}
 
         <Pressable onPress={loading ? undefined : onFind} style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1, marginTop: 2 }]}>
-          <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.findBtn}>
+          <LinearGradient colors={['#fff8e9', '#f4e4c6', '#e8cb96']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.findBtn}>
             <Text style={styles.findBtnTxt}>{loading ? (lang === 'hi' ? 'गणना हो रही है…' : 'Calculating…') : (lang === 'hi' ? '🔍 शुभ मुहूर्त खोजें' : '🔍 Find Best Muhurat')}</Text>
             <Text style={styles.findBtnSub}>{lang === 'hi' ? 'पंचांग आधारित सटीक गणना' : 'Panchang-based precise calculation'}</Text>
           </LinearGradient>
@@ -478,14 +470,14 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
       {!!result && !loading && (!!result.best || !!result.target) && (
         <View style={{ marginTop: 16 }} onLayout={(e) => { resultsY.current = e.nativeEvent.layout.y; }}>
           {/* plain-language intro for everyone */}
-          <Text style={[styles.introLine, { color: theme.textSoft }]}>{lang === 'hi' ? '✨ नीचे आपके लिए सबसे शुभ दिन दिए हैं — सबसे ऊपर वाला सबसे अच्छा है। किसी भी दिन पर टैप करके पूरी जानकारी देखें।' : '✨ Below are the most auspicious days for you — the top one is best. Tap any day for full details.'}</Text>
+          <Text style={[styles.introLine, { color: theme.textSoft }]}>{lang === 'hi' ? 'समय और चयन का कारण देखने के लिए कोई दिन चुनें।' : '✨ Below are the most auspicious days for you — the top one is best. Tap any day for full details.'}</Text>
 
           {/* the user's CHOSEN date */}
           {!!result.target && (
             <View style={{ marginBottom: 6 }}>
               <Text style={[styles.sectionH, { color: theme.goldText, marginTop: 2 }]}>{lang === 'hi' ? '📌 आपकी चुनी तारीख' : '📌 Your chosen date'}</Text>
               {result.target.ok ? (
-                <HeroBest item={result.target} lang={lang} theme={theme} place={loc?.place || placeText} periodLabel={lang === 'hi' ? 'आपकी चुनी तारीख शुभ है' : 'Your chosen date is auspicious'} expanded={open === result.target.dmy} onToggle={() => setOpen(open === result.target!.dmy ? null : result.target!.dmy)} />
+                <HeroBest item={result.target} lang={lang} theme={theme} place={reportPlace} periodLabel={lang === 'hi' ? 'आपकी चुनी तारीख शुभ है' : 'Your chosen date is auspicious'} expanded={open === result.target.dmy} onToggle={() => setOpen(open === result.target!.dmy ? null : result.target!.dmy)} />
               ) : (
                 <View style={[styles.targetBad, { borderColor: '#e0a92e88', backgroundColor: theme.isDark ? 'rgba(224,169,46,0.10)' : 'rgba(224,169,46,0.12)' }]}>
                   <Text style={[styles.targetBadDate, { color: theme.text }]}>{(() => { const p = dmyParts(result.target.dmy); return `${p.d} ${(lang === 'hi' ? MON_HI : MON_FULL)[(p.m - 1) % 12]} ${p.y}`; })()} · {lang === 'hi' ? (result.target.weekdayHi || WD_HI[result.target.weekday] || result.target.weekday) : result.target.weekday}</Text>
@@ -500,7 +492,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
           <View style={[styles.conf, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(62,199,122,0.06)' : 'rgba(62,199,122,0.08)' }]}>
             <Text style={[styles.confH, { color: theme.isDark ? '#8fe0ad' : '#2c8a52' }]}>{lang === 'hi' ? 'इनसे गणना की गई' : 'Calculated using'}</Text>
             <View style={styles.confChips}>
-              {['Panchang', 'Astronomy Engine', 'Lahiri Ayanamsa', 'Chandrabal', 'Tara Bal', 'Choghadiya', 'Rahu Kaal', 'Bhadra', 'Panchak'].map((t) => (
+              {[lang === 'hi' ? 'पंचांग' : 'Panchang', ...(result.best?.time.recommended ? [lang === 'hi' ? 'चौघड़िया' : 'Choghadiya'] : []), ...(result.best?.chandra ? [lang === 'hi' ? 'चंद्रबल' : 'Chandrabal'] : []), ...(result.best?.tara ? [lang === 'hi' ? 'ताराबल' : 'Tara Bal'] : [])].map((t) => (
                 <Text key={t} style={[styles.confTag, { color: theme.textSoft, borderColor: theme.cardBorder }]}>✔ {t}</Text>
               ))}
             </View>
@@ -509,7 +501,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
           {!!result.best && (!result.target || result.target.dmy !== result.best.dmy) && (
             <View style={{ marginTop: 14 }}>
               {!!result.target && <Text style={[styles.sectionH, { color: theme.goldText }]}>{lang === 'hi' ? '🏆 इस अवधि का सर्वश्रेष्ठ दिन' : '🏆 Best day in this range'}</Text>}
-              <HeroBest item={result.best} lang={lang} theme={theme} place={loc?.place || placeText} periodLabel={pickedDate ? (lang === 'hi' ? `आज से ${fmtDob(pickedDate)} तक सर्वश्रेष्ठ` : `Best up to ${fmtDob(pickedDate)}`) : periodLabel} expanded={open === result.best.dmy} onToggle={() => setOpen(open === result.best!.dmy ? null : result.best!.dmy)} />
+              <HeroBest item={result.best} lang={lang} theme={theme} place={reportPlace} periodLabel={reportPeriod} expanded={open === result.best.dmy} onToggle={() => setOpen(open === result.best!.dmy ? null : result.best!.dmy)} />
             </View>
           )}
 
@@ -564,7 +556,7 @@ const styles = StyleSheet.create({
   catHero: { borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, overflow: 'hidden' },
   catEmoji: { fontSize: 26 },
   catName: { fontFamily: fonts.playfairBold, fontSize: 17, color: '#fff8ec' },
-  catBlurb: { fontFamily: fonts.inter, fontSize: 11.5, color: 'rgba(255,248,236,0.9)', marginTop: 1 },
+  catBlurb: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 19, color: 'rgba(255,248,236,0.9)', marginTop: 1 },
 
   form: { marginTop: 15, gap: 15 },
   label: { fontFamily: fonts.interSemi, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 8 },

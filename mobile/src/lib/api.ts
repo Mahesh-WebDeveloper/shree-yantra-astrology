@@ -1,3 +1,5 @@
+import * as Application from 'expo-application';
+import { Platform } from 'react-native';
 /**
  * Backend API client — RN app sirf isi layer se backend se baat karta hai.
  *
@@ -10,10 +12,9 @@ import { beginNetworkActivity, type NetworkActivityMeta } from './networkActivit
 import { correlationHeaders, lastRequestIdFromResponse } from './correlation';
 import { track } from './analytics';
 
-// Production: set EXPO_PUBLIC_API_URL (https) in the build env / app.config / EAS secrets.
-// Dev fallback: LAN IP for Expo Go on a phone (localhost won't reach the PC from the device).
-const DEV_API = 'http://192.168.0.235:4000';
-export const API_BASE = (process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? DEV_API : '')).replace(/\/$/, '');
+// Production live backend VPS (Hostinger with HTTPS):
+const LIVE_API = 'https://api.shreeyantraastrology.com';
+export const API_BASE = (process.env.EXPO_PUBLIC_API_URL || LIVE_API).replace(/\/$/, '');
 
 // every network call gets a hard timeout so a hung backend never spins a loader forever
 // Default timeout for ALL API calls. VedAstro-backed endpoints + heavy days (many
@@ -35,6 +36,7 @@ function timeoutForPath(path: string, explicit?: number): number {
 
 function activityForPath(path: string): NetworkActivityMeta | null {
   const clean = path.split('?')[0];
+  if (clean === '/api/auth/session') return null;
   if (clean.includes('/locations/search') || clean.includes('/locations/resolve')) return null;
   // primary:true = heavy, user-awaited initial load → full cosmic loader.
   // primary absent = background/secondary fetch → only a subtle non-blocking top bar.
@@ -116,6 +118,7 @@ function retryCountForPath(path: string, method: string) {
 }
 
 async function requestJson<T>(path: string, makeRequest: () => Promise<Response>, retries: number): Promise<T> {
+  const sessionAtStart = getAuthToken();
   let lastError: any = null;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
@@ -131,7 +134,7 @@ async function requestJson<T>(path: string, makeRequest: () => Promise<Response>
         track('api_error', path, { status: res.status, code, requestId });
         // SESSION_REVOKED = doosre device par login | AUTH_INVALID = account delete/blocked
         // dono me is device ka session mar chuka hai → force logout
-        if (res.status === 401 && (code === 'SESSION_REVOKED' || code === 'AUTH_INVALID')) onSessionRevoked?.();
+        if (sessionAtStart && sessionAtStart === getAuthToken() && res.status === 401 && (code === 'SESSION_REVOKED' || code === 'AUTH_INVALID')) onSessionRevoked?.();
         if (res.status === 402 && code === 'SUBSCRIPTION_REQUIRED') onSubscriptionRequired?.();
         throw createApiError(message, retryable, res.status, code);
       }
@@ -149,14 +152,22 @@ async function requestJson<T>(path: string, makeRequest: () => Promise<Response>
 }
 
 async function fetchT(url: string, options: RequestInit = {}, timeoutMs: number = REQUEST_TIMEOUT_MS): Promise<Response> {
-  const ctrl = new AbortController();
-  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  const doFetch = async (targetUrl: string, limitMs: number) => {
+    const ctrl = new AbortController();
+    const id = setTimeout(() => ctrl.abort(), limitMs);
+    try {
+      return await fetch(targetUrl, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(id);
+    }
+  };
+
   try {
-    return await fetch(url, { ...options, signal: ctrl.signal });
-  } catch (e: any) {
-    throw normalizeFetchError(e);
-  } finally {
-    clearTimeout(id);
+    // Respect the endpoint budget. A slow AI response is not a DNS failure;
+    // replaying it against another origin creates duplicate generation.
+    return await doFetch(url, timeoutMs);
+  } catch (err: any) {
+    throw normalizeFetchError(err);
   }
 }
 
@@ -258,12 +269,12 @@ export function setSessionRevokedHandler(fn: (() => void) | null) { onSessionRev
 let onSubscriptionRequired: (() => void) | null = null;
 export function setSubscriptionRequiredHandler(fn: (() => void) | null) { onSubscriptionRequired = fn; }
 
-async function post<T>(path: string, body: any, method: 'POST' | 'PUT' | 'PATCH' = 'POST', timeoutMs?: number): Promise<T> {
-  const endActivity = beginNetworkActivity(activityForPath(path));
+async function post<T>(path: string, body: any, method: 'POST' | 'PUT' | 'PATCH' = 'POST', timeoutMs?: number, background = false): Promise<T> {
+  const endActivity = beginNetworkActivity(background ? null : activityForPath(path));
   try {
     return await requestJson<T>(path, async () => fetchT(`${API_BASE}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(await requestHeaders()) },
+      headers: { 'Content-Type': 'application/json', ...(await requestHeaders()), ...(path === '/api/payments/subscriptions' ? await checkoutDeviceHeaders() : {}) },
       body: JSON.stringify(body),
     }, timeoutForPath(path, timeoutMs)), retryCountForPath(path, method));
   } finally {
@@ -274,7 +285,7 @@ async function post<T>(path: string, body: any, method: 'POST' | 'PUT' | 'PATCH'
 async function get<T>(path: string): Promise<T> {
   const endActivity = beginNetworkActivity(activityForPath(path));
   try {
-    return await requestJson<T>(path, async () => fetchT(`${API_BASE}${path}`, { headers: await requestHeaders() }), retryCountForPath(path, 'GET'));
+    return await requestJson<T>(path, async () => fetchT(`${API_BASE}${path}`, { headers: { ...await requestHeaders(), ...(path === '/api/payments/subscription' ? await checkoutDeviceHeaders() : {}) } }), retryCountForPath(path, 'GET'));
   } finally {
     endActivity();
   }
@@ -320,6 +331,7 @@ export interface AuthUser {
   interests: string[];
   profile: { dob?: string; tob?: string; tz?: string; place?: string; lat?: number; lng?: number; gender?: string; avatar?: string };
   plan: 'free' | 'premium';
+  access?: { active: boolean; source: 'none' | 'manual' | 'trial' | 'paid'; expiresAt: string | null };
   subscription?: PaymentSubscriptionStatus | null;
   createdAt?: string;
 }
@@ -331,6 +343,7 @@ export const registerUser = (input: { name: string; email?: string; phone?: stri
   post<AuthResponse>('/api/auth/register', input);
 export const loginUser = (input: { identifier: string; password: string }) =>
   post<AuthResponse>('/api/auth/login', input);
+export const checkSession = () => get<{active: boolean}>('/api/auth/session');
 export const getMe = () => get<{ user: AuthUser }>('/api/auth/me');
 
 // Razorpay subscription. All prices and entitlement decisions come from the server.
@@ -350,15 +363,19 @@ export interface PaymentSubscriptionStatus {
 export interface PaymentConfig {
   enabled: boolean;
   provider: 'razorpay';
+  keyId?: string;
   currency: 'INR';
   trialAmountPaise: number;
   trialDays: number;
   monthlyAmountPaise: number;
+  sandbox?: boolean;
+  mock?: boolean;
 }
 export interface PaymentCheckoutSession {
   alreadyEntitled: boolean;
   subscription?: PaymentSubscriptionStatus;
   keyId?: string;
+  orderId?: string;
   providerSubscriptionId?: string;
   currency?: 'INR';
   trialAmountPaise?: number;
@@ -368,14 +385,28 @@ export interface PaymentCheckoutSession {
   initialPeriodType?: 'trial' | 'paid';
   startsAt?: string;
   authorizationExpiresAt?: string;
+  sandbox?: boolean;
+  mock?: boolean;
 }
 export interface SubscriptionResponse { user: AuthUser; subscription: PaymentSubscriptionStatus }
 export const getPaymentConfig = () => get<PaymentConfig>('/api/payments/config');
+export const createRazorpayOrder = (input?: { amount?: number; currency?: string; receipt?: string }) =>
+  post<{ order_id: string; amount: number; currency: string; key_id: string }>('/api/create-order', input || {});
+export const verifyRazorpayPayment = (input: {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}) => post<{ success: boolean; message: string; user?: AuthUser; subscription?: PaymentSubscriptionStatus }>('/api/verify-payment', input);
+async function checkoutDeviceHeaders(): Promise<Record<string,string>> {
+  const id = Platform.OS === 'android' ? Application.getAndroidId() : Platform.OS === 'ios' ? await Application.getIosIdForVendorAsync() : null;
+  return id ? { 'X-Trial-Device': Platform.OS + ':' + id } : {};
+}
 export const createPaymentSubscription = () => post<PaymentCheckoutSession>('/api/payments/subscriptions', {});
 export const verifyPaymentSubscription = (input: {
   razorpay_payment_id: string;
-  razorpay_subscription_id: string;
-  razorpay_signature: string;
+  razorpay_subscription_id?: string;
+  razorpay_order_id?: string;
+  razorpay_signature?: string;
 }) => post<SubscriptionResponse>('/api/payments/subscriptions/verify', input);
 export const getPaymentSubscription = () => get<SubscriptionResponse>('/api/payments/subscription');
 export const cancelPaymentSubscription = () => post<SubscriptionResponse>('/api/payments/subscription/cancel', {});
@@ -435,6 +466,57 @@ export const resolveLocation = (input: Partial<LocationSuggestion> & { query?: s
 
 // profile pic — server par relative path store hota hai; display ke liye full URL chahiye
 export const avatarUrl = (p?: string | null) => (p ? (/^https?:\/\//i.test(p) ? p : `${API_BASE}${p}`) : null);
+export type PalmPhotoPoint = { x: number; y: number };
+export interface PalmReadingResult {
+  status: 'complete' | 'retake'; version: string; hand: 'left' | 'right'; lang: 'en' | 'hi';
+  notice: string; summary?: string; overview?: string; message?: string; issue?: string; photoRotation?: number; orientationDetected?: boolean;
+  needs_second_photo?: boolean;
+  retake_tip?: string;
+  detected_hand?: 'left' | 'right';
+  header?: { title: string; badges: string[]; personality_overview: string; observation?: string };
+  detailed_predictions?: { id: string; title: string; score: number; prediction: string; observation?: string }[];
+  is_valid_palm?: boolean;
+  error_message?: string;
+  hand_summary?: { title: string; overview?: string; badges: string[] };
+  top_simple_summary?: { nature: string; career_money: string; family_relationships: string; health_energy: string };
+  career_and_job?: { score: number | null; current_potential: string; future_prediction: string; best_fields: string[] };
+  marriage_and_love?: { score: number | null; love_style: string; marriage_prediction: string };
+  lines_analysis?: { line_name: string; visual_observation: string; meaning: string }[];
+  life_aspects?: { category: string; score: number | null; prediction: string }[];
+  simple_summary?: string[];
+  guidance?: { topic: string; advice: string }[];
+  scanDetails?: PalmPhotoPoint[][];
+  lines: { id: string; title: string; location: string; visibility: 'clear' | 'unclear'; pattern: string; observation: string; interpretation: string | null; sourceId: string | null; topic?: string; guidance?: string | null; readingText?: string; trace?: PalmPhotoPoint[] }[];
+  sources: { id: string; title: string; url: string; scope: string }[];
+}
+export interface PalmAvailability {
+  available: boolean; provider: 'openai' | 'gemini' | 'groq'; consentVersion: string; version: string; maxBytes: number;
+  restriction?: 'PALM_DOB_REQUIRED' | 'PALM_ADULTS_ONLY';
+}
+export const getPalmAvailability = () => get<PalmAvailability>('/api/ai/palm-reading/status');
+export async function readPalmPhoto(input: { firstPhoto?: { uri: string; mimeType: string }; uri: string; mimeType: string; consentVersion: string; hand: 'left' | 'right'; lang: 'en' | 'hi' }, signal: AbortSignal): Promise<PalmReadingResult> {
+  const form = new FormData();
+  const ext = input.mimeType === 'image/png' ? 'png' : input.mimeType === 'image/webp' ? 'webp' : 'jpg';
+  form.append('palm', { uri: input.uri, name: `palm.${ext}`, type: input.mimeType } as any);
+  if (input.firstPhoto) form.append('firstPalm', { uri: input.firstPhoto.uri, name: 'first-palm.jpg', type: input.firstPhoto.mimeType } as any);
+  form.append('hand', input.hand);
+  form.append('lang', input.lang);
+  form.append('consent', 'true');
+  form.append('consentVersion', input.consentVersion);
+  const ctrl = new AbortController();
+  const abort = () => ctrl.abort();
+  if (signal.aborted) abort();
+  signal.addEventListener('abort', abort, { once: true });
+  const timer = setTimeout(abort, 115000);
+  try {
+    const headers = await requestHeaders();
+    // One request, no automatic upload retry or full-screen app loader. Keep timeout through JSON parsing.
+    return await requestJson<PalmReadingResult>('/api/ai/palm-reading', () => fetch(`${API_BASE}/api/ai/palm-reading?lang=${input.lang}`, {
+      method: 'POST', headers, body: form, signal: ctrl.signal,
+    }), 0);
+  } catch (error) { throw normalizeFetchError(error); }
+  finally { clearTimeout(timer); signal.removeEventListener('abort', abort); }
+}
 export const removeAvatarApi = () => del<{ user: AuthUser }>('/api/profile/avatar');
 export async function uploadAvatar(uri: string): Promise<{ user: AuthUser; avatar: string }> {
   const name = uri.split('/').pop() || 'avatar.jpg';
@@ -610,8 +692,8 @@ function normalizeActivePanchang(p: PanchangResponse, input: { date?: string; tz
     },
   };
 }
-export const getPanchang = async (input: { place?: string; lat?: number; lng?: number; date?: string; tz?: string }) =>
-  normalizeActivePanchang(await post<PanchangResponse>('/api/panchang', input), input);
+export const getPanchang = async (input: { place?: string; lat?: number; lng?: number; date?: string; tz?: string }, options: { background?: boolean } = {}) =>
+  normalizeActivePanchang(await post<PanchangResponse>('/api/panchang', input, 'POST', undefined, options.background), input);
 
 // ── Shubh Muhurat (auspicious timing finder) ──
 export interface MuhuratRequires { name: 'none' | 'optional' | 'required'; birth: 'none' | 'optional' | 'required'; couple: boolean }
@@ -645,7 +727,7 @@ export interface MuhuratItem {
   breakdown: MuhuratBreakdown[];
   chandra?: { house: number; label: Bi } | null;
   tara?: { en: string; hi: string; label: Bi } | null;
-  time: { abhijit: MuhuratWindow | null; brahma?: MuhuratWindow | null; windows: MuhuratWindow[]; rahuKaal: { start: string; end: string } | null };
+  time: { recommended?: MuhuratWindow; abhijit: MuhuratWindow | null; brahma?: MuhuratWindow | null; windows: MuhuratWindow[]; rahuKaal: { start: string; end: string } | null };
   flags: { rahuKaal: string; durmuhurat: string; bhadra: boolean; panchak: boolean; choghadiya: string | null };
   special?: Bi | null; // festival buy-day badge (Dhanteras / Pushya / Akshaya Tritiya)
   sunrise: string;
@@ -659,6 +741,7 @@ export interface MuhuratResult {
   nameRashi?: string | null;
   janmaNakshatra?: number | null;
   scanned: number;
+  skipped?: number;
   best: MuhuratItem | null;
   target?: MuhuratItem | null;   // the user's chosen date (scored even if not auspicious)
   items: MuhuratItem[];
@@ -687,6 +770,7 @@ export interface PanchangFestivalDay {
     guidance?: { en: string; hi: string };
     why?: { en: string; hi: string };
     aarti?: { en: string; hi: string };
+    dateConfidence?: string;
   };
 }
 export interface PanchangFestivalsResponse {
@@ -697,9 +781,35 @@ export interface PanchangFestivalsResponse {
   errors?: { date: string; error: string }[];
 }
 export const getPanchangFestivals = (input: { place?: string; lat?: number; lng?: number; date?: string; tz?: string; days?: number }) =>
-  post<PanchangFestivalsResponse>('/api/panchang/festivals', input);
+  post<PanchangFestivalsResponse>('/api/panchang/festivals', input, 'POST', undefined, true);
+
+export interface EclipseClock {
+  utc: string;
+  date: string;
+  time: string;
+  zone: string;
+}
+type EclipseKind = 'total' | 'partial' | 'annular' | 'penumbral' | 'hybrid';
+export interface EclipseEvent {
+  type: 'solar' | 'lunar';
+  globalKind: EclipseKind;
+  localKind: EclipseKind | null;
+  visible: boolean;
+  date: string;
+  globalMaximum: EclipseClock;
+  contacts: { start: EclipseClock; maximum: EclipseClock; end: EclipseClock } | null;
+  sutak: { start: EclipseClock; end: EclipseClock } | null;
+}
+export interface PanchangEclipseResponse {
+  timeZone: string;
+  solar: EclipseEvent;
+  lunar: EclipseEvent;
+}
+export const getPanchangEclipses = (input: { place: string } | { lat: number; lng: number }) =>
+  post<PanchangEclipseResponse>('/api/panchang/eclipses', input, 'POST', undefined, true);
+
 export const searchPanchangFestivals = (input: { place?: string; lat?: number; lng?: number; date?: string; tz?: string; query: string; years?: number }) =>
-  post<PanchangFestivalsResponse>('/api/panchang/festival-search', input);
+  post<PanchangFestivalsResponse>('/api/panchang/festival-search', input, 'POST', undefined, true);
 // The whole festival/vrat catalog — bilingual names + aliases, NO dates and NO location.
 // Fetched once and cached so the app can search it locally (instantly); the dates for the
 // matches still come from the engine via searchPanchangFestivals.
@@ -754,7 +864,7 @@ export const getPanchangFestivalDetail = (input: {
   query?: string;
   lang?: 'en' | 'hi';
   ai?: boolean;
-}) => post<PanchangFestivalDetail>('/api/panchang/festival-detail', input);
+}) => post<PanchangFestivalDetail>('/api/panchang/festival-detail', input, 'POST', undefined, true);
 
 // ── AI (Gemini) — VedAstro data + user info se generate ──
 export interface DailyPrediction {
@@ -808,8 +918,21 @@ export interface DailyPrediction {
   };
   contextForChat?: Record<string, any>;
 }
-export const getDailyPrediction = (input: KundliInput & { name?: string }) =>
-  post<DailyPrediction>('/api/ai/daily-prediction', { ...input, lang: apiLang });
+export type RashifalPeriod = 'daily' | 'week' | 'month' | 'year';
+export interface PersonalRashifal {
+  headline: string; badges: string[]; top_hook: string; moonSign: string; start: string; end: string;
+  lucky_strip: { color: string; number: string; best_time: string };
+  special_warning: { message: string };
+  categories: { id: string; title: string; anchor?: { planet: string; natalSign: string; transitSign: string }; score: number; prediction: string; action_tip: string }[];
+  dos_and_donts: { dos: string[]; donts: string[] };
+  remedy: { title: string; steps: string; mantra: string; mantra_count: string };
+  auspicious_dates: string[]; period_breakdown: { period: string; summary: string }[];
+}
+export const getPersonalRashifal = (period: RashifalPeriod) =>
+  post<PersonalRashifal>('/api/ai/personal-rashifal', { period, lang: apiLang }, 'POST', 150000, true);
+
+export const getDailyPrediction = (input: KundliInput & { name?: string }, options: { background?: boolean } = {}) =>
+  post<DailyPrediction>('/api/ai/daily-prediction', { ...input, lang: apiLang }, 'POST', undefined, options.background);
 
 // ── weekly / monthly / yearly rashifal ──
 export type PredPeriod = 'week' | 'month' | 'year';
@@ -1379,6 +1502,11 @@ export interface NameNumerology {
   supporting?: number[];
 }
 export interface NameItem {
+  rashi?: string | null;
+  nakshatra?: string | null;
+  styleTag?: string;
+  numerologyNote?: string;
+  shubhtaNote?: string;
   name: string;
   nameHi?: string | null;
   meaning: string;

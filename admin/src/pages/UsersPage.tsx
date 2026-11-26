@@ -24,6 +24,7 @@ import { assetUrl } from '@/api/assets'
 import { queryKeys, useStats, useUsers } from '@/api/queries'
 import type { User } from '@/api/types'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { ExportPdfButton } from '@/components/ExportPdfButton'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/DataState'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
@@ -47,6 +48,8 @@ import {
   type StatusFilter,
 } from '@/lib/usersPage'
 import { formatDate } from '@/lib/utils'
+import { fetchAllUsers } from '@/lib/reportData'
+import { exportUsersReport } from '@/lib/reportBuilders'
 import { useAuth } from '@/store/AuthContext'
 
 type ViewMode = 'cards' | 'table'
@@ -143,6 +146,33 @@ export default function UsersPage() {
   const pagination = users.data?.pagination
   const rowOffset = pagination ? (pagination.page - 1) * pagination.limit : 0
 
+  const filtersLabel = [
+    search ? `search "${search}"` : '',
+    planFilter,
+    roleFilter,
+    statusFilter,
+  ].filter(Boolean).join(', ')
+
+  const exportUsers = async () => {
+    const [freshStats, all] = await Promise.all([
+      endpoints.stats(),
+      fetchAllUsers({
+        search: search || undefined,
+        plan: planFilter || undefined,
+        role: roleFilter || undefined,
+        status: statusFilter || undefined,
+        sort: `${sortField}:${sortDir}`,
+      }),
+    ])
+    exportUsersReport({
+      stats: freshStats,
+      users: all.items,
+      totalMatched: all.total,
+      truncated: all.truncated,
+      filtersLabel: filtersLabel || undefined,
+    })
+  }
+
   const selectableOnPage = rows.filter((user) => canBulkSelect(user, selfId))
   const allPageSelected = selectableOnPage.length > 0 && selectableOnPage.every((user) => selectedIds.has(userId(user)))
 
@@ -196,6 +226,7 @@ export default function UsersPage() {
       <PageHeader
         title="Users"
         description="Search, filter, sort and manage all app accounts — open any user for full profile, activity & billing."
+        action={<ExportPdfButton label="Export PDF" generate={exportUsers} />}
       />
 
       {stats.data ? (

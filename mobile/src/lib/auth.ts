@@ -47,7 +47,7 @@ export async function clearAuth() {
   setAuthToken(null);
   await secureDelete(TOKEN_KEY);
   await secureDelete(LEGACY_PREMIUM_KEY);
-  await AsyncStorage.removeItem(USER_KEY);
+  await AsyncStorage.multiRemove([USER_KEY, PROFILE_KEY]);
   if (prev?.id) await AsyncStorage.removeItem(`sy.chat.${prev.id}`).catch(() => {});
   await clearUserData(); // agle user ko pichle user ke jaap/bookmarks na dikhein
 }
@@ -78,6 +78,22 @@ export function isProfileComplete(user: AuthUser | null): boolean {
   return !!(user?.name && p?.dob && p?.tob && (p?.place || (p?.lat != null && p?.lng != null)));
 }
 
+export function routeAfterSignIn(user: AuthUser | null): 'BirthDetails' | 'Main' | 'Subscribe' {
+  if (!isProfileComplete(user)) return 'BirthDetails';
+  return hasPremiumAccess(user) ? 'Main' : 'Subscribe';
+}
+
+export function hasPremiumAccess(user: AuthUser | null): boolean {
+  if (!user) return false;
+  if (user.access) {
+    return user.access.active && (!user.access.expiresAt || new Date(user.access.expiresAt).getTime() > Date.now());
+  }
+  // Older cached users do not have the access field. Their paid mirror is a
+  // fallback only while the server refresh is unavailable.
+  return user.plan === 'premium' && user.subscription?.entitlementActive === true
+    && !!user.subscription.accessUntil && new Date(user.subscription.accessUntil).getTime() > Date.now();
+}
+
 /**
  * Where the app should open on launch — resumes the onboarding at the right step so an
  * abandoned flow can't slip into Home as the placeholder "Friend" user, and the paywall
@@ -102,7 +118,8 @@ export async function getStartRoute(): Promise<'LanguageSelect' | 'Subscribe' | 
     //   network error (offline) → FAIL-OPEN: cached user se chalne do, warna offline
     //   user bina wajah logout ho jaayega.
     let fresh: AuthUser | null = null;
-    const SESSION_CHECK_MS = 6000; // slow network par splash na atke
+    const cached = await getStoredUser();
+    const SESSION_CHECK_MS = cached ? 1500 : 6000; // slow network par splash na atke
     try {
       const check = getMe();
       check.catch(() => {}); // race ke baad bhi unhandled rejection na ho
@@ -128,12 +145,10 @@ export async function getStartRoute(): Promise<'LanguageSelect' | 'Subscribe' | 
     // jaap counts / bookmarks / progress server se pull (background — splash na roke)
     syncUserData().catch(() => {});
 
-    // Cached device state is not proof of payment. Paid content unlocks only when
-    // /auth/me returns a fresh, active server entitlement.
-    const user = fresh;
-    const subscribed = user?.plan === 'premium' && user.subscription?.entitlementActive === true;
-    if (!subscribed) return 'Subscribe';
-    return isProfileComplete(user) ? 'Main' : 'BirthDetails';
+    // A valid cached access record avoids a paywall flash during slow startup.
+    // Premium API routes still validate the entitlement on the server.
+    const user = fresh || cached;
+    return routeAfterSignIn(user);
   } catch {
     return 'LanguageSelect';
   }

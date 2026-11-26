@@ -61,11 +61,14 @@ async function run() {
 
   await mongoose.connect(env.mongoUri);
   console.log('Mongo connected — importing Hanuman Chalisa…');
-  await VedaText.deleteMany({ veda: 'hanuman-chalisa' });
-  await VedaText.create({
-    veda: 'hanuman-chalisa', book: 1, bookName: 'Hanuman Chalisa',
-    section: 1, sectionName: 'Hanuman Chalisa', verseCount: verses.length, hindiReady: true, verses,
-  });
+  await VedaText.findOneAndReplace(
+    { veda: 'hanuman-chalisa', book: 1, section: 1 },
+    {
+      veda: 'hanuman-chalisa', book: 1, bookName: 'Hanuman Chalisa',
+      section: 1, sectionName: 'Hanuman Chalisa', verseCount: verses.length, hindiReady: false, verses,
+    },
+    { upsert: true, new: true, runValidators: true },
+  );
   console.log(`Done. Hanuman Chalisa imported — ${verses.length} verses (2 doha + 40 chaupai + 1 doha).`);
   await mongoose.disconnect();
 }

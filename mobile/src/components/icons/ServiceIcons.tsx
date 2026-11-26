@@ -8,12 +8,18 @@ import Svg, { Path, Circle, Line, Rect, Polyline, Ellipse, G } from 'react-nativ
  */
 export type ServiceIconName =
   | 'zodiac' | 'milan' | 'calendar' | 'clock' | 'name' | 'orbit'
-  | 'gem' | 'timeline' | 'book' | 'kundli' | 'scroll' | 'star' | 'vastu';
+  | 'gem' | 'timeline' | 'book' | 'kundli' | 'scroll' | 'star' | 'vastu' | 'palm';
 
 export function ServiceIcon({ name, color, size = 26 }: { name: ServiceIconName; color: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 1.7, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
+      {name === 'palm' && (
+        <G {...p}>
+          <Path d="M7 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-3 0-5-1.5-6.5-4L3 12.5a1.5 1.5 0 0 1 2-2z" />
+          <Path d="M10 14c2-1 4-1 6 0M9 17c2 0 3 1 3 3" />
+        </G>
+      )}
       {name === 'zodiac' && (
         <G {...p}>
           <Circle cx={12} cy={12} r={4.2} />

@@ -7,17 +7,8 @@
 export type Strength = 'solid' | 'soft' | 'plain';
 
 export interface ChartPlanet {
-  /** short label drawn inside the diamond chart (Su, Mo, …) */
   abbr: string;
-  /** chart-space coords in the 0–200 viewBox */
-  x: number;
-  y: number;
-}
-
-export interface HouseLabel {
-  n: number;
-  x: number;
-  y: number;
+  house: number;
 }
 
 export interface PlanetRow {
@@ -55,34 +46,14 @@ export const TABS: Tab[] = [
   { key: 'dosha', label: 'DOSHA' },
 ];
 
-/** House numbers 1–12 — standard North-Indian layout: 4 diamonds (1,4,7,10) + 8
- *  corner triangles, every house in its OWN region. Number sits in the upper part of
- *  each region; planets render just below it (see toChartPlanetsBySign), so nothing
- *  overlaps or hides in the centre (the old layout crammed 9–12 at the middle). */
-export const HOUSES: HouseLabel[] = [
-  { n: 1, x: 100, y: 40 },   // top diamond
-  { n: 2, x: 52, y: 28 },    // top-left triangle
-  { n: 3, x: 28, y: 54 },    // left-top triangle
-  { n: 4, x: 52, y: 92 },    // left diamond
-  { n: 5, x: 28, y: 142 },   // left-bottom triangle
-  { n: 6, x: 52, y: 168 },   // bottom-left triangle
-  { n: 7, x: 100, y: 128 },  // bottom diamond
-  { n: 8, x: 148, y: 168 },  // bottom-right triangle
-  { n: 9, x: 172, y: 142 },  // right-bottom triangle
-  { n: 10, x: 148, y: 92 },  // right diamond
-  { n: 11, x: 172, y: 54 },  // right-top triangle
-  { n: 12, x: 148, y: 28 },  // top-right triangle
-];
-
-/** Planet glyphs placed within the chart. */
 export const CHART_PLANETS: ChartPlanet[] = [
-  { abbr: 'Su', x: 100, y: 58 },
-  { abbr: 'Mo', x: 55, y: 68 },
-  { abbr: 'Ma', x: 45, y: 110 },
-  { abbr: 'Me', x: 80, y: 96 },
-  { abbr: 'Ve', x: 155, y: 110 },
-  { abbr: 'Ju', x: 145, y: 68 },
-  { abbr: 'Sa', x: 120, y: 96 },
+  { abbr: 'Su', house: 1 },
+  { abbr: 'Mo', house: 4 },
+  { abbr: 'Ma', house: 4 },
+  { abbr: 'Me', house: 4 },
+  { abbr: 'Ve', house: 10 },
+  { abbr: 'Ju', house: 10 },
+  { abbr: 'Sa', house: 10 },
 ];
 
 export const KEY_INSIGHT =

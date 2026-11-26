@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#000000"
+      "backgroundColor": "#151016"
     },
     "assetBundlePatterns": [
       "assets/**/*"
@@ -25,10 +25,6 @@
       "googleServicesFile": "./google-services.json",
       "usesCleartextTraffic": true,
       "allowBackup": true,
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#4a0c10"
-      },
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
@@ -58,17 +54,17 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#000000",
+          "backgroundColor": "#151016",
           "image": "./assets/splash.png",
-          "imageWidth": 200
+          "imageWidth": 168
         }
       ],
       "expo-asset",
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Shree Yantra to access your photos to set a profile picture.",
-          "cameraPermission": "Allow Shree Yantra to access your camera to take a profile picture."
+          "photosPermission": "Allow Shree Yantra to use photos you choose for your profile or palm analysis.",
+          "cameraPermission": "Allow Shree Yantra to take profile pictures and palm photos you choose to analyse."
         }
       ],
       "expo-audio",

@@ -9,6 +9,7 @@
 // Client jab bhi mobile+OTP ya Google maange — sirf naya provider function add karna,
 // model nahi badalna.
 const mongoose = require('mongoose');
+const { getPremiumAccess, isPaidPremiumActive } = require('../lib/premiumAccess');
 
 const profileSchema = new mongoose.Schema(
   {
@@ -36,6 +37,19 @@ const subscriptionMirrorSchema = new mongoose.Schema(
     currentPeriodEnd: Date,
     nextChargeAt: Date,
     accessUntil: Date,
+  },
+  { _id: false }
+);
+
+const manualPremiumSchema = new mongoose.Schema(
+  {
+    enabled: { type: Boolean, default: false },
+    expiresAt: Date,
+    note: { type: String, maxlength: 300 },
+    grantedAt: Date,
+    grantedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    revokedAt: Date,
+    revokedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { _id: false }
 );
@@ -73,6 +87,7 @@ const userSchema = new mongoose.Schema(
     // subscription mirror (payment se update hoga)
     plan: { type: String, enum: ['free', 'premium'], default: 'free' },
     subscription: { type: subscriptionMirrorSchema, default: undefined },
+    manualPremium: { type: manualPremiumSchema, default: undefined },
 
     // admin dashboard access + moderation
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
@@ -92,6 +107,18 @@ const userSchema = new mongoose.Schema(
 
 // safe public shape — kabhi passwordHash/social ids client ko na jaaye
 userSchema.methods.toPublic = function () {
+  const access = getPremiumAccess(this);
+  // Installed APKs from before manual grants read subscription.entitlementActive
+  // on launch. Project the complimentary grant into that legacy response shape;
+  // keep the real Razorpay subscription and billing records unchanged.
+  const subscription = access.source === 'manual' && !isPaidPremiumActive(this)
+    ? {
+      provider: 'manual', status: 'complimentary', entitlementActive: true,
+      accessUntil: access.expiresAt || new Date('2099-12-31T23:59:59.000Z'),
+      nextChargeAt: null, trialEndsAt: null, currentPeriodEnd: null,
+      cancelAtCycleEnd: false,
+    }
+    : this.subscription || null;
   return {
     id: this._id,
     name: this.name,
@@ -103,8 +130,9 @@ userSchema.methods.toPublic = function () {
     phoneVerifiedAt: this.phoneVerifiedAt || null,
     interests: this.interests,
     profile: this.profile || {},
-    plan: this.plan,
-    subscription: this.subscription || null,
+    plan: access.active ? 'premium' : 'free',
+    access,
+    subscription,
     role: this.role,
     blocked: !!this.blocked,
     createdAt: this.createdAt,

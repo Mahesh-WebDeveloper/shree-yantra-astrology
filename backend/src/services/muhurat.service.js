@@ -5,7 +5,8 @@
 // ("Why this muhurat"), plus name-based Chandrabal and (with birth) Tara Bal.
 // 100% deterministic — only verified panchang facts are judged.
 
-const { getPanchang } = require('./vedastro.service');
+const eph = require('../utils/localEphemeris');
+const { getPanchang, computePanchangElements } = require('./vedastro.service');
 const { CATEGORY_BY_KEY } = require('../data/muhuratRules');
 
 const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
@@ -53,26 +54,36 @@ function isPanchak(p) {
   if (n === 23 && Number(pada) >= 3) return true;
   return false;
 }
+const minutes = time => {
+    const match = /^(1[0-2]|[1-9]|0[1-9]):([0-5]\d) (AM|PM)$/i.exec(time || '');
+    return match ? (+match[1] % 12 + (match[3].toUpperCase() === 'PM' ? 12 : 0)) * 60 + +match[2] : NaN;
+  };
+
 function timeWindows(p) {
   const ausp = (p.auspicious || []).filter((x) => x && x.start && x.end);
   const abhijit = ausp.find((x) => /abhijit/i.test(x.name));
-  const brahma = ausp.find((x) => /brahma/i.test(x.name));
-  const rahu = (p.inauspicious || []).find((x) => /rahu/i.test(x.name)) || null;
-  return {
-    abhijit: abhijit ? { name: abhijit.name, start: abhijit.start, end: abhijit.end } : null,
-    brahma: brahma ? { start: brahma.start, end: brahma.end } : null,
-    windows: ausp.map((x) => ({ name: x.name, start: x.start, end: x.end })),
-    rahuKaal: rahu ? { start: rahu.start, end: rahu.end } : null,
-  };
+  const blocked = p.inauspicious || [];
+  const rahu = blocked.find(x => /rahu/i.test(x.name));
+  if (!rahu || blocked.some(x => !(minutes(x.start) < minutes(x.end)))) return null;
+  const windows = (p.dayChoghadiya || []).filter(w => w.quality === 'Good' &&
+    minutes(w.start) >= (p.currentTime?.minutesFromMidnight ?? 0) && minutes(w.end) > minutes(w.start) &&
+    !blocked.some(x => minutes(w.start) < minutes(x.end) && minutes(x.start) < minutes(w.end)));
+  if (!windows.length) return null;
+  // Prefer the overlap between Abhijit and a verified good Choghadiya.
+  const overlap = abhijit && windows.find(w => minutes(w.start) < minutes(abhijit.end) && minutes(abhijit.start) < minutes(w.end));
+  const intersection = overlap ? { name: abhijit.name,
+    start: minutes(overlap.start) > minutes(abhijit.start) ? overlap.start : abhijit.start,
+    end: minutes(overlap.end) < minutes(abhijit.end) ? overlap.end : abhijit.end } : null;
+  return windows.map(w => ({
+    recommended: w === overlap ? intersection : w, abhijit: w === overlap ? intersection : null,
+    windows: [w === overlap ? intersection : w], rahuKaal: rahu, choghadiya: w.name,
+  }));
 }
 
 // ── composite 0-100 scoring with a per-factor breakdown ──
 // Festival days that are traditionally the BEST for buying (vehicle/gold/electronics
 // /property), regardless of the ordinary tithi/nakshatra score. Dhanteras date is
 // verified (Dhanteras 2026 = 06/11/2026). Add more verified dates over time.
-const SPECIAL_BUY_DATES = {
-  '06/11/2026': { en: 'Dhanteras', hi: 'धनतेरस' },
-};
 function isAkshayaTritiya(p) {
   const masa = p.masa && p.masa.amanta && p.masa.amanta.en;
   return masa === 'Vaishakha' && p.tithi && /shukla/i.test(p.tithi.paksha) && p.tithi.name === 'Tritiya';
@@ -87,7 +98,7 @@ function pushyaSpecial(p) {
   return { en: 'Pushya Nakshatra', hi: 'पुष्य नक्षत्र' };
 }
 
-function scoreDay(p, rule, ctx, dmy) {
+function scoreWindow(p, rule, ctx, tw) {
   // hard rejects first
   if (rule.avoidBhadra && (p.bhadra || (p.karana && p.karana.isBhadra))) return { ok: false, reject: { en: 'Bhadra active', hi: 'भद्रा सक्रिय' } };
   const tnum = inPakshaTithi(p.tithi && p.tithi.num);
@@ -151,10 +162,10 @@ function scoreDay(p, rule, ctx, dmy) {
   if (tara) add('tarabal', `${tara.en} Tara (good)`, `${tara.hi} तारा (शुभ)`, 10, 10);
 
   // Rahu-Kaal excluded (5), Bhadra absent (5), Panchak absent (5), Abhijit window (5)
-  const tw = timeWindows(p);
+  if (!tw) return { ok: false, reject: { hi: 'जाँचा हुआ शुभ समय उपलब्ध नहीं है', en: 'No verified daytime window available' } };
   add('rahukaal', 'Rahu Kaal excluded', 'राहुकाल हटाया', 5, 5);
-  add('bhadra', 'No Bhadra', 'भद्रा नहीं', 5, 5);
-  add('panchak', 'No Panchak', 'पंचक नहीं', 5, 5);
+  if (!p.bhadra && !p.karana?.isBhadra) add('bhadra', 'No Bhadra', 'भद्रा नहीं', 5, 5);
+  if (!isPanchak(p)) add('panchak', 'No Panchak', 'पंचक नहीं', 5, 5);
   add('window', tw.abhijit ? 'Abhijit Muhurat available' : 'Daytime window', tw.abhijit ? 'अभिजीत मुहूर्त उपलब्ध' : 'दिन का शुभ समय', tw.abhijit ? 5 : 3, 5);
 
   let score = applicable > 0 ? Math.round((got / applicable) * 1000) / 10 : 0;
@@ -163,7 +174,7 @@ function scoreDay(p, rule, ctx, dmy) {
   // buy on (Dhanteras, Akshaya Tritiya, Guru/Ravi Pushya), so surface them at the top.
   let special = null;
   if (rule.purchase) {
-    special = (dmy && SPECIAL_BUY_DATES[dmy]) || pushyaSpecial(p) || (isAkshayaTritiya(p) ? { en: 'Akshaya Tritiya', hi: 'अक्षय तृतीया' } : null);
+    special = ((p.observances || []).some(o => o.id === 'dhanteras' || o.key === 'dhanteras') ? { en: 'Dhanteras', hi: 'धनतेरस' } : null) || pushyaSpecial(p) || (isAkshayaTritiya(p) ? { en: 'Akshaya Tritiya', hi: 'अक्षय तृतीया' } : null);
     if (special) {
       br.push({ key: 'special', en: `${special.en} — highly auspicious for buying`, hi: `${special.hi} — खरीदारी के लिए अति शुभ`, pts: 15, max: 15, ok: true });
       score = Math.min(100, Math.max(score, 97));
@@ -172,12 +183,39 @@ function scoreDay(p, rule, ctx, dmy) {
   return { ok: true, score, breakdown: br, chandra, chandraLabel, tara, time: tw, vaarGood, special };
 }
 
-async function janmaNakshatraFrom(birth) {
-  if (!birth || !(birth.date && (birth.place || (birth.lat != null && birth.lng != null)))) return null;
-  try {
-    const p = await getPanchang({ place: birth.place, lat: birth.lat, lng: birth.lng, date: birth.date, tz: birth.tz || '+05:30', includeTransitions: false, includeMoonTimes: false });
-    return (p.nakshatra && p.nakshatra.num) || null;
-  } catch (_) { return null; }
+function instantOn(dmy, minute, tz) {
+  const [d, m, y] = dmy.split('/').map(Number);
+  return new Date(Date.UTC(y, m - 1, d) + (minute - eph.parseTzMin(tz)) * 60000);
+}
+
+function scoreDay(day, rule, ctx, dmy, tz) {
+  let best = null;
+  let rejection = { ok: false, reject: { hi: 'अनुकूल समय नहीं मिला', en: 'No suitable daytime window found' } };
+  const at = minute => {
+    const instant = instantOn(dmy, minute, tz);
+    const moon = eph.siderealLon('Moon', instant);
+    const limbs = computePanchangElements(eph.siderealLon('Sun', instant), moon);
+    return { ...day, ...limbs, moon: { sign: SIGNS[Math.floor(moon / 30)] }, bhadra: limbs.karana.isBhadra };
+  };
+  // Only recommend windows whose scored factors remain stable through the interval.
+  const signature = p => [p.tithi.num, p.nakshatra.num, p.nakshatra.pada, p.karana.name, p.yoga.num, p.moon.sign].join('|');
+  for (const tw of timeWindows(day) || []) {
+    const p = at(minutes(tw.recommended.start));
+    if (signature(p) !== signature(at(minutes(tw.recommended.end) - 0.001))) continue;
+    const score = scoreWindow(p, rule, ctx, tw);
+    if (!score.ok) { rejection = score; continue; }
+    if (!best || score.score > best.score) best = { ...score, panchang: p };
+  }
+  return best || rejection;
+}
+
+function janmaNakshatraFrom(birth) {
+  if (!birth?.date || !birth.time) return null;
+  const m = /^(\d{1,2}):([0-5]\d)\s*(AM|PM)?$/i.exec(birth.time.trim());
+  if (!m || +m[1] > (m[3] ? 12 : 23) || (m[3] && !+m[1])) return null;
+  const hour = m[3] ? +m[1] % 12 + (m[3].toUpperCase() === 'PM' ? 12 : 0) : +m[1];
+  const moon = eph.siderealLon('Moon', instantOn(birth.date, hour * 60 + +m[2], birth.tz || '+05:30'));
+  return Math.floor(moon / (360 / 27)) + 1;
 }
 
 function ratingLabel(score) {
@@ -200,7 +238,7 @@ function mkItem(p, dmy, s) {
     chandra: s.chandra != null ? { house: s.chandra, label: s.chandraLabel } : null,
     tara: s.tara ? { en: s.tara.en, hi: s.tara.hi, label: { en: 'Excellent', hi: 'उत्तम' } } : null,
     time: s.time,
-    flags: { rahuKaal: 'removed', durmuhurat: 'removed', bhadra: false, panchak: false, choghadiya: s.time.abhijit ? 'Abhijit' : null },
+    flags: { rahuKaal: 'removed', durmuhurat: 'unchecked', bhadra: !!(p.bhadra || p.karana?.isBhadra), panchak: isPanchak(p), choghadiya: s.time.choghadiya },
     special: s.special || null,
     sunrise: p.sunrise, sunset: p.sunset, ok: true,
   };
@@ -218,7 +256,7 @@ async function findMuhurat({ category, fromDate, months = 3, place, lat, lng, tz
   if (toDate) {
     const [ed, em, ey] = String(toDate).split('/').map(Number);
     const end = new Date(ey, em - 1, ed); end.setHours(0, 0, 0, 0);
-    days = Math.max(1, Math.min(186, Math.round((end - start) / 86400000) + 1));
+    days = Math.max(1, Math.min(366, Math.round((end - start) / 86400000) + 1));
   } else {
     days = Math.max(20, Math.min(186, Math.round(Number(months) * 31) || 93));
   }
@@ -232,18 +270,21 @@ async function findMuhurat({ category, fromDate, months = 3, place, lat, lng, tz
   };
 
   const results = [];
+  let scanned = 0;
   const cur = new Date(start);
   for (let i = 0; i < days; i += 1) {
     const dmy = toDMY(cur);
     try {
       const p = await getPanchang({ place, lat, lng, date: dmy, tz, includeTransitions: false, includeMoonTimes: false });
-      const s = scoreDay(p, rule, ctx, dmy);
-      if (s.ok) results.push(mkItem(p, dmy, s));
+      const s = scoreDay(p, rule, ctx, dmy, tz);
+      scanned++;
+      if (s.ok) results.push(mkItem(s.panchang, dmy, s));
     } catch (_) { /* skip */ }
     cur.setDate(cur.getDate() + 1);
     await wait(3);
   }
 
+  if (!scanned) throw Object.assign(new Error('Panchang unavailable for this range'), { status: 503 });
   const dateKey = (x) => Number(x.dmy.split('/').reverse().join(''));
   // Special buy-days (Dhanteras / Guru-Ravi Pushya / Akshaya Tritiya) are ALWAYS kept
   // and shown first (soonest first) for purchase categories — the days people actually
@@ -259,8 +300,8 @@ async function findMuhurat({ category, fromDate, months = 3, place, lat, lng, tz
   if (targetDate) {
     try {
       const p = await getPanchang({ place, lat, lng, date: targetDate, tz, includeTransitions: false, includeMoonTimes: false });
-      const s = scoreDay(p, rule, ctx, targetDate);
-      target = s.ok ? mkItem(p, targetDate, s) : {
+      const s = scoreDay(p, rule, ctx, targetDate, tz);
+      target = s.ok ? mkItem(s.panchang, targetDate, s) : {
         dmy: targetDate, date: p.date || targetDate, weekday: p.weekday, weekdayHi: p.weekdayHi,
         tithi: p.tithi, nakshatra: p.nakshatra, ok: false, reject: s.reject,
       };
@@ -271,12 +312,12 @@ async function findMuhurat({ category, fromDate, months = 3, place, lat, lng, tz
     target,
     category: { key: rule.key, name: rule.name, emoji: rule.emoji, group: rule.group, why: rule.why, blurb: rule.blurb, bestLagna: rule.bestLagna || null, nameBased: rule.nameBased, requires: rule.requires },
     method: {
-      en: 'Composite 0-100 score from the day’s real Panchang (tithi, vaar, nakshatra, yoga, karana) with Rahu-Kaal/Bhadra/Panchak removed' + (ctx.nameRashi ? ', plus Chandrabal from your naam-rashi' : '') + (janmaNak ? ', plus Tara Bal from your janma nakshatra' : '') + '.',
-      hi: '0-100 संयुक्त स्कोर — दिन के वास्तविक पंचांग (तिथि, वार, नक्षत्र, योग, करण) से, राहुकाल/भद्रा/पंचक हटाकर' + (ctx.nameRashi ? ', साथ में नाम-राशि से चंद्रबल' : '') + (janmaNak ? ', और जन्म नक्षत्र से ताराबल' : '') + '।',
+      en: 'Composite 0-100 score from the day’s real Panchang (tithi, vaar, nakshatra, yoga, karana) with daytime Choghadiya checked against Rahu Kaal, Yamaganda and Gulika' + (ctx.nameRashi ? ', plus Chandrabal from your naam-rashi' : '') + (janmaNak ? ', plus Tara Bal from your janma nakshatra' : '') + '.',
+      hi: '0-100 संयुक्त स्कोर — दिन के वास्तविक पंचांग (तिथि, वार, नक्षत्र, योग, करण) से, चौघड़िया, राहुकाल, यमगंड और गुलिक काल की जाँच सहित' + (ctx.nameRashi ? ', साथ में नाम-राशि से चंद्रबल' : '') + (janmaNak ? ', और जन्म नक्षत्र से ताराबल' : '') + '।',
     },
     nameRashi: ctx.nameRashi,
     janmaNakshatra: janmaNak,
-    scanned: days,
+    scanned, skipped: days - scanned,
     best: top[0] || null,
     items: top,
   };

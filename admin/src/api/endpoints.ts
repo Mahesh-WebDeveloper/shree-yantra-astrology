@@ -36,7 +36,9 @@ export const endpoints = {
     const { data } = await apiClient.get<{ user: User }>(`/admin/users/${id}`)
     return data.user
   },
-  async updateUser(id: string, payload: Partial<Pick<User, 'name' | 'plan' | 'role' | 'blocked'>>) {
+  async updateUser(id: string, payload: Partial<Pick<User, 'name' | 'role' | 'blocked'>> & {
+    manualPremium?: { enabled: boolean; expiresAt?: string | null; note?: string }
+  }) {
     const { data } = await apiClient.patch<{ user: User }>(`/admin/users/${id}`, payload)
     return data.user
   },

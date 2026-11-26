@@ -43,6 +43,8 @@ export function VastuCompass({ visible, title, instruction, onPick, onClose }: {
 
   useEffect(() => {
     if (!visible) return;
+    setAvailable(true);
+    setFused(false);
     let headingSub: Location.LocationSubscription | null = null;
     let magSub: { remove: () => void } | null = null;
     let on = true;
@@ -67,6 +69,7 @@ export function VastuCompass({ visible, title, instruction, onPick, onClose }: {
       Magnetometer.setUpdateInterval(100);
       magSub = Magnetometer.addListener(({ x, y }) => {
         // raw heading of the phone's TOP edge, 0° = North (phone held flat)
+        if (!on) return;
         let a = Math.atan2(y, x) * (180 / Math.PI);
         if (a < 0) a += 360;
         apply((a - 90 + 360) % 360);
@@ -80,12 +83,15 @@ export function VastuCompass({ visible, title, instruction, onPick, onClose }: {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (!on) return;
         if (status === 'granted') {
-          headingSub = await Location.watchHeadingAsync((h) => {
+          const subscription = await Location.watchHeadingAsync((h) => {
+            if (!on) return;
             // trueHeading (geographic north, declination-corrected) if the OS can resolve it,
             // else magHeading. -1 means "not yet available".
             const deg = h.trueHeading != null && h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
             if (deg != null && deg >= 0) { setAvailable(true); setFused(true); apply(deg); }
           });
+          if (on) headingSub = subscription;
+          else subscription.remove();
           return;
         }
       } catch { /* fall through to magnetometer */ }
@@ -146,12 +152,12 @@ export function VastuCompass({ visible, title, instruction, onPick, onClose }: {
                 <Text style={[styles.readDir, { color: theme.gold1 }]}>{dir ? (hi ? DIR_INFO[dir].hi : DIR_INFO[dir].en) : '—'}</Text>
                 <Text style={[styles.readSub, { color: theme.textMuted }]}>{dir ? `${hi ? DIR_INFO[dir].en : DIR_INFO[dir].hi} · ${Math.round(hDeg)}°` : (hi ? 'सेंसर पढ़ा जा रहा है…' : 'Reading sensor…')}</Text>
                 <Text style={[styles.accBadge, { color: fused ? '#3ec77a' : theme.textMuted }]}>
-                  {fused ? (hi ? '● सटीक डिवाइस कंपास' : '● Accurate device compass') : (hi ? '○ बेसिक सेंसर — कैलिब्रेट करें' : '○ Basic sensor — please calibrate')}
+                  {fused ? (hi ? '● फ़ोन का कंपास' : '● Device compass') : (hi ? '○ बेसिक सेंसर — कैलिब्रेट करें' : '○ Basic sensor — please calibrate')}
                 </Text>
               </View>
               <Text style={[styles.tip, { color: theme.textMuted }]}>
                 {fused
-                  ? (hi ? 'फोन को समतल पकड़ें। सुई असली दिशा दिखा रही है।' : 'Hold the phone flat. The needle shows the true direction.')
+                  ? (hi ? 'फोन को समतल पकड़ें। धातु और चुंबक से दूर रहकर दिशा जाँचें।' : 'Hold the phone flat. Keep clear of metal and magnets.')
                   : (hi ? 'सुई अटक रही हो तो फोन को हवा में 8 (आठ) के आकार में 2-3 बार घुमाएँ।' : 'If the needle sticks, wave the phone in a figure-8 motion 2-3 times.')}
               </Text>
             </>

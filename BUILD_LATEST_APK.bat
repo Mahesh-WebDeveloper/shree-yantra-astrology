@@ -4,24 +4,29 @@ title Shree Yantra - Build Latest Android APK
 color 0E
 set "NONINTERACTIVE=0"
 set "SYNC_ONLY=0"
+set "COMPAT_PACKAGING=true"
 for %%A in (%*) do (
   if /I "%%~A"=="--non-interactive" set "NONINTERACTIVE=1"
   if /I "%%~A"=="--sync-only" set "SYNC_ONLY=1"
+  if /I "%%~A"=="--compat" set "COMPAT_PACKAGING=true"
 )
 
 rem One-click local Android APK builder for Shree Yantra Astrology.
-rem The stable native Android project stays in C:\m. Latest React Native
+rem The stable native Android project stays on A:. Latest React Native
 rem source, assets, config, environment, and dependencies are synchronized.
 
 set "ROOT=%~dp0"
 set "SOURCE=%ROOT%mobile"
-set "BUILD=C:\m"
+set "BUILD=A:\m-build"
 set "OUTPUT_DIR=A:\android-build"
 set "LATEST_APK=%OUTPUT_DIR%\shree-yantra-latest.apk"
 set "PREVIOUS_APK=%OUTPUT_DIR%\shree-yantra-previous.apk"
 set "FAIL_MARKER=%OUTPUT_DIR%\SHREE_YANTRA_BUILD_FAILED.txt"
 set "JAVA_HOME=A:\android-build\jdk17\jdk-17.0.19+10"
 set "ANDROID_HOME=A:\android-build\android-sdk"
+rem Keep regenerating Gradle/npm caches on the spacious A: drive.
+set "GRADLE_USER_HOME=A:\android-build\gradle-home"
+set "npm_config_cache=A:\android-build\npm-cache"
 set "NODE_ENV=production"
 set "PATH=%JAVA_HOME%\bin;%ANDROID_HOME%\platform-tools;%PATH%"
 
@@ -33,7 +38,7 @@ echo.
 
 call :require_dir "%SOURCE%" "Mobile source folder"
 if errorlevel 1 goto :fail
-call :require_dir "%BUILD%\android" "C:\m native Android build folder"
+call :require_dir "%BUILD%\android" "A:\m-build native Android build folder"
 if errorlevel 1 goto :fail
 call :require_dir "%JAVA_HOME%" "JDK 17"
 if errorlevel 1 goto :fail
@@ -100,7 +105,7 @@ if errorlevel 1 (
   goto :fail
 )
 
-rem Keep required native permissions in the stable C:\m Android project current.
+rem Keep required native permissions in the stable A:\m-build Android project current.
 set "SOURCE_MANIFEST=%SOURCE%\android\app\src\main\AndroidManifest.xml"
 set "BUILD_MANIFEST=%BUILD%\android\app\src\main\AndroidManifest.xml"
 if exist "!SOURCE_MANIFEST!" copy /Y "!SOURCE_MANIFEST!" "!BUILD_MANIFEST!" >nul
@@ -118,7 +123,7 @@ if errorlevel 1 (
 if "%INSTALL_DEPS%"=="1" (
   echo [3/7] Installing exact dependencies from package-lock.json...
   pushd "%BUILD%"
-  call npm ci --no-audit --no-fund
+  call npm ci --include=dev --no-audit --no-fund
   if errorlevel 1 (
     popd
     echo [ERROR] npm ci failed in %BUILD%.
@@ -127,6 +132,13 @@ if "%INSTALL_DEPS%"=="1" (
   popd
 ) else (
   echo [3/7] Dependencies are unchanged. Reusing %BUILD%\node_modules.
+)
+
+echo       Regenerating Android launcher icons from the current app assets...
+node "%ROOT%scripts\sync-android-launcher-icons.js" "%BUILD%"
+if errorlevel 1 (
+  echo [ERROR] Android launcher icon generation failed.
+  goto :fail
 )
 
 echo [4/7] Running TypeScript validation...
@@ -171,7 +183,8 @@ echo       C: free space: !FREE_C_GB! GB
 echo [6/7] Building the release APK with Gradle...
 pushd "%BUILD%\android"
 call gradlew.bat --stop >nul 2>&1
-call gradlew.bat assembleRelease --no-daemon
+rem Universal phone APK: include both 32-bit and 64-bit ARM native libraries.
+call gradlew.bat assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a -Pexpo.useLegacyPackaging=%COMPAT_PACKAGING%
 if errorlevel 1 (
   popd
   echo [ERROR] Gradle build failed. Read the error shown above.
@@ -183,6 +196,12 @@ set "GRADLE_APK=%BUILD%\android\app\build\outputs\apk\release\app-release.apk"
 if not exist "%GRADLE_APK%" (
   echo [ERROR] Gradle reported success but APK was not found:
   echo         %GRADLE_APK%
+  goto :fail
+)
+
+"%ANDROID_HOME%\build-tools\36.0.0\aapt.exe" dump badging "%GRADLE_APK%" | findstr /C:"native-code:" | findstr /C:"armeabi-v7a" | findstr /C:"arm64-v8a" >nul
+if errorlevel 1 (
+  echo [ERROR] APK is missing 32-bit or 64-bit ARM libraries. Refusing to publish an incompatible latest APK.
   goto :fail
 )
 
@@ -220,7 +239,7 @@ echo.
 echo   This APK contains the JavaScript bundle and does not need
 echo   Metro or Expo Go. It uses the API URL from mobile\.env.
 echo.
-echo   NOTE: The current C:\m release is signed with the Android
+echo   NOTE: The current A:\m-build release is signed with the Android
 echo   debug certificate. Use it for local/demo testing, not for
 echo   Google Play production publishing.
 echo ============================================================
@@ -238,7 +257,7 @@ if not exist "%~1" (
   echo [ERROR] Source directory is missing: %~1
   exit /b 1
 )
-if /I not "%BUILD%"=="C:\m" (
+if /I not "%BUILD%"=="A:\m-build" (
   echo [ERROR] Safety check refused to synchronize unexpected build path: %BUILD%
   exit /b 1
 )

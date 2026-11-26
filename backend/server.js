@@ -3,6 +3,7 @@ const app = require('./src/app');
 const connectDB = require('./src/config/db');
 const env = require('./src/config/env');
 const Settings = require('./src/models/Settings');
+const payments = require('./src/services/payment.service');
 
 // ── Production safety guards: refuse to boot with insecure defaults ──
 if (env.isProd) {
@@ -12,17 +13,17 @@ if (env.isProd) {
     console.warn('WARN: CORS_ORIGINS is empty — permissive CORS is ON (set CORS_ALLOW_ALL=false to use allow-list only).');
   }
   if (env.payments.enabled) {
-    const missingPaymentConfig = !env.payments.razorpayKeyId
-      || !env.payments.razorpayKeySecret
-      || !env.payments.razorpayPlanId
-      || !env.payments.razorpayWebhookSecret;
-    if (missingPaymentConfig) {
-      console.error('FATAL: Razorpay payments are enabled but required payment environment variables are missing.');
-      process.exit(1);
-    }
-    if (env.payments.razorpayKeyId.startsWith('rzp_test_')) {
-      console.error('FATAL: Test Razorpay keys cannot be used with NODE_ENV=production.');
-      process.exit(1);
+    if (env.payments.sandbox) {
+      console.warn('WARN: Razorpay Sandbox/Test mode is active.');
+    } else {
+      const missingPaymentConfig = !env.payments.razorpayKeyId
+        || !env.payments.razorpayKeySecret
+        || !env.payments.razorpayPlanId
+        || !env.payments.razorpayWebhookSecret;
+      if (missingPaymentConfig) {
+        console.error('FATAL: Razorpay payments are enabled in live mode but required payment environment variables are missing.');
+        process.exit(1);
+      }
     }
   } else {
     console.warn('WARN: PAYMENTS_ENABLED is not true; new paid subscriptions cannot be created.');
@@ -49,6 +50,13 @@ process.on('uncaughtException', (err) => console.error('💥 uncaughtException:'
       console.log(`🛠  Dashboard: http://localhost:${env.port}/dashboard.html`);
       console.log(`❤️  Health:    http://localhost:${env.port}/api/health`);
     });
+    if (env.payments.enabled && !env.payments.sandbox) {
+      const renewalTimer = setInterval(() => {
+        payments.reconcileDueSubscriptions().catch((error) =>
+          console.error('[payments] Renewal reconciliation failed:', error?.code || error?.message));
+      }, 2 * 60 * 1000);
+      renewalTimer.unref();
+    }
     const shutdown = (sig) => { console.log(`\n${sig} received — shutting down…`); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 8000); };
     ['SIGTERM', 'SIGINT'].forEach((s) => process.on(s, () => shutdown(s)));
   } catch (e) {

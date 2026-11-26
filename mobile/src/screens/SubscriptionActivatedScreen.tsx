@@ -1,3 +1,4 @@
+import { BrandLogo } from '../components/BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, ScrollView } from 'react-native';
 import Svg, {
@@ -15,6 +16,7 @@ import { GoldButton } from '../components/GoldButton';
 import { CosmicBackground } from '../components/CosmicBackground';
 import { hSuccess, hTap } from '../lib/haptics';
 import { useCurrentUser, getStoredUser, isProfileComplete } from '../lib/auth';
+import { getPaymentConfig } from '../lib/api';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -36,20 +38,6 @@ function GoldDefs({ id }: { id: string }) {
 }
 
 /* ── Brand yantra emblem (web .brand__emblem) ── */
-function BrandEmblem() {
-  return (
-    <Svg width={68} height={68} viewBox="0 0 100 100">
-      <GoldDefs id="be" />
-      <Circle cx={50} cy={50} r={46} fill="url(#be-core)" stroke="url(#be-gold)" strokeWidth={1.2} />
-      <Circle cx={50} cy={50} r={38} fill="none" stroke="url(#be-gold)" strokeWidth={0.7} opacity={0.65} />
-      <G fill="none" stroke="url(#be-gold)" strokeWidth={1.6} strokeLinejoin="round">
-        <Polygon points="50,18 76,62 24,62" />
-        <Polygon points="50,82 24,38 76,38" />
-      </G>
-      <Circle cx={50} cy={50} r={4} fill="url(#be-gold)" />
-    </Svg>
-  );
-}
 
 /* ── Decorative planets (web .planet--saturn / --mars) ── */
 function SaturnPlanet() {
@@ -199,6 +187,17 @@ export function SubscriptionActivatedScreen({ navigation }: any) {
   const { lang } = useLang();
   const hi = lang === 'hi';
   const user = useCurrentUser();
+  const [monthlyAmountPaise, setMonthlyAmountPaise] = useState(19900);
+  useEffect(() => {
+    let mounted = true;
+    getPaymentConfig()
+      .then((config) => {
+        if (mounted && config.monthlyAmountPaise > 0) setMonthlyAmountPaise(config.monthlyAmountPaise);
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+  const monthlyPrice = `₹${(monthlyAmountPaise / 100).toLocaleString('en-IN')}`;
   // real name only — a fresh OTP registrant is seeded as "Friend" and hasn't set their name
   // yet (that happens on the next screen), so don't greet them by the placeholder.
   const rawName = (user?.name || '').trim();
@@ -210,7 +209,7 @@ export function SubscriptionActivatedScreen({ navigation }: any) {
   const TRIAL = [...TRIAL_BASE, { k: 'Trial Ends', kHi: 'ट्रायल समाप्ति', v: `${endD.getDate()} ${TRIAL_MON[endD.getMonth()]} ${endD.getFullYear()}`, vHi: `${endD.getDate()} ${TRIAL_MON[endD.getMonth()]} ${endD.getFullYear()}`, icon: 'ends' }];
   const PAID: typeof TRIAL_BASE = [
     { k: 'Plan', kHi: 'प्लान', v: 'Premium Astrology', vHi: 'Premium ज्योतिष', icon: 'plan' },
-    { k: 'Paid Today', kHi: 'आज का भुगतान', v: '₹499', vHi: '₹499', icon: 'amount', green: true },
+    { k: 'Paid Today', kHi: 'आज का भुगतान', v: monthlyPrice, vHi: monthlyPrice, icon: 'amount', green: true },
     { k: 'Access Until', kHi: 'सदस्यता अवधि', v: `${endD.getDate()} ${TRIAL_MON[endD.getMonth()]} ${endD.getFullYear()}`, vHi: `${endD.getDate()} ${TRIAL_MON[endD.getMonth()]} ${endD.getFullYear()}`, icon: 'ends' },
   ];
   const details = isTrial ? TRIAL : PAID;
@@ -275,7 +274,7 @@ export function SubscriptionActivatedScreen({ navigation }: any) {
         <Animated.View style={[styles.content, entranceStyle]}>
         {/* Brand */}
         <View style={styles.brand}>
-          <View style={styles.emblem}><BrandEmblem /></View>
+          <BrandLogo size={72} />
           <GradientText style={styles.brandName}>SHREE YANTRA</GradientText>
           <View style={styles.divider}>
             <View style={[styles.line, { backgroundColor: theme.line }]} />
@@ -324,7 +323,7 @@ export function SubscriptionActivatedScreen({ navigation }: any) {
           </View>
           {details.map((it, i) => (
             <View key={it.k} style={[styles.row, { borderBottomColor: theme.line }, i === details.length - 1 && styles.noBorder]}>
-              <View style={[styles.rowIc, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.4)' : '#ffffff' }]}>
+              <View style={[styles.rowIc, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
                 <RowIcon kind={it.icon} color={theme.gold1} />
               </View>
               <Text style={[styles.rowK, { color: theme.text }]} numberOfLines={1}>{hi ? it.kHi : it.k}</Text>
@@ -367,7 +366,6 @@ const styles = StyleSheet.create({
   mars: { position: 'absolute', bottom: 150, left: -46, opacity: 0.42 },
 
   brand: { alignItems: 'center' },
-  emblem: { marginBottom: 12, shadowColor: '#e9b850', shadowOpacity: 0.32, shadowRadius: 20, shadowOffset: { width: 0, height: 0 }, elevation: 8 },
   brandName: { fontFamily: fonts.cinzel, fontSize: 26, letterSpacing: 3.5 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8 },
   line: { width: 32, height: 1 },

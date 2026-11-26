@@ -70,7 +70,7 @@ function PickerField({ icon, label, value, onPress, theme, locked }: { icon: Rea
         styles.pf,
         locked && { opacity: 0.6 },
         {
-          backgroundColor: theme.isDark ? 'rgba(0,0,0,0.70)' : '#fffdf7',
+          backgroundColor: theme.cardBg2,
           borderColor: (pressed && !locked) ? theme.gold1 : (theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.30)'),
           shadowColor: theme.isDark ? '#000000' : '#5c3f12',
         },
@@ -96,7 +96,7 @@ function TimeField({ value, onChangeText, onClock, theme, hi }: { value: string;
   const lift = useKeyboardAwareFocus();
   const borderColor = focused ? theme.gold1 : (theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.30)');
   return (
-    <View style={[styles.pf, { backgroundColor: theme.isDark ? 'rgba(0,0,0,0.70)' : '#fffdf7', borderColor, shadowColor: theme.isDark ? '#000000' : '#5c3f12' }]}>
+    <View style={[styles.pf, { backgroundColor: theme.cardBg2, borderColor, shadowColor: theme.isDark ? '#000000' : '#5c3f12' }]}>
       <View style={styles.pfIcon}><ClockIcon color={theme.gold2} size={20} /></View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.pfLabel, { color: focused ? theme.gold1 : theme.goldText }]}>{hi ? 'जन्म समय' : 'TIME OF BIRTH'}</Text>
@@ -118,7 +118,7 @@ function TimeField({ value, onChangeText, onClock, theme, hi }: { value: string;
   );
 }
 
-export function EditProfileScreen({ navigation }: any) {
+export function EditProfileScreen({ navigation, route }: any) {
   const { theme } = useTheme();
   const dialog = useDialog();
   const t = useT();
@@ -231,7 +231,13 @@ export function EditProfileScreen({ navigation }: any) {
 
     hSuccess();
     dialog(hi ? 'प्रोफ़ाइल अपडेट हुई' : 'Profile updated', hi ? 'आपकी जानकारी सहेज दी गई है।' : 'Your details have been saved.', [
-      { text: hi ? 'ठीक है' : 'OK', onPress: () => navigation.navigate('Main', { screen: 'Profile' }) },
+      {
+        text: hi ? 'ठीक है' : 'OK',
+        onPress: () => {
+          if (route?.params?.returnToKundli) navigation.goBack();
+          else navigation.navigate('Main', { screen: 'Profile' });
+        },
+      },
     ]);
   };
 
@@ -284,7 +290,7 @@ export function EditProfileScreen({ navigation }: any) {
                         <Text style={[styles.genderText, { color: theme.buttonInk }]}>{g}</Text>
                       </LinearGradient>
                     ) : (
-                      <View style={[styles.genderChip, { borderWidth: 1, borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : '#fffdf7' }]}>
+                      <View style={[styles.genderChip, { borderWidth: 1, borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
                         <Text style={[styles.genderText, { color: theme.gold1 }]}>{g}</Text>
                       </View>
                     )}

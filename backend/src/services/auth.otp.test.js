@@ -44,4 +44,9 @@ test('verified existing mobile logs in without creating a duplicate user', async
   assert.equal(existing.phone, '+919876543210');
   assert.equal(existing.phoneVerified, true);
   assert.ok(existing.providers.includes('otp'));
+  const firstSession = existing.activeSessionId;
+  assert.ok(firstSession);
+  await auth.completeOtpLogin('+919876543210', 'Name', UserModel);
+  assert.notEqual(existing.activeSessionId, firstSession);
+  assert.equal(auth.verifyToken(result.token).sid, firstSession);
 });

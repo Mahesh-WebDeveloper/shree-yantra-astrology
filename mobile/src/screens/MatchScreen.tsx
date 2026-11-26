@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Image, ActivityIndicator } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Page } from '../components/Page';
@@ -43,13 +43,15 @@ const HeartIcon = ({ color, size = 20 }: { color: string; size?: number }) => (
 );
 
 function PickerRow({ icon, label, value, onPress, theme }: { icon: React.ReactNode; label: string; value: string; onPress: () => void; theme: Theme }) {
+  const { lang } = useLang();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.pf, { backgroundColor: theme.isDark ? 'rgba(0,0,0,0.55)' : '#fffdf7', borderColor: pressed ? theme.gold1 : theme.cardBorder }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.pf, { backgroundColor: theme.cardBg2, borderColor: pressed ? theme.gold1 : theme.cardBorder }]}>
       <View style={styles.pfIcon}>{icon}</View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.pfLabel, { color: theme.goldText }]}>{label.toUpperCase()}</Text>
-        <Text style={[styles.pfValue, { color: value ? theme.text : theme.textMuted }]}>{value || (theme.isDark ? 'चुनने के लिए टैप करें' : 'Tap to select')}</Text>
+        <Text style={[styles.pfValue, { color: value ? theme.text : theme.textMuted }]}>{value || (lang === 'hi' ? 'चुनने के लिए टैप करें' : 'Tap to select')}</Text>
       </View>
+      <Svg width={16} height={16} viewBox="0 0 16 16"><Path d="m6 3 5 5-5 5" fill="none" stroke={theme.goldText} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /></Svg>
     </Pressable>
   );
 }
@@ -60,7 +62,7 @@ function PersonForm({ role, value, onChange }: { role: 'boy' | 'girl'; value: Pe
   const t = useT();
   const [showDate, setShowDate] = useState(false);
   const [showTime, setShowTime] = useState(false);
-  const accent = role === 'boy' ? '#5aa9e0' : '#e07aa9';
+  const accent = role === 'boy' ? (theme.isDark ? '#a8c0df' : '#405e80') : (theme.isDark ? '#e9afbd' : '#8d495d');
   const title = role === 'boy' ? t('match.boy', lang === 'hi' ? 'वर (लड़का)' : 'Groom (Boy)') : t('match.girl', lang === 'hi' ? 'वधू (लड़की)' : 'Bride (Girl)');
   const setPlaceText = (place: string) => onChange({ ...value, place, location: null });
   const setPlaceLocation = (location: LocationSuggestion | null) => {
@@ -69,9 +71,9 @@ function PersonForm({ role, value, onChange }: { role: 'boy' | 'girl'; value: Pe
   };
 
   return (
-    <View style={[styles.personCard, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.7)' }]}>
+    <View style={[styles.personCard, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
       <View style={styles.personHead}>
-        <View style={[styles.personDot, { backgroundColor: accent }]} />
+        <View style={[styles.personBadge, { backgroundColor: accent + '18', borderColor: accent + '60' }]}><UserLine color={accent} size={18} /></View>
         <Text style={[styles.personTitle, { color: theme.text }]}>{title}</Text>
       </View>
       <View style={{ gap: 11 }}>
@@ -142,11 +144,11 @@ function KootaRow({ k, lang, theme }: { k: MatchKoota; lang: 'en' | 'hi'; theme:
         <Text style={[styles.kootaScore, { color: col }]}>{k.got}<Text style={{ color: theme.textMuted }}>/{k.max}</Text></Text>
       </View>
       <View style={[styles.barTrack, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)' }]}>
-        <View style={[styles.barFill, { width: `${Math.max(6, ratio * 100)}%`, backgroundColor: col }]} />
+        <View style={[styles.barFill, { width: `${Math.min(100, Math.max(0, ratio * 100))}%`, backgroundColor: col }]} />
       </View>
       <View style={styles.kootaMeta}>
         {!!(k.boy || k.girl) && (
-          <Text style={[styles.kootaPair, { color: theme.textMuted }]} numberOfLines={1}>
+          <Text style={[styles.kootaPair, { color: theme.textSoft }]}>
             {lang === 'hi' ? 'वर' : 'Boy'}: <Text style={{ color: theme.gold2 }}>{k.boy || '—'}</Text>   {lang === 'hi' ? 'वधू' : 'Girl'}: <Text style={{ color: theme.gold2 }}>{k.girl || '—'}</Text>
           </Text>
         )}
@@ -206,13 +208,17 @@ export function MatchScreen({ navigation }: any) {
     <Page title={t('match.title', 'Kundli Milan')} onBack={() => { hTap(); navigation.goBack(); }} scrollRef={scrollRef}>
       {!result && (
         <>
-          <View style={styles.intro}>
-            <View style={styles.heartWrap}><HeartIcon color={theme.gold1} size={26} /></View>
+          <LinearGradient colors={theme.isDark ? ['#30222b', '#241c19'] : ['#fcf1e6', '#fffaf2']} style={[styles.intro, { borderColor: theme.cardBorder }]}>
+            <View accessible={false} style={styles.emblem}>
+              <Image accessible={false} source={require('../../assets/images/zodiac-wheel.png')} resizeMode="contain" style={[styles.wheel, { left: 0 }]} />
+              <Image accessible={false} source={require('../../assets/images/zodiac-wheel.png')} resizeMode="contain" style={[styles.wheel, { right: 0 }]} />
+              <View style={[styles.heartWrap, { backgroundColor: theme.cardBg, borderColor: theme.gold2 }]}><HeartIcon color={theme.goldText} size={17} /></View>
+            </View>
             <GradientText style={styles.introTitle}>{t('match.heading', lang === 'hi' ? 'गुण मिलान' : 'Gun Milan')}</GradientText>
             <Text style={[styles.introSub, { color: theme.textMuted }]}>
               {t('match.sub', lang === 'hi' ? '36 गुण अष्टकूट विधि से शादी की अनुकूलता जानें — असली कुंडली गणना के साथ सरल व्याख्या।' : 'Marriage compatibility by the 36-guna Ashtakoot method — real chart calculation with simple explanation.')}
             </Text>
-          </View>
+          </LinearGradient>
 
           <PersonForm role="boy" value={boy} onChange={setBoy} />
           <View style={styles.heartDivider}><View style={[styles.dLine, { backgroundColor: theme.cardBorder }]} /><HeartIcon color={theme.gold2} size={18} /><View style={[styles.dLine, { backgroundColor: theme.cardBorder }]} /></View>
@@ -229,8 +235,8 @@ export function MatchScreen({ navigation }: any) {
       {result && (
         <View style={{ gap: 16 }} onLayout={onResultsLayout}>
           {/* score hero */}
-          <View style={[styles.hero, { borderColor: vColor + '66', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-            <Text style={[styles.heroNames, { color: theme.text }]} numberOfLines={1}>
+          <View style={[styles.hero, { borderColor: vColor + '66', backgroundColor: theme.cardBg }]}>
+            <Text style={[styles.heroNames, { color: theme.text }]}>
               {(result.people.boy.name || (lang === 'hi' ? 'वर' : 'Boy'))} <Text style={{ color: theme.gold2 }}>×</Text> {(result.people.girl.name || (lang === 'hi' ? 'वधू' : 'Girl'))}
             </Text>
             <ScoreGauge total={result.milan.total} max={result.milan.max} percent={result.milan.percent} color={vColor} />
@@ -241,7 +247,7 @@ export function MatchScreen({ navigation }: any) {
           </View>
 
           {/* Mangal dosha */}
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'मंगल दोष' : 'Mangal (Manglik) Dosha'}</Text>
             <View style={styles.mangalRow}>
               <View style={styles.mangalCol}>
@@ -263,7 +269,7 @@ export function MatchScreen({ navigation }: any) {
           </View>
 
           {/* 8 koota breakdown */}
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'अष्टकूट विवरण (8 गुण)' : 'Ashtakoot Breakdown (8 Kootas)'}</Text>
             <View style={{ gap: 12, marginTop: 6 }}>
               {result.milan.kootas.map((k) => <KootaRow key={k.key} k={k} lang={lang} theme={theme} />)}
@@ -272,7 +278,7 @@ export function MatchScreen({ navigation }: any) {
 
           {/* AI explanation */}
           {ex && (ex.summary || (ex.strengths || []).length) && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'सरल व्याख्या' : 'Simple Explanation'}</Text>
               {!!ex.summary && <Text style={[styles.exBody, { color: theme.text }]}>{ex.summary}</Text>}
 
@@ -307,14 +313,16 @@ export function MatchScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  intro: { alignItems: 'center', marginBottom: 16, marginTop: 2 },
-  heartWrap: { marginBottom: 8 },
+  intro: { alignItems: 'center', marginBottom: 16, marginTop: 2, borderRadius: 20, borderWidth: 1, padding: 16 },
+  emblem: { width: 96, height: 54, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  wheel: { position: 'absolute', width: 54, height: 54, opacity: 0.78 },
+  heartWrap: { width: 29, height: 29, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   introTitle: { fontFamily: fonts.cinzel, fontSize: 22, letterSpacing: 1 },
   introSub: { fontFamily: fonts.inter, fontSize: 12.5, textAlign: 'center', lineHeight: 19, marginTop: 8, maxWidth: 330 },
 
   personCard: { borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 4 },
   personHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  personDot: { width: 10, height: 10, borderRadius: 5 },
+  personBadge: { width: 32, height: 32, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   personTitle: { fontFamily: fonts.cinzelSemi, fontSize: 15, letterSpacing: 0.5 },
 
   heartDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 12, paddingHorizontal: 20 },
@@ -337,7 +345,7 @@ const styles = StyleSheet.create({
   heroVerdict: { fontFamily: fonts.inter, fontSize: 13.5, textAlign: 'center', lineHeight: 20, marginTop: 12 },
 
   card: { borderWidth: 1, borderRadius: 16, padding: 16 },
-  cardTitle: { fontFamily: fonts.cinzelSemi, fontSize: 13.5, letterSpacing: 0.8, marginBottom: 4 },
+  cardTitle: { fontFamily: fonts.cinzelSemi, fontSize: 15, letterSpacing: 0.8, marginBottom: 4 },
 
   mangalRow: { flexDirection: 'row', marginTop: 10 },
   mangalCol: { flex: 1, alignItems: 'center' },
@@ -347,13 +355,13 @@ const styles = StyleSheet.create({
 
   koota: { borderWidth: 1, borderRadius: 12, padding: 12 },
   kootaTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  kootaName: { fontFamily: fonts.interSemi, fontSize: 14 },
+  kootaName: { flexShrink: 1, paddingRight: 8, fontFamily: fonts.interSemi, fontSize: 14 },
   kootaScore: { fontFamily: fonts.cinzelXBold, fontSize: 16 },
   barTrack: { height: 7, borderRadius: 4, marginTop: 8, overflow: 'hidden' },
   barFill: { height: 7, borderRadius: 4 },
   kootaMeta: { marginTop: 8, gap: 3 },
   kootaPair: { fontFamily: fonts.inter, fontSize: 11.5 },
-  kootaNote: { fontFamily: fonts.inter, fontSize: 11.5, lineHeight: 16 },
+  kootaNote: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 20 },
 
   exBody: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 22, marginTop: 6 },
   exLabel: { fontFamily: fonts.interBold, fontSize: 12.5, letterSpacing: 0.4, marginBottom: 5 },

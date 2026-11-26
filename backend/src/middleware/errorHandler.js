@@ -104,6 +104,10 @@ const OTP_FRIENDLY = {
     en: 'Mobile verification is temporarily unavailable.',
     hi: 'मोबाइल सत्यापन सेवा अस्थायी रूप से उपलब्ध नहीं है।',
   },
+  OTP_AUTHKEY_IP: {
+    en: 'OTP could not be verified from this server. In MSG91 → Authkey → whitelist this PC’s public IP (or turn off IP security for local testing).',
+    hi: 'इस सर्वर से ओटीपी सत्यापित नहीं हो सका। MSG91 → Authkey में इस पीसी का पब्लिक IP whitelist करें (या लोकल टेस्ट के लिए IP security बंद करें)।',
+  },
   OTP_PROVIDER_TEMPLATE_INVALID: {
     en: 'Mobile verification is temporarily unavailable. Please contact support.',
     hi: 'मोबाइल सत्यापन सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया सहायता से संपर्क करें।',
@@ -124,6 +128,61 @@ const OTP_FRIENDLY = {
     en: 'The verified mobile number does not match. Please start again.',
     hi: 'सत्यापित मोबाइल नंबर मेल नहीं खाता। कृपया प्रक्रिया फिर से शुरू करें।',
   },
+  GOOGLE_TOKEN_MISSING: {
+    en: 'Google Sign-In did not return a token. Rebuild the APK with google-services.json and the Android OAuth SHA-1.',
+    hi: 'Google साइन-इन टोकन नहीं मिला। APK में google-services.json और Android OAuth SHA-1 जोड़कर फिर बिल्ड करें।',
+  },
+  GOOGLE_NOT_CONFIGURED: {
+    en: 'Google login is not configured on this server.',
+    hi: 'इस सर्वर पर Google लॉगिन सेट नहीं है।',
+  },
+  GOOGLE_TOKEN_INVALID: {
+    en: 'Google could not verify this sign-in. Try again, or add this APK’s SHA-1 in Google Cloud Console.',
+    hi: 'Google इस साइन-इन को सत्यापित नहीं कर सका। फिर कोशिश करें, या इस APK का SHA-1 Google Cloud Console में जोड़ें।',
+  },
+  GOOGLE_CLIENT_MISMATCH: {
+    en: 'This Google token is for a different app. Check GOOGLE_CLIENT_ID matches the APK webClientId.',
+    hi: 'यह Google टोकन किसी और ऐप का है। GOOGLE_CLIENT_ID और APK webClientId मिलाएँ।',
+  },
+  GOOGLE_EMAIL_UNVERIFIED: {
+    en: 'This Google account email is not verified.',
+    hi: 'इस Google खाते का ईमेल सत्यापित नहीं है।',
+  },
+  GOOGLE_TOKEN_MISSING: {
+    en: 'Google Sign-In did not return a token. Rebuild the APK with google-services.json and the Android OAuth SHA-1.',
+    hi: 'Google साइन-इन टोकन नहीं मिला। APK में google-services.json और Android OAuth SHA-1 जोड़कर फिर बिल्ड करें।',
+  },
+  GOOGLE_NOT_CONFIGURED: {
+    en: 'Google login is not configured on this server.',
+    hi: 'इस सर्वर पर Google लॉगिन सेट नहीं है।',
+  },
+  GOOGLE_TOKEN_INVALID: {
+    en: 'Google could not verify this sign-in. Try again, or add this APK’s SHA-1 in Google Cloud Console.',
+    hi: 'Google इस साइन-इन को सत्यापित नहीं कर सका। फिर कोशिश करें, या इस APK का SHA-1 Google Cloud Console में जोड़ें।',
+  },
+  GOOGLE_CLIENT_MISMATCH: {
+    en: 'This Google token is for a different app. Check GOOGLE_CLIENT_ID matches the APK webClientId.',
+    hi: 'यह Google टोकन किसी और ऐप का है। GOOGLE_CLIENT_ID और APK webClientId मिलाएँ।',
+  },
+  GOOGLE_EMAIL_UNVERIFIED: {
+    en: 'This Google account email is not verified.',
+    hi: 'इस Google खाते का ईमेल सत्यापित नहीं है।',
+  },
+};
+
+const PAYMENT_FRIENDLY = {
+  AUTH_FAILED: {
+    en: 'Razorpay authentication failed. Please verify API keys in server settings.',
+    hi: 'Razorpay प्रमाणीकरण विफल रहा। कृपया सर्वर सेटिंग्स में API Keys की जाँच करें।',
+  },
+  INVALID_PAYMENT_SIGNATURE: {
+    en: 'Payment security signature verification failed.',
+    hi: 'भुगतान सुरक्षा हस्ताक्षर सत्यापन विफल रहा।',
+  },
+  PAYMENT_PROVIDER_ERROR: {
+    en: 'Payment gateway could not process this request. Please try again.',
+    hi: 'भुगतान सेवा इस अनुरोध को पूरा नहीं कर सकी। कृपया पुनः प्रयास करें।',
+  },
 };
 
 // Map any raw error message + status → professional bilingual message + retriable flag.
@@ -135,11 +194,17 @@ function friendly(raw, status, lang, code) {
       retriable: ['OTP_RATE_LIMIT', 'OTP_COOLDOWN', 'OTP_REQUEST_IN_PROGRESS', 'OTP_PROVIDER_TIMEOUT', 'OTP_PROVIDER_UNAVAILABLE'].includes(code),
     };
   }
+  if (code && PAYMENT_FRIENDLY[code]) {
+    return {
+      msg: PAYMENT_FRIENDLY[code][lang],
+      retriable: false,
+    };
+  }
   if (/place nahi mila|birth place|could not find that birth/i.test(raw)) return { msg: FRIENDLY.place[lang], retriable: false };
   if (/too many/i.test(raw)) return { msg: FRIENDLY.rateLimit[lang], retriable: true };
   if (status === 429 || status === 503 || status === 502 || /busy|overload|quota|gemini|places api|generativelanguage/i.test(raw)) return { msg: FRIENDLY.busy[lang], retriable: true };
   if (status >= 500 || TECHNICAL.test(raw)) return { msg: FRIENDLY.generic[lang], retriable: status >= 500 };
-  if (status === 401 || /session|sign ?in|\blogin\b|token|unauthor/i.test(raw)) return { msg: FRIENDLY.session[lang], retriable: false };
+  if (status === 401 && !code?.startsWith('PAYMENT_') && code !== 'AUTH_FAILED') return { msg: FRIENDLY.session[lang], retriable: false };
   if (status === 404 || /not found|nahi mil/i.test(raw)) return { msg: FRIENDLY.notFound[lang], retriable: false };
   if (status === 400 || /chahiye|required|provide|\bYA\b/i.test(raw)) return { msg: FRIENDLY.needInput[lang], retriable: false };
   if (HINGLISH.test(raw)) return { msg: FRIENDLY.generic[lang], retriable: false };

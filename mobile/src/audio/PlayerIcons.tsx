@@ -100,19 +100,22 @@ export function EqBars({ color, playing, height = 14, barWidth = 3, gap = 2.5 }:
 /* ── Spring-press wrapper — scale bounce on press (worklet transform, zero JS/frame) ── */
 const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 
-export function SpringPressable({ children, onPress, style, scaleTo = 0.92, hitSlop, disabled }: {
+export function SpringPressable({ children, onPress, style, scaleTo = 0.92, hitSlop, disabled, accessibilityLabel }: {
   children: React.ReactNode;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
   hitSlop?: number;
   disabled?: boolean;
+  accessibilityLabel?: string;
 }) {
   const s = useSharedValue(1);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   return (
     <AnimatedPressable
       disabled={disabled}
+      accessibilityRole={accessibilityLabel ? 'button' : undefined}
+      accessibilityLabel={accessibilityLabel}
       hitSlop={hitSlop}
       onPressIn={() => { s.value = withSpring(scaleTo, { damping: 22, stiffness: 420, mass: 0.6 }); }}
       onPressOut={() => { s.value = withSpring(1, { damping: 14, stiffness: 300, mass: 0.7 }); }}

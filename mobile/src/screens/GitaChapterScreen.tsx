@@ -123,7 +123,7 @@ export function GitaChapterScreen({ navigation, route }: any) {
             {data.verses.map((v) => (
               <View
                 key={v.verse}
-                style={[styles.verseCard, { borderColor: theme.isDark ? 'rgba(201,150,46,0.26)' : 'rgba(176,115,22,0.2)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf7' }]}
+                style={[styles.verseCard, { borderColor: theme.isDark ? 'rgba(201,150,46,0.26)' : 'rgba(176,115,22,0.2)', backgroundColor: theme.cardBg }]}
               >
                 {/* verse number */}
                 <View style={styles.verseHead}>

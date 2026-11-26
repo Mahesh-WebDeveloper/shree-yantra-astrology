@@ -13,11 +13,13 @@ import { aAstroText } from '../i18n/astro';
  * so the live chat AND the history browser render a stored answer with the
  * exact same treatment (styles are a verbatim move from that screen).
  */
-export function AnswerView({ response, onAsk, disabled }: {
+export function AnswerView({ response, onAsk, disabled, detailsOnly = false }: {
   response: AiAstrologerResponse;
   /** tapped follow-up question — chat sends it, history prefills the input */
   onAsk?: (q: string) => void;
   disabled?: boolean;
+  /** Chat bubble already shows the main answer and Listen control. */
+  detailsOnly?: boolean;
 }) {
   const { theme } = useTheme();
   const t = useT();
@@ -31,15 +33,17 @@ export function AnswerView({ response, onAsk, disabled }: {
 
   return (
     <>
-      <View style={styles.answerHead}>
-        <Text style={[styles.answerTitle, { color: theme.goldText }]}>{t('ai.answer', 'Answer')}</Text>
-        <SpeakButton text={[
-          tx(response.answer),
-          ...sections.map((s) => `${tx(s.title)}. ${tx(s.text)}`),
-          ...remedies.map((r) => `${tx(r.title)}. ${tx(r.body || '')}`),
-        ]} />
-      </View>
-      <Text style={[styles.answerBody, { color: theme.text }]}>{tx(response.answer)}</Text>
+      {!detailsOnly && <>
+        <View style={styles.answerHead}>
+          <Text style={[styles.answerTitle, { color: theme.goldText }]}>{t('ai.answer', 'Answer')}</Text>
+          <SpeakButton text={[
+            tx(response.answer),
+            ...sections.map((s) => `${tx(s.title)}. ${tx(s.text)}`),
+            ...remedies.map((r) => `${tx(r.title)}. ${tx(r.body || '')}`),
+          ]} />
+        </View>
+        <Text style={[styles.answerBody, { color: theme.text }]}>{tx(response.answer)}</Text>
+      </>}
 
       {sections.map((section, index) => (
         <View key={`${section.title}-${index}`} style={[styles.sectionBox, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.42)' : '#f8fafc' }]}>

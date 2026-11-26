@@ -49,14 +49,14 @@ class AuthError extends Error {
 // ── REGISTER (password) ─────────────────────────────────────────────
 async function registerWithPassword({ name, email, phone, password, interests }) {
   email = normEmail(email);
-  phone = normPhone(phone);
+  phone = phone ? otpAuth.normalizeIndianMobile(phone) : undefined;
   if (!name || !name.trim()) throw new AuthError('Name zaroori hai');
   if (!email && !phone) throw new AuthError('Email ya mobile number chahiye');
   if (!password || password.length < 6) throw new AuthError('Password kam se kam 6 characters');
 
   // ── ACCOUNT LINKING / DUPLICATE GUARD ──
   // phone = canonical identity. Pehle se account ho to naya NAHI banate (no duplicate).
-  const byPhone = phone ? await User.findOne({ phone }) : null;
+  const byPhone = phone ? await User.findOne({ phone: { $in: phoneAliases(phone) } }) : null;
   const byEmail = email ? await User.findOne({ email }) : null;
 
   if (byPhone && byEmail && String(byPhone._id) !== String(byEmail._id)) {
@@ -83,6 +83,9 @@ async function registerWithPassword({ name, email, phone, password, interests })
     interests: Array.isArray(interests) ? interests : [],
     activeSessionId: sid,
     lastLoginAt: new Date(),
+  }).catch(error => {
+    if (error.code === 11000) throw new AuthError('Account pehle se hai — Sign In karein', 409);
+    throw error;
   });
   return { user, token: signToken(user, sid) };
 }
@@ -94,10 +97,11 @@ async function loginWithPassword({ identifier, password }) {
   const phone = normPhone(identifier);
   // identifier email-jaisa hai ya phone — dono try karo
   const user = await User.findOne({
-    $or: [{ email }, { phone }],
+    $or: identifier.includes('@') ? [{ email }] : [{ phone: { $in: /^(?:\+?91|0)?[6-9]\d{9}$/.test(phone || '') ? phoneAliases('+91' + phone.slice(-10)) : [phone || 'invalid'] } }],
   }).select('+passwordHash');
   if (!user || !user.passwordHash) throw new AuthError('Galat email/mobile ya password', 401);
 
+  if (user.blocked) throw new AuthError('Account blocked', 403);
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) throw new AuthError('Galat email/mobile ya password', 401);
 
@@ -117,8 +121,7 @@ async function getUserById(id) {
 // (empty) activeSessionId would re-enable the legacy "allow" path for a replayed token.
 async function logout(user) {
   if (!user) return;
-  user.activeSessionId = newSessionId();
-  await user.save();
+  await User.updateOne({ _id: user._id, activeSessionId: user.activeSessionId || null }, { $set: { activeSessionId: newSessionId() } });
 }
 
 // ── ACCOUNT LINKING: logged-in user (OTP wala) ko email+password add karna ──
@@ -158,6 +161,12 @@ async function resendOtp({ phone, requestId, ip }) {
 }
 
 async function verifyOtp({ phone, code, otp, requestId, name }) {
+  const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (env.nodeEnv !== 'production' && env.testOtpBypass && env.testOtpBypassPhones.includes(digits)) {
+    console.warn('[auth] TEST OTP bypass used via verifyOtp for', digits);
+    const canonical = otpAuth.normalizeIndianMobile(phone);
+    return completeOtpLogin(canonical, name);
+  }
   phone = await otpAuth.verifyOtp({ phone, otp: otp || code, clientRequestId: requestId });
   return completeOtpLogin(phone, name);
 }
@@ -174,7 +183,8 @@ async function completeOtpLogin(phone, name, UserModel = User) {
   const sid = newSessionId(); // fresh session → any other device gets logged out
   if (!user) {
     isNew = true;
-    user = await UserModel.create({
+    try {
+      user = await UserModel.create({
       name: (name && name.trim()) || 'Friend', // asli naam onboarding me set hoga
       phone,
       providers: ['otp'],
@@ -183,7 +193,15 @@ async function completeOtpLogin(phone, name, UserModel = User) {
       activeSessionId: sid,
       lastLoginAt: new Date(),
     });
-  } else {
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      user = await UserModel.findOne({ phone });
+      if (!user) throw error;
+      isNew = false;
+    }
+  }
+  if (!isNew) {
+    if (user.blocked) throw new AuthError('Account blocked', 403);
     user.phone = phone;
     if (!user.providers.includes('otp')) user.providers.push('otp');
     user.phoneVerified = true;
@@ -202,8 +220,8 @@ async function completeOtpLogin(phone, name, UserModel = User) {
 // We verify it DIRECTLY with Google (no extra npm dep), check the audience is OUR web
 // client, then find-or-create the user — same one-flow as OTP (login + register).
 async function loginWithGoogle({ idToken }) {
-  if (!idToken) throw new AuthError('Google token chahiye');
-  if (!env.google.clientId) throw new AuthError('Google login abhi configured nahi hai', 500);
+  if (!idToken) throw new AuthError('Google token missing', 400, 'GOOGLE_TOKEN_MISSING');
+  if (!env.google.clientId) throw new AuthError('Google login is not configured on this server', 500, 'GOOGLE_NOT_CONFIGURED');
 
   let payload;
   try {
@@ -211,35 +229,42 @@ async function loginWithGoogle({ idToken }) {
     if (!r.ok) throw new Error('bad status');
     payload = await r.json();
   } catch (_) {
-    throw new AuthError('Google verification fail — dobara try karein', 401);
+    throw new AuthError('Google could not verify this sign-in. Try again.', 401, 'GOOGLE_TOKEN_INVALID');
   }
   // the token MUST be minted for our app, and the email must be verified
-  if (payload.aud !== env.google.clientId) throw new AuthError('Ye Google token kisi aur app ka hai', 401);
-  if (String(payload.email_verified) !== 'true') throw new AuthError('Google email verified nahi hai', 401);
+  if (payload.aud !== env.google.clientId) {
+    throw new AuthError('This Google token is for a different app.', 401, 'GOOGLE_CLIENT_MISMATCH');
+  }
+  if (String(payload.email_verified) !== 'true') {
+    throw new AuthError('Google email is not verified.', 401, 'GOOGLE_EMAIL_UNVERIFIED');
+  }
 
   const email = normEmail(payload.email);
   const googleId = payload.sub;
   const name = (payload.name && String(payload.name).trim()) || (email ? email.split('@')[0] : 'Friend');
 
-  let user = await User.findOne({ $or: [{ googleId }, ...(email ? [{ email }] : [])] });
+  if (!googleId || !email) throw new AuthError('Google identity incomplete', 401);
+  const lookup = () => User.findOne({ $or: [{ googleId }, { email }] }).select('+googleId');
+  let user = await lookup();
   let isNew = false;
-  const sid = newSessionId(); // fresh session → any other device gets logged out
+  const sid = newSessionId();
   if (!user) {
-    isNew = true;
-    user = await User.create({
-      name,
-      email,
-      googleId,
-      emailVerified: true,
-      providers: ['google'],
-      profile: payload.picture ? { avatar: payload.picture } : {},
-      activeSessionId: sid,
-      lastLoginAt: new Date(),
-    });
-  } else {
-    if (!user.googleId) user.googleId = googleId;
-    if (!user.email && email) user.email = email;
-    user.emailVerified = true;
+    try {
+      user = await User.create({ name, email, googleId, emailVerified: true, providers: ['google'],
+        profile: payload.picture ? { avatar: payload.picture } : {}, activeSessionId: sid, lastLoginAt: new Date() });
+      isNew = true;
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      user = await lookup();
+      if (!user) throw error;
+    }
+  }
+  if (!isNew) {
+    if (user.googleId ? user.googleId !== googleId : !user.emailVerified) {
+      throw new AuthError('Please use your original sign-in method for this account.', 409);
+    }
+    if (user.blocked) throw new AuthError('Account blocked', 403);
+    user.googleId = googleId;
     if (!user.providers.includes('google')) user.providers.push('google');
     user.activeSessionId = sid;
     user.lastLoginAt = new Date();

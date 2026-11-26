@@ -239,3 +239,8 @@ exports.dailyShlokaExplain = asyncHandler(async (req, res) => {
     id, book: s.book, refLabel: s.refLabel, sanskrit: s.sanskrit, english: s.english,
   }));
 });
+
+exports.personalRashifal = asyncHandler(async (req, res) => {
+  res.set('Cache-Control','private, no-store');
+  res.json(await ai.personalRashifal(req.user.profile, req.body.period, req.body.lang === 'en' ? 'en' : 'hi', req.user._id));
+});

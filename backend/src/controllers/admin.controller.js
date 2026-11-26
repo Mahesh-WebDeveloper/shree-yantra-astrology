@@ -8,6 +8,7 @@ const { getOpsStatus } = require('../services/ai.service');
 const AiCache = require('../models/AiCache');
 const Kundli = require('../models/Kundli');
 const User = require('../models/User');
+const { getPremiumAccess, isManualPremiumActive } = require('../lib/premiumAccess');
 
 function badRequest(message) {
   return Object.assign(new Error(message), { status: 400 });
@@ -45,7 +46,44 @@ function publicUser(user) {
     id: String(data.id || user._id),
     updatedAt: user.updatedAt,
     lastLoginAt: user.lastLoginAt,
+    manualPremium: user.manualPremium ? {
+      enabled: !!user.manualPremium.enabled,
+      active: isManualPremiumActive(user),
+      expiresAt: user.manualPremium.expiresAt || null,
+      note: user.manualPremium.note || '',
+      grantedAt: user.manualPremium.grantedAt || null,
+      grantedBy: user.manualPremium.grantedBy || null,
+      revokedAt: user.manualPremium.revokedAt || null,
+    } : null,
   };
+}
+
+function setManualPremium(user, grant, adminId) {
+  if (!grant || typeof grant !== 'object' || Array.isArray(grant) || typeof grant.enabled !== 'boolean') {
+    throw badRequest('manualPremium.enabled boolean hona chahiye');
+  }
+  if (grant.enabled) {
+    let expiresAt = null;
+    if (grant.expiresAt !== undefined && grant.expiresAt !== null && grant.expiresAt !== '') {
+      expiresAt = new Date(grant.expiresAt);
+      if (!Number.isFinite(expiresAt.getTime()) || expiresAt <= new Date()) {
+        throw badRequest('Manual premium expiry future date honi chahiye');
+      }
+    }
+    const note = grant.note == null ? '' : String(grant.note).trim();
+    if (note.length > 300) throw badRequest('Note 300 characters se chhota hona chahiye');
+    user.manualPremium = {
+      enabled: true, expiresAt, note,
+      grantedAt: new Date(), grantedBy: adminId,
+      revokedAt: null, revokedBy: null,
+    };
+  } else {
+    user.manualPremium = {
+      ...(user.manualPremium?.toObject?.() || {}),
+      enabled: false, revokedAt: new Date(), revokedBy: adminId,
+    };
+  }
+  user.plan = getPremiumAccess(user).active ? 'premium' : 'free';
 }
 
 exports.login = asyncHandler(async (req, res) => {
@@ -172,13 +210,18 @@ exports.updateUser = asyncHandler(async (req, res) => {
   if (!user) throw notFound('User not found');
 
   const isSelf = String(user._id) === String(req.user._id);
-  const { name, plan, role, blocked } = req.body;
+  const { name, plan, role, blocked, manualPremium } = req.body;
 
   if (typeof name === 'string' && name.trim()) user.name = name.trim();
   if (plan !== undefined) {
     if (!['free', 'premium'].includes(plan)) throw badRequest('plan free ya premium hona chahiye');
-    user.plan = plan;
+    // Older admin builds still send plan. Treat changes as a manual grant/revoke;
+    // changing the display field alone must never bypass the entitlement gate.
+    if (manualPremium === undefined && plan !== user.toPublic().plan) {
+      setManualPremium(user, { enabled: plan === 'premium' }, req.user._id);
+    }
   }
+  if (manualPremium !== undefined) setManualPremium(user, manualPremium, req.user._id);
   if (role !== undefined) {
     if (!['user', 'admin'].includes(role)) throw badRequest('role user ya admin hona chahiye');
     if (isSelf && role !== 'admin') throw badRequest('Apna admin role remove nahi kar sakte');

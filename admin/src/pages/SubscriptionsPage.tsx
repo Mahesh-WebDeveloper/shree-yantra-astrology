@@ -16,6 +16,7 @@ import {
   usePaymentTransactions, useSubscriptionDetail, useSubscriptionOverview, useSubscriptions,
 } from '@/api/queries'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { ExportPdfButton } from '@/components/ExportPdfButton'
 import { ErrorState, LoadingPanel, LoadingRows } from '@/components/DataState'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
@@ -23,8 +24,18 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/form'
 import { useToast } from '@/components/ui/toast'
 import { formatDateTime, inr, cn } from '@/lib/utils'
+import { fetchAllSubscriptions, fetchAllTransactions } from '@/lib/reportData'
+import { exportSubscribersReport, exportTransactionsReport } from '@/lib/reportBuilders'
 
 const PIE_COLORS = ['#0ea5e9', '#8b5cf6', '#f59e0b', '#10b981', '#ef4444', '#6366f1', '#ec4899']
+
+const SEGMENT_LABELS: Record<string, string> = {
+  trial_active: 'Trial active',
+  trial_started: 'Trial started',
+  converted: 'Converted',
+  active_premium: 'Premium active',
+  cancelled: 'Cancelled',
+}
 
 type Tab = 'subscribers' | 'transactions'
 type Segment = '' | 'all' | 'trial_active' | 'trial_started' | 'converted' | 'active_premium' | 'cancelled'
@@ -242,6 +253,46 @@ export default function SubscriptionsPage() {
   const subs = useSubscriptions(subParams)
   const txs = usePaymentTransactions(txParams)
 
+  const filtersLabel = [
+    search ? `search "${search}"` : '',
+    segment ? SEGMENT_LABELS[segment] || segment : '',
+    statusFilter,
+    methodFilter,
+    trialFilter === 'true' ? 'trial only' : trialFilter === 'false' ? 'recurring only' : '',
+  ].filter(Boolean).join(', ')
+
+  const exportSubscribers = async () => {
+    const [freshOverview, all] = await Promise.all([
+      endpoints.subscriptionOverview(),
+      fetchAllSubscriptions({
+        search: search || undefined,
+        segment: segment || undefined,
+        status: statusFilter || undefined,
+      }),
+    ])
+    exportSubscribersReport({
+      overview: freshOverview,
+      subs: all.items,
+      totalMatched: all.total,
+      truncated: all.truncated,
+      filtersLabel: filtersLabel || undefined,
+    })
+  }
+
+  const exportTransactions = async () => {
+    const all = await fetchAllTransactions({
+      search: search || undefined,
+      method: methodFilter || undefined,
+      isTrial: trialFilter || undefined,
+    })
+    exportTransactionsReport({
+      txs: all.items,
+      totalMatched: all.total,
+      truncated: all.truncated,
+      filtersLabel: filtersLabel || undefined,
+    })
+  }
+
   const toggleSort = (field: SortField) => {
     if (sortField === field) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
     else { setSortField(field); setSortDir('desc') }
@@ -259,9 +310,18 @@ export default function SubscriptionsPage() {
         title="Subscriptions & Payments"
         description="Live Razorpay tracking — every trial (₹1), renewal, payment method, transaction ID, and user journey."
         action={(
-          <Button type="button" variant="secondary" onClick={() => { void overview.refetch(); void subs.refetch(); void txs.refetch() }}>
-            <RefreshCw className="size-4" /> Refresh
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <ExportPdfButton
+              label="Export PDF"
+              options={[
+                { key: 'subscribers', label: 'Subscribers report', description: 'Full subscriber list, top payers & revenue mix', run: exportSubscribers },
+                { key: 'transactions', label: 'Transactions report', description: 'Complete payment ledger with Razorpay IDs', run: exportTransactions },
+              ]}
+            />
+            <Button type="button" variant="secondary" onClick={() => { void overview.refetch(); void subs.refetch(); void txs.refetch() }}>
+              <RefreshCw className="size-4" /> Refresh
+            </Button>
+          </div>
         )}
       />
 

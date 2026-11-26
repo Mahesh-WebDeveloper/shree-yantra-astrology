@@ -1,3 +1,4 @@
+import { serviceSurfaces } from '../theme/serviceSurfaces';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, ScrollView, Modal, TextInput, Animated, PanResponder } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,6 +50,15 @@ const LENGTHS = [
   { v: 'medium', en: 'Medium', hi: 'मध्यम' },
   { v: 'long', en: 'Long', hi: 'लंबा' },
 ];
+
+function hindiText(value?: string | null) {
+  return value && /[अ-ह]/u.test(value) && !/[a-z]/i.test(value) ? value : '';
+}
+
+function originLabel(n: NameItem, hi: boolean) {
+  if (!hi) return n.origin;
+  return hindiText(n.origin) || ORIGINS.find(o => o.v.toLowerCase() === n.origin?.toLowerCase())?.hi;
+}
 
 function Heart({ filled, color, size = 18 }: { filled?: boolean; color: string; size?: number }) {
   return (
@@ -156,12 +166,12 @@ export function BabyNamesScreen({ navigation }: any) {
         words: mode === 'words' ? words.trim() : undefined,
         origin: origin || undefined,
         lengthPref: (lengthPref || undefined) as any,
-        count: 18,
+        count: 15,
       });
       setData(r);
       trackSearch('baby_names', `${gender.toLowerCase()} ${mode}:${q.trim()}`);
       scrollToResults();
-    } catch (e: any) { hError(); dialog(hi ? 'त्रुटि' : 'Error', e?.message || 'Try again'); }
+    } catch (e: any) { hError(); dialog(hi ? 'त्रुटि' : 'Error', hi ? 'अभी नाम नहीं मिल पाए। कृपया फिर प्रयास करें।' : (e?.message || 'Try again')); }
     finally { setBusy(false); }
   };
 
@@ -187,7 +197,7 @@ export function BabyNamesScreen({ navigation }: any) {
       onRight={() => { hSelect(); setViewSaved((v) => !v); }}
     >
       {!viewSaved && (
-        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: (theme.isDark ? serviceSurfaces.baby.tint : serviceSurfaces.baby.lightTint)[2] }]}>
           <View style={{ alignItems: 'center' }}>
             <GradientText style={styles.title}>{hi ? 'सुंदर नाम खोजें' : 'Find a Beautiful Name'}</GradientText>
             <Text style={[styles.sub, { color: theme.textMuted }]}>{hi ? 'अक्षर, अर्थ या दो शब्दों से — पूरा विवरण, अंकशास्त्र और शुभता सहित' : 'By letter, meaning or two words — with full detail, numerology & luck'}</Text>
@@ -278,8 +288,8 @@ export function BabyNamesScreen({ navigation }: any) {
           </View>
 
           {savedList.length > 0 && (
-            <View style={[styles.savedTools, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
-              <View style={[styles.searchBox, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.25)' : '#fffdf7' }]}>
+            <View style={[styles.savedTools, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
+              <View style={[styles.searchBox, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
                 <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={theme.gold2} strokeWidth={2} strokeLinecap="round"><Path d="M21 21l-4.3-4.3M11 19a8 8 0 100-16 8 8 0 000 16z" /></Svg>
                 <TextInput
                   value={sQuery} onChangeText={setSQuery}
@@ -307,7 +317,7 @@ export function BabyNamesScreen({ navigation }: any) {
                   return (
                     <Pressable key={s.v} onPress={() => { hSelect(); setSSort(s.v); }} style={{ flex: 1 }}>
                       <View style={[styles.miniChip, on ? { backgroundColor: theme.gold2, borderColor: theme.gold2 } : { borderColor: theme.cardBorder }]}>
-                        <Text style={[styles.miniTxt, { color: on ? (theme.isDark ? theme.buttonInk : '#ffffff') : theme.gold2 }]}>{hi ? s.hi : s.en}</Text>
+                        <Text style={[styles.miniTxt, { color: on ? (theme.goldInk) : theme.gold2 }]}>{hi ? s.hi : s.en}</Text>
                       </View>
                     </Pressable>
                   );
@@ -338,6 +348,7 @@ export function BabyNamesScreen({ navigation }: any) {
         </View>
       )}
 
+      {!viewSaved && data && !busy && list.length === 0 && <Text style={[styles.emptyTxt, { color: theme.textMuted }]}>{hi ? 'इन शर्तों पर कोई नाम नहीं मिला। अक्षर या लंबाई बदलकर देखें।' : 'No matches. Try another initial or length.'}</Text>}
       {/* result grid */}
       {list.length > 0 && (
         <View style={styles.grid} onLayout={onResultsLayout}>
@@ -345,18 +356,20 @@ export function BabyNamesScreen({ navigation }: any) {
             const isSaved = saved.has(n.name.toLowerCase());
             return (
               <Pressable key={`${n.name}${i}`} onPress={() => { hTap(); setDetail(n); }} style={styles.gridItem}>
-                <View style={[styles.nameCard, { borderColor: theme.gold2 + '40', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.06)' : '#fffdf7' }]}>
+                <View style={[styles.nameCard, { borderColor: theme.cardBorder, backgroundColor: (theme.isDark ? serviceSurfaces.baby.tint : serviceSurfaces.baby.lightTint)[2] }]}>
                   <View style={styles.nameTop}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.nameTxt, { color: theme.text }]} numberOfLines={1}>{n.name}</Text>
-                      {!!n.nameHi && <Text style={[styles.nameHi, { color: theme.gold1 }]} numberOfLines={1}>{n.nameHi}</Text>}
+                      <Text style={[styles.nameTxt, { color: theme.gold1, fontWeight: '700' }]}>{hi && n.nameHi ? n.nameHi : n.name}</Text>
+                      {!!n.nameHi && <Text style={[styles.nameHi, { color: theme.textMuted }]}>{hi ? n.name : n.nameHi}</Text>}
                     </View>
                     <Pressable hitSlop={8} onPress={() => onToggleSave(n)}><Heart filled={isSaved} color={isSaved ? '#e0567a' : theme.gold2} size={17} /></Pressable>
                   </View>
-                  <Text style={[styles.nameMean, { color: theme.textMuted }]} numberOfLines={2}>{hi ? (n.meaningHi || n.meaning) : n.meaning}</Text>
+                  <Text style={[styles.nameMean, { color: theme.textMuted }]} numberOfLines={2}>{hi ? hindiText(n.meaningHi || n.meaning) : n.meaning}</Text>
                   <View style={styles.metaRow}>
-                    {!!n.origin && <Text style={[styles.metaTag, { color: theme.gold1, borderColor: theme.gold2 + '55' }]} numberOfLines={1}>{n.origin}</Text>}
-                    {!!n.numerology && <Text style={[styles.metaNum, { color: theme.textSoft }]}>#{n.numerology.luckyNumber}</Text>}
+                    {[originLabel(n, hi), n.styleTag, n.rashi && (hi ? n.rashi + ' राशि' : n.rashi),
+                      n.numerology && (hi ? 'नामांक ' : 'Name number ') + n.numerology.luckyNumber].filter(Boolean).map((label, index) => (
+                      <Text key={index} style={[styles.metaTag, { color: theme.gold1, borderColor: theme.gold2 + '55' }]}>{label}</Text>
+                    ))}
                   </View>
                 </View>
               </Pressable>
@@ -388,7 +401,7 @@ export function BabyNamesScreen({ navigation }: any) {
       {/* Name Helper (Q&A) sheet */}
       <Modal visible={helperOpen} transparent animationType="slide" onRequestClose={() => setHelperOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setHelperOpen(false)}>
-          <Pressable style={[styles.helperSheet, { backgroundColor: theme.isDark ? '#14110b' : '#fffdf6', borderColor: theme.gold2 + '66' }]} onPress={(e) => e.stopPropagation()}>
+          <Pressable style={[styles.helperSheet, { backgroundColor: theme.cardBg, borderColor: theme.gold2 + '66' }]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.handle} />
             <View style={styles.helperHead}>
               <View style={[styles.helperHeadIcon, { borderColor: theme.gold2 + '66', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.12)' : 'rgba(244,195,74,0.18)' }]}>
@@ -417,13 +430,13 @@ export function BabyNamesScreen({ navigation }: any) {
                 <Bubble key={i} m={m} theme={theme} hi={hi} saved={saved} onOpen={(n: NameItem) => setDetail(n)} onSave={onToggleSave} />
               ))}
               {asking && (
-                <View style={[styles.botBubble, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.04)' : '#fff' }]}>
+                <View style={[styles.botBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
                   <ActivityIndicator color={theme.gold1} size="small" />
                 </View>
               )}
             </ScrollView>
 
-            <View style={[styles.askRow, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.3)' : '#fffdf7' }]}>
+            <View style={[styles.askRow, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
               <TextInput
                 value={askInput} onChangeText={setAskInput}
                 placeholder={hi ? 'अपना सवाल लिखें…' : 'Type your question…'}
@@ -470,7 +483,7 @@ function DetailSheet({ detail, hi, theme, saved, onSave, onClose }: any) {
         style={[
           styles.sheet,
           {
-            backgroundColor: theme.isDark ? '#14110b' : '#fffdf6',
+            backgroundColor: (theme.isDark ? serviceSurfaces.baby.tint : serviceSurfaces.baby.lightTint)[2],
             borderColor: theme.gold2 + '66',
             paddingBottom: insets.bottom + 18,
             transform: [{ translateY }],
@@ -494,12 +507,12 @@ function NameDetail({ n, hi, theme, saved, onSave, onClose }: any) {
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 4 }}>
       <View style={{ alignItems: 'center', marginBottom: 6 }}>
-        <GradientText style={styles.dName}>{n.name}</GradientText>
-        {!!n.nameHi && <Text style={[styles.dNameHi, { color: theme.gold1 }]}>{n.nameHi}</Text>}
+        <GradientText style={styles.dName}>{hi && n.nameHi ? n.nameHi : n.name}</GradientText>
+        {!!n.nameHi && <Text style={[styles.dNameHi, { color: theme.textMuted }]}>{hi ? n.name : n.nameHi}</Text>}
         {!!n.pronunciation && <Text style={[styles.dPron, { color: theme.textMuted }]}>/ {n.pronunciation} /</Text>}
       </View>
-      <Text style={[styles.dMean, { color: theme.text }]}>{hi ? (n.meaningHi || n.meaning) : n.meaning}</Text>
-      {Array.isArray(n.themes) && n.themes.length > 0 && (
+      <Text style={[styles.dMean, { color: theme.text }]}>{hi ? hindiText(n.meaningHi || n.meaning) : n.meaning}</Text>
+      {!hi && Array.isArray(n.themes) && n.themes.length > 0 && (
         <View style={styles.themeRow}>
           {n.themes.map((t: string, i: number) => (
             <Text key={i} style={[styles.themePill, { color: theme.gold1, borderColor: theme.gold2 + '55' }]}>{t}</Text>
@@ -507,13 +520,18 @@ function NameDetail({ n, hi, theme, saved, onSave, onClose }: any) {
         </View>
       )}
       <View style={[styles.dBlock, { borderColor: theme.cardBorder }]}>
-        {row(hi ? 'मूल / परंपरा' : 'Origin', n.origin)}
-        {row(hi ? 'लिंग' : 'Gender', n.gender)}
+        {row(hi ? 'मूल / परंपरा' : 'Origin', originLabel(n, hi))}
+        {row(hi ? 'लिंग' : 'Gender', hi ? ({ boy: 'लड़का', girl: 'लड़की', unisex: 'दोनों' } as Record<string,string>)[n.gender?.toLowerCase()] : n.gender)}
+        {row(hi ? 'शैली' : 'Style', n.styleTag)}
+        {row(hi ? 'नाम राशि' : 'Name rashi', n.rashi)}
+        {row(hi ? 'नाम नक्षत्र' : 'Naming nakshatra', n.nakshatra)}
+        {row(hi ? 'शुभता' : 'Significance', n.shubhtaNote)}
         {row(hi ? 'अक्षर' : 'Letters', n.letterCount ? String(n.letterCount) : null)}
       </View>
       {!!num && (
         <View style={[styles.dBlock, { borderColor: theme.gold2 + '55', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.06)' : 'rgba(244,195,74,0.08)' }]}>
           <Text style={[styles.dBlockH, { color: theme.gold1 }]}>{hi ? 'अंकशास्त्र व शुभता' : 'Numerology & Luck'}</Text>
+          {row(hi ? 'नामांक का प्रभाव' : 'Name number meaning', n.numerologyNote)}
           <View style={styles.luckGrid}>
             <Luck k={hi ? 'अंक' : 'Number'} v={String(num.luckyNumber)} theme={theme} />
             <Luck k={hi ? 'ग्रह' : 'Planet'} v={hi ? num.planetHi : num.planet} theme={theme} />
@@ -576,17 +594,17 @@ function Bubble({ m, theme, hi, saved, onOpen, onSave }: any) {
     );
   }
   return (
-    <View style={[styles.botBubble, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.04)' : '#fff' }]}>
+    <View style={[styles.botBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
       <Text style={[styles.botTxt, { color: theme.text }]}>{m.text}</Text>
       {Array.isArray(m.suggestions) && m.suggestions.length > 0 && (
         <View style={styles.sugWrap}>
           {m.suggestions.map((n: NameItem, i: number) => {
             const isSaved = saved.has(n.name.toLowerCase());
             return (
-              <Pressable key={`${n.name}${i}`} onPress={() => { hTap(); onOpen(n); }} style={[styles.sugChip, { borderColor: theme.gold2 + '55', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.25)' : '#fffdf7' }]}>
+              <Pressable key={`${n.name}${i}`} onPress={() => { hTap(); onOpen(n); }} style={[styles.sugChip, { borderColor: theme.gold2 + '55', backgroundColor: theme.cardBg2 }]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.sugName, { color: theme.text }]} numberOfLines={1}>{n.name}{n.nameHi ? `  ${n.nameHi}` : ''}</Text>
-                  {!!n.meaning && <Text style={[styles.sugMean, { color: theme.textMuted }]} numberOfLines={1}>{n.meaning}</Text>}
+                  <Text style={[styles.sugName, { color: theme.text }]} numberOfLines={1}>{hi && n.nameHi ? n.nameHi : n.name}</Text>
+                  {!!n.meaning && <Text style={[styles.sugMean, { color: theme.textMuted }]} numberOfLines={1}>{hi ? hindiText(n.meaningHi || n.meaning) : n.meaning}</Text>}
                 </View>
                 <Pressable hitSlop={8} onPress={() => onSave(n)}><Heart filled={isSaved} color={isSaved ? '#e0567a' : theme.gold2} size={15} /></Pressable>
               </Pressable>
@@ -626,8 +644,8 @@ const styles = StyleSheet.create({
   nameTxt: { fontFamily: fonts.cinzelSemi, fontSize: 17 },
   nameHi: { fontFamily: fonts.inter, fontSize: 12.5, marginTop: 1 },
   nameMean: { fontFamily: fonts.inter, fontSize: 11.5, marginTop: 5, lineHeight: 15.5, flex: 1 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 8 },
-  metaTag: { fontFamily: fonts.interSemi, fontSize: 9.5, borderWidth: 1, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', maxWidth: '70%' },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 8 },
+  metaTag: { fontFamily: fonts.interSemi, fontSize: 9.5, borderWidth: 1, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', maxWidth: '100%' },
   metaNum: { fontFamily: fonts.interSemi, fontSize: 11, marginLeft: 'auto' },
   empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 24, alignItems: 'center', gap: 10, marginTop: 16 },
   emptyTxt: { fontFamily: fonts.inter, fontSize: 12.5, textAlign: 'center', lineHeight: 18 },

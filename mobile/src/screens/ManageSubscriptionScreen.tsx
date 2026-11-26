@@ -8,7 +8,7 @@ import { fonts, radii } from '../theme/tokens';
 import { useLang } from '../i18n/LanguageProvider';
 import { Page } from '../components/Page';
 import { Card } from '../components/Card';
-import { getPaymentSubscription, type PaymentSubscriptionStatus } from '../lib/api';
+import { getPaymentConfig, getPaymentSubscription, type AuthUser, type PaymentSubscriptionStatus } from '../lib/api';
 import { updateStoredUser } from '../lib/auth';
 import { hTap } from '../lib/haptics';
 
@@ -24,7 +24,7 @@ function formatDate(value: string | null | undefined, hi: boolean) {
   return new Intl.DateTimeFormat(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
-function statusCopy(status: PaymentSubscriptionStatus | null, hi: boolean) {
+function statusCopy(status: PaymentSubscriptionStatus | null, hi: boolean, monthlyPrice: string) {
   if (!status) return { label: hi ? 'लोड हो रहा है' : 'LOADING', note: '' };
   if (status.cancelAtCycleEnd && status.entitlementActive) return {
     label: hi ? 'रद्द करने का अनुरोध दर्ज' : 'CANCELLATION SCHEDULED',
@@ -36,7 +36,7 @@ function statusCopy(status: PaymentSubscriptionStatus | null, hi: boolean) {
       : (hi ? 'ट्रायल सक्रिय' : 'TRIAL ACTIVE'),
     note: status.initialPeriodType === 'paid'
       ? (hi ? `अगला भुगतान: ${formatDate(status.nextChargeAt, true)}` : `Next payment: ${formatDate(status.nextChargeAt, false)}`)
-      : (hi ? `${formatDate(status.trialEndsAt, true)} से ₹499 प्रति माह` : `₹499/month starts on ${formatDate(status.trialEndsAt, false)}`),
+      : (hi ? `${formatDate(status.trialEndsAt, true)} से ${monthlyPrice} प्रति माह` : `${monthlyPrice}/month starts on ${formatDate(status.trialEndsAt, false)}`),
   };
   if (status.status === 'active' && status.entitlementActive) return {
     label: hi ? 'सदस्यता सक्रिय' : 'SUBSCRIPTION ACTIVE',
@@ -57,6 +57,8 @@ export function ManageSubscriptionScreen({ navigation }: any) {
   const { lang } = useLang();
   const hi = lang === 'hi';
   const [subscription, setSubscription] = useState<PaymentSubscriptionStatus | null>(null);
+  const [access, setAccess] = useState<AuthUser['access']>(undefined);
+  const [monthlyAmountPaise, setMonthlyAmountPaise] = useState(19900);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -64,8 +66,13 @@ export function ManageSubscriptionScreen({ navigation }: any) {
     setLoading(true);
     setError('');
     try {
-      const response = await getPaymentSubscription();
+      const [response, config] = await Promise.all([
+        getPaymentSubscription(),
+        getPaymentConfig().catch(() => null),
+      ]);
       setSubscription(response.subscription);
+      setAccess(response.user.access);
+      if (config?.monthlyAmountPaise) setMonthlyAmountPaise(config.monthlyAmountPaise);
       await updateStoredUser(response.user);
     } catch (e: any) {
       setError(e?.message || (hi ? 'सदस्यता की जानकारी लोड नहीं हो सकी।' : 'Subscription details could not be loaded.'));
@@ -75,13 +82,24 @@ export function ManageSubscriptionScreen({ navigation }: any) {
   }, [hi]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  const copy = statusCopy(subscription, hi);
-  const active = !!subscription?.entitlementActive;
+  const monthlyPrice = `₹${(monthlyAmountPaise / 100).toLocaleString('en-IN')}`;
+  const manualOnly = access?.active === true && access.source === 'manual' && !subscription?.entitlementActive;
+  const copy = manualOnly ? {
+    label: hi ? 'प्रीमियम सुविधा सक्रिय' : 'PREMIUM ACCESS ACTIVE',
+    note: access?.expiresAt
+      ? (hi ? `${formatDate(access.expiresAt, true)} तक उपलब्ध` : `Available until ${formatDate(access.expiresAt, false)}`)
+      : (hi ? 'प्रीमियम सुविधा उपलब्ध है।' : 'Premium features are available.'),
+  } : statusCopy(subscription, hi, monthlyPrice);
+  const active = !!subscription?.entitlementActive || manualOnly;
   const green = active && !subscription?.cancelAtCycleEnd;
-  const billingRows = [
+  const billingRows = manualOnly ? [
+    [hi ? 'सुविधा' : 'Access', hi ? 'विशेष प्रीमियम' : 'Complimentary Premium'],
+    [hi ? 'मान्य तारीख' : 'Valid until', access?.expiresAt ? formatDate(access.expiresAt, hi) : (hi ? 'समय सीमा नहीं' : 'No expiry')],
+    [hi ? 'अपने आप भुगतान' : 'Automatic payment', hi ? 'नहीं' : 'None'],
+  ] : [
     [hi ? 'प्लान' : 'Plan', hi ? 'Premium मासिक' : 'Premium Monthly'],
-    [subscription?.initialPeriodType === 'paid' ? (hi ? 'आज का भुगतान' : 'Paid today') : (hi ? 'ट्रायल' : 'Trial'), subscription?.initialPeriodType === 'paid' ? '₹499' : (hi ? '7 दिन के लिए ₹1' : '₹1 for 7 days')],
-    [hi ? 'मासिक शुल्क' : 'Monthly price', '₹499'],
+    [subscription?.initialPeriodType === 'paid' ? (hi ? 'आज का भुगतान' : 'Paid today') : (hi ? 'ट्रायल' : 'Trial'), subscription?.initialPeriodType === 'paid' ? monthlyPrice : (hi ? '7 दिन के लिए ₹1' : '₹1 for 7 days')],
+    [hi ? 'मासिक शुल्क' : 'Monthly price', monthlyPrice],
     [hi ? 'अगला भुगतान' : 'Next payment', formatDate(subscription?.nextChargeAt || subscription?.trialEndsAt, hi)],
     [hi ? 'भुगतान व्यवस्था' : 'Payment mandate', hi ? 'Razorpay द्वारा सुरक्षित' : 'Secured by Razorpay'],
   ];
@@ -131,17 +149,17 @@ export function ManageSubscriptionScreen({ navigation }: any) {
         ))}
       </Card>
 
-      {active ? (
+      {subscription?.entitlementActive ? (
         <Pressable onPress={() => { hTap(); navigation.navigate('BillingOptions'); }} style={[styles.manageButton, { borderColor: theme.gold1 }]}>
           <Text style={[styles.manageText, { color: theme.goldText }]}>{hi ? 'नवीनीकरण प्रबंधित करें या सदस्यता रद्द करें' : 'Manage renewal or cancel subscription'}</Text>
         </Pressable>
-      ) : (
+      ) : !manualOnly ? (
         <Pressable onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Subscribe' }] })} style={styles.subscribeWrap}>
           <LinearGradient colors={theme.buttonGradient} style={styles.subscribeButton}>
             <Text style={[styles.subscribeText, { color: theme.buttonInk }]}>{hi ? 'Premium सदस्यता शुरू करें' : 'Start Premium subscription'}</Text>
           </LinearGradient>
         </Pressable>
-      )}
+      ) : null}
     </Page>
   );
 }

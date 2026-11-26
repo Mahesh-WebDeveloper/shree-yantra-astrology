@@ -2,8 +2,8 @@ import type { SubscriptionPlan } from '@/api/types'
 
 /** Default monthly plan shown in app — admin can edit; extra plans are created manually. */
 export const DEFAULT_MONTHLY_PLAN = {
-  name: 'Premium Monthly',
-  priceINR: 499,
+  name: 'Shree Yantra Premium Monthly',
+  priceINR: 199,
   durationDays: 30,
   badge: 'Monthly',
   isActive: true,
@@ -17,7 +17,7 @@ export const DEFAULT_MONTHLY_PLAN = {
   ],
   translations: {
     en: {
-      name: 'Premium Monthly',
+      name: 'Shree Yantra Premium Monthly',
       badge: 'Monthly',
       features: [
         'Full kundli, dasha & divisional charts',
@@ -64,7 +64,7 @@ export function blankDraft(): DraftPlan {
   return {
     name: '',
     translations: { en: { name: '', badge: '', features: [] }, hi: { name: '', badge: '', features: [] } },
-    priceINR: 499,
+    priceINR: 199,
     durationDays: 30,
     badge: '',
     features: [],
@@ -82,5 +82,5 @@ export function durationLabel(days: number) {
 }
 
 export function isPrimaryMonthly(plan: SubscriptionPlan) {
-  return plan.priceINR === 499 && plan.durationDays === 30
+  return plan.priceINR === 199 && plan.durationDays === 30
 }

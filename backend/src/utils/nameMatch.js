@@ -111,4 +111,4 @@ function filterLocalNames(filters = {}) {
   }));
 }
 
-module.exports = { filterLocalNames, firstSoundMatches, romanPrefix };
+module.exports = { filterLocalNames, firstSoundMatches, romanPrefix, lengthOk };

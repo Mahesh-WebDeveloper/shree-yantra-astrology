@@ -1,36 +1,35 @@
+import { BrandLogo } from '../components/BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Keyboard, Platform } from 'react-native';
-import { KeyboardAwareScroll } from '../components/KeyboardAwareScroll';
+import {
+  Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '../theme/ThemeProvider';
-import { fonts } from '../theme/tokens';
-import { GradientText } from '../components/GradientText';
+import { KeyboardAwareScroll, useKeyboardAwareFocus } from '../components/KeyboardAwareScroll';
 import { CosmicBackground } from '../components/CosmicBackground';
+import { GradientText } from '../components/GradientText';
 import { TextField } from '../components/TextField';
-import { OmGlyph } from '../components/icons/OmGlyph';
+import { useTheme } from '../theme/ThemeProvider';
+import { onboardingGold, onboardingHeading, onboardingInk, onboardingPalette } from '../theme/onboarding';
+import { fonts } from '../theme/tokens';
 import { hPress, hError, hSuccess, hTap } from '../lib/haptics';
-import { useDialog } from '../components/DialogProvider';
 import { verifyMsg91WidgetSession, googleLogin } from '../lib/api';
-import {
-  initializeMsg91Widget,
-  sendMsg91WidgetOtp,
-  verifyMsg91WidgetOtp,
-} from '../lib/msg91Widget';
-import { saveAuth } from '../lib/auth';
+import { initializeMsg91Widget, retryMsg91WidgetOtp, sendMsg91WidgetOtp, verifyMsg91WidgetOtp } from '../lib/msg91Widget';
+import { routeAfterSignIn, saveAuth } from '../lib/auth';
+import { secureGet, secureSet } from '../lib/secureStore';
 import { registerForPush } from '../lib/notifications';
 import { track } from '../lib/analytics';
+import { isIndianMobile, normalizeIndianMobile } from '../lib/indianPhone';
 import { useT, useLang } from '../i18n/LanguageProvider';
-
-// Google web OAuth client ID (audience the backend verifies against)
-const GOOGLE_WEB_CLIENT_ID = '946405354801-crhr95aq5fq7nlhhl8r0i6nr4aveoqme.apps.googleusercontent.com';
 
 const PhoneIcon = ({ color }: { color: string }) => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
     <Path d="M22 16.92V21a1 1 0 0 1-1.11 1A19.94 19.94 0 0 1 2 4.11 1 1 0 0 1 3 3h4a1 1 0 0 1 1 .75l1.5 6a1 1 0 0 1-.27 1L7 13a16 16 0 0 0 4 4l2.25-2.23a1 1 0 0 1 1-.27l6 1.5A1 1 0 0 1 22 17z" />
   </Svg>
 );
+
+const GOOGLE_WEB_CLIENT_ID = '946405354801-crhr95aq5fq7nlhhl8r0i6nr4aveoqme.apps.googleusercontent.com';
 
 const GoogleG = () => (
   <Svg width={20} height={20} viewBox="0 0 48 48">
@@ -41,405 +40,408 @@ const GoogleG = () => (
   </Svg>
 );
 
+const COPY = {
+  en: {
+    change: 'Change number', otpInput: 'Verification code',
+    invalidNumber: 'Enter a valid 10-digit Indian mobile number.',
+    sendFailed: 'We couldn’t send the OTP. Try again in a moment.',
+    wrongCode: 'That code didn’t match. Check your SMS and try again.',
+    expired: 'This code has expired. Request a new OTP.',
+    verifyFailed: 'We couldn’t verify your code. Please try again.',
+    googleFailed: 'Google sign-in didn’t complete. Try again or use your mobile number.',
+    resend: 'Resend OTP', resendIn: 'Resend OTP in',
+  },
+  hi: {
+    change: 'नंबर बदलें', otpInput: 'OTP कोड',
+    invalidNumber: 'सही 10 अंकों का भारतीय मोबाइल नंबर डालें।',
+    sendFailed: 'OTP नहीं भेज पाए। थोड़ी देर में फिर कोशिश करें।',
+    wrongCode: 'यह OTP सही नहीं है। SMS देखकर दोबारा डालें।',
+    expired: 'इस OTP की समय-सीमा खत्म हो गई है। नया OTP मँगाएँ।',
+    verifyFailed: 'OTP की पुष्टि नहीं हो सकी। फिर कोशिश करें।',
+    googleFailed: 'Google से लॉगिन पूरा नहीं हुआ। फिर कोशिश करें या मोबाइल नंबर इस्तेमाल करें।',
+    resend: 'OTP दोबारा मँगाएँ', resendIn: 'दोबारा OTP मँगाने में',
+  },
+};
+type Words = typeof COPY.en;
+type Palette = ReturnType<typeof onboardingPalette>;
+type Challenge = { digits: string; requestId: string; length: number; expires: number; resendAt: number };
+type Operation = 'send' | 'verify' | 'google';
+
+function CodeField({ label, palette, length, code, busy, onChange }: {
+  label: string; palette: Palette; length: number; code: string; busy: boolean; onChange: (value: string) => void;
+}) {
+  const input = useRef<TextInput>(null);
+  const lift = useKeyboardAwareFocus();
+  return (
+    <Pressable onPress={() => input.current?.focus()} style={styles.otpRow}>
+      {Array.from({ length }, (_, i) => (
+        <View key={i} importantForAccessibility="no-hide-descendants" style={[
+          styles.otpBox,
+          { borderColor: i === code.length ? palette.gold : palette.line, backgroundColor: i === code.length ? palette.tile : palette.field },
+          i === code.length && styles.otpBoxActive,
+        ]}>
+          <Text style={[styles.otpDigit, { color: palette.text }]}>{code[i] || ''}</Text>
+        </View>
+      ))}
+      <TextInput
+        ref={input} value={code} onChangeText={onChange}
+        accessibilityLabel={label} keyboardType="number-pad" maxLength={length}
+        textContentType="oneTimeCode" autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
+        importantForAutofill="yes" editable={!busy} autoFocus={code.length < length}
+        onFocus={lift} caretHidden underlineColorAndroid="transparent" style={styles.otpCaptureInput}
+      />
+    </Pressable>
+  );
+}
+
+function ResendAction({ words, palette, resendAt, busy, onPress }: {
+  words: Words; palette: Palette; resendAt: number; busy: boolean; onPress: () => void;
+}) {
+  const [secs, setSecs] = useState(() => Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)));
+  useEffect(() => {
+    if (secs === 0) return;
+    const timer = setTimeout(() => setSecs(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000))), 1000);
+    return () => clearTimeout(timer);
+  }, [resendAt, secs]);
+  const time = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={secs > 0 || busy} hitSlop={8} style={styles.resend}>
+      <Text style={[styles.resendText, { color: secs > 0 ? palette.muted : palette.gold }]}>
+        {secs > 0 ? words.resendIn + ' ' + time : words.resend}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function PhoneAuthScreen({ navigation }: any) {
   const { theme } = useTheme();
-  const dialog = useDialog();
+  const { lang } = useLang();
+  const t = useT();
+  const hi = lang === 'hi';
+  const words = COPY[hi ? 'hi' : 'en'];
+  const palette = onboardingPalette(theme);
   const insets = useSafeAreaInsets();
 
-  const t = useT();
-  const { lang } = useLang();
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phone, setPhone] = useState('');
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [requestId, setRequestId] = useState<string | null>(null);
-  const [otpLength, setOtpLength] = useState(4);
-  const [secs, setSecs] = useState(0); // OTP validity countdown
+  const [operation, setOperation] = useState<Operation | null>(null);
+  const [error, setError] = useState('');
+  const [invalid, setInvalid] = useState(false);
   const phoneRef = useRef<TextInput>(null);
-  const otpRef = useRef<TextInput>(null);
-  const verifyingRef = useRef(false);
-  const phoneHintAttemptedRef = useRef(false);
-  const otpLengthRef = useRef(4);
-  const phoneDigitsRef = useRef('');
-  const smsSubscriptionRef = useRef<{ remove: () => void } | null>(null);
-  const expiryRef = useRef(5 * 60);
+  const phoneDigits = useRef('');
+  const flight = useRef<Operation | null>(null);
+  const active = useRef(true);
+  const completed = useRef(false);
+  const smsSubscription = useRef<{ remove(): void } | null>(null);
 
-  useEffect(() => {
-    if (secs <= 0) return;
-    const t = setTimeout(() => setSecs((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [secs]);
-
-  useEffect(() => {
-    initializeMsg91Widget()
-      .then((config) => {
-        setOtpLength(config.otpLength);
-        otpLengthRef.current = config.otpLength;
-        expiryRef.current = config.expirySeconds;
-      })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => () => {
-    smsSubscriptionRef.current?.remove();
-    smsSubscriptionRef.current = null;
+  const clearSms = () => {
+    smsSubscription.current?.remove();
+    smsSubscription.current = null;
     if (Platform.OS === 'android') {
       try {
-        require('@pushpendersingh/react-native-otp-verify').removeSmsListener();
-      } catch (_) {}
+        void require('@pushpendersingh/react-native-otp-verify').removeSmsListener().catch(() => {});
+      } catch { /* Manual entry remains available. */ }
     }
-  }, []);
+  };
 
-  const digits = phone.replace(/\D/g, '');
-
-  const startOtpAutofill = async () => {
+  const startSms = async (length: number) => {
     if (Platform.OS !== 'android') return;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
       const sms = require('@pushpendersingh/react-native-otp-verify');
-      smsSubscriptionRef.current?.remove();
-      smsSubscriptionRef.current = sms.addSmsListener((event: { status?: string; message?: string | null }) => {
-        if (event?.status !== 'success' || !event.message) return;
-        const receivedCode = sms.extractOtp(event.message, otpLengthRef.current);
-        if (receivedCode) {
-          smsSubscriptionRef.current?.remove();
-          smsSubscriptionRef.current = null;
-          setCode(receivedCode);
+      smsSubscription.current?.remove();
+      const listener = sms.addSmsListener((event: { status?: string; message?: string }) => {
+        if (!active.current || smsSubscription.current !== listener || event.status !== 'success' || !event.message) return;
+        const value = sms.extractOtp(event.message, length);
+        if (value) {
+          listener.remove();
+          smsSubscription.current = null;
+          setCode((current) => current.length === length ? current : value);
         }
       });
-      // This package method starts Android SMS User Consent before the OTP is sent.
-      await sms.requestPhoneNumber();
-    } catch (_) {
-      // Keyboard OTP suggestions and manual entry remain available.
-    }
+      smsSubscription.current = listener;
+      const starting = process.env.EXPO_PUBLIC_OTP_SMS_RETRIEVER_READY === 'true'
+        ? sms.startSmsRetriever()
+        : sms.requestPhoneNumber(); // Starts one-message Android SMS User Consent.
+      await Promise.race([starting, new Promise<void>((resolve) => { deadline = setTimeout(resolve, 1300); })]);
+    } catch { /* Keyboard suggestions and manual entry still work. */ }
+    finally { if (deadline) clearTimeout(deadline); }
   };
 
-  const suggestPhoneNumber = async () => {
-    if (Platform.OS !== 'android' || phoneHintAttemptedRef.current || phoneDigitsRef.current.length > 0) return;
-    phoneHintAttemptedRef.current = true;
-    let autoSending = false;
-    try {
-      const phoneHint = require('expo-phone-number-hint');
-      if (!(await phoneHint.isAvailableAsync())) return;
-      const result = await phoneHint.showPhoneNumberHintAsync();
-      if (result?.canceled) return;
-      const selected = String(result?.hint?.e164 || result?.hint?.number || '').replace(/\D/g, '');
-      if (selected.length >= 10) {
-        const selectedIndianNumber = selected.slice(-10);
-        autoSending = true;
-        phoneDigitsRef.current = selectedIndianNumber;
-        setPhone(selectedIndianNumber);
-        setTimeout(() => sendOtp(selectedIndianNumber), 0);
-      }
-    } catch (_) {
-      // SIM hints are optional; manual entry remains available on unsupported devices.
-    } finally {
-      if (!autoSending) setTimeout(() => phoneRef.current?.focus(), 150);
-    }
-  };
-
-  const formatCountdown = (totalSeconds: number) => {
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes}:${String(seconds).padStart(2, '0')}`;
-  };
-
-  const finishOtpLogin = async (accessToken: string, verifiedDigits?: string) => {
-    const loginDigits = (verifiedDigits || phoneDigitsRef.current || digits).slice(-10);
-    const r = await verifyMsg91WidgetSession({
-      mobile: '+91' + loginDigits,
-      accessToken,
-      lang,
-    });
-    await saveAuth(r.token, r.user);
-    registerForPush();
-    track(r.isNew ? 'register' : 'login', undefined, { method: 'otp' });
+  const finishOtpLogin = async (accessToken: string, digits: string) => {
+    const response = await verifyMsg91WidgetSession({ mobile: '+91' + digits, accessToken, lang });
+    if (!active.current) return;
+    await saveAuth(response.token, response.user);
+    if (!active.current) return;
+    completed.current = true;
+    clearSms();
+    void secureSet('sy.lastVerifiedPhone', digits).catch(() => {});
+    void registerForPush();
+    track(response.isNew ? 'register' : 'login', undefined, { method: 'otp' });
     hSuccess();
-    navigation.replace(r.isNew ? 'Subscribe' : (r.profileComplete ? 'Main' : 'BirthDetails'));
+    navigation.replace(routeAfterSignIn(response.user));
   };
 
-  const sendOtp = async (phoneDigits?: string) => {
-    hPress();
-    const requestedDigits = String(phoneDigits || digits).replace(/\D/g, '').slice(-10);
-    if (requestedDigits.length !== 10) { hError(); dialog(lang === 'hi' ? 'मोबाइल नंबर' : 'Mobile Number', lang === 'hi' ? 'कृपया 10-अंकीय मोबाइल नंबर दर्ज करें।' : 'Please enter a 10-digit mobile number.'); return; }
-    if (busy) return;
-    phoneDigitsRef.current = requestedDigits;
-    setBusy(true);
-    try {
-      await startOtpAutofill();
-      const r = await sendMsg91WidgetOtp('91' + requestedDigits);
-      if (r.accessToken) {
-        await finishOtpLogin(r.accessToken, requestedDigits);
-        return;
-      }
-      setRequestId(r.requestId);
-      setCode('');
-      setStep('otp');
-      setSecs(expiryRef.current);
-      hSuccess();
-      setTimeout(() => otpRef.current?.focus(), 350);
-    } catch (e: any) {
+  const send = async (digits: string, previous?: Challenge) => {
+    if (flight.current || completed.current || !active.current) return;
+    if (previous && Date.now() < previous.resendAt) return;
+    setError('');
+    setInvalid(!isIndianMobile(digits));
+    if (!isIndianMobile(digits)) {
       hError();
-      dialog(
-        lang === 'hi' ? 'ओटीपी नहीं भेजा जा सका' : 'Could not send OTP',
-        lang === 'hi' ? 'मोबाइल सत्यापन सेवा उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।' : (e?.message || 'Please try again.')
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const verify = async (full: string) => {
-    if (busy || verifyingRef.current || !requestId) return;
-    if (secs <= 0) {
-      hError();
-      dialog(
-        lang === 'hi' ? 'ओटीपी की समय-सीमा समाप्त' : 'OTP expired',
-        lang === 'hi' ? 'नया ओटीपी मँगाकर फिर प्रयास करें।' : 'Request a new OTP and try again.'
-      );
+      setError(words.invalidNumber);
+      phoneRef.current?.focus();
       return;
     }
-    verifyingRef.current = true;
+    hPress();
+    flight.current = 'send';
+    setOperation('send');
+    setCode('');
     Keyboard.dismiss();
-    setBusy(true);
     try {
-      const accessToken = await verifyMsg91WidgetOtp(requestId, full);
-      await finishOtpLogin(accessToken);
-    } catch (e: any) {
-      hError();
+      const config = await initializeMsg91Widget();
+      if (!active.current) return;
+      const retry = previous && Date.now() < previous.expires ? previous : null;
+      const length = retry?.length ?? config.otpLength;
+      await startSms(length);
+      if (!active.current) return;
+      if (retry && Date.now() < retry.expires) {
+        const requestId = await retryMsg91WidgetOtp(retry.requestId);
+        if (!active.current) return;
+        setChallenge({ ...retry, requestId, resendAt: Math.min(retry.expires, Date.now() + config.resendAfterSeconds * 1000) });
+        hSuccess();
+        return;
+      }
+      if (retry && length !== config.otpLength) await startSms(config.otpLength);
+      if (!active.current) return;
+      const result = await sendMsg91WidgetOtp('91' + digits);
+      if (!active.current) return;
+      if (result.accessToken) {
+        await finishOtpLogin(result.accessToken, digits);
+      } else if (result.requestId) {
+        const now = Date.now();
+        setChallenge({
+          digits, requestId: result.requestId,
+          length: config.otpLength, expires: now + config.expirySeconds * 1000,
+          resendAt: now + Math.min(config.expirySeconds, config.resendAfterSeconds) * 1000,
+        });
+        hSuccess();
+      }
+    } catch (e) {
+      if (!active.current) return;
+      clearSms();
       setCode('');
-      const messageHi = e?.code === 'OTP_EXPIRED'
-        ? 'ओटीपी की समय-सीमा समाप्त हो गई है। नया ओटीपी मँगाएँ।'
-        : e?.code === 'OTP_INVALID'
-          ? 'ओटीपी सही नहीं है। जाँचकर फिर प्रयास करें।'
-          : e?.code === 'OTP_PROVIDER_TIMEOUT'
-            ? 'सत्यापन सेवा ने समय पर उत्तर नहीं दिया। आपका ओटीपी अभी समाप्त नहीं हुआ है; फिर प्रयास करें।'
-            : 'सत्यापन पूरा नहीं हो सका। कृपया फिर प्रयास करें।';
-      dialog(
-        lang === 'hi' ? 'सत्यापन पूरा नहीं हुआ' : 'Verification failed',
-        lang === 'hi' ? messageHi : (e?.message || 'Check the OTP and try again.')
-      );
-      setTimeout(() => otpRef.current?.focus(), 250);
+      hError();
+      if (previous && (e as { code?: string })?.code === 'OTP_EXPIRED') {
+        setChallenge({ ...previous, expires: 0, resendAt: 0 });
+        setError(words.expired);
+      } else setError(words.sendFailed);
     } finally {
-      verifyingRef.current = false;
-      setBusy(false);
+      flight.current = null;
+      if (active.current) setOperation(null);
     }
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => suggestPhoneNumber(), 550);
-    return () => clearTimeout(timer);
+    active.current = true;
+    let current = true;
+    void initializeMsg91Widget().catch(() => {});
+    const timer = setTimeout(async () => {
+      const previous = await secureGet('sy.lastVerifiedPhone').catch(() => null);
+      if (!current || phoneDigits.current || flight.current || completed.current || navigation.isFocused?.() === false) return;
+      const saved = normalizeIndianMobile(previous);
+      if (saved) {
+        phoneDigits.current = saved;
+        setPhone(saved);
+        return;
+      }
+      if (Platform.OS !== 'android') return;
+      try {
+        const picker = require('expo-phone-number-hint');
+        if (!(await picker.isAvailableAsync()) || !current || phoneDigits.current || flight.current || phoneRef.current?.isFocused()) return;
+        const selection = await picker.showPhoneNumberHintAsync();
+        if (!current || selection?.canceled || phoneDigits.current || flight.current || completed.current || navigation.isFocused?.() === false) return;
+        const selected = normalizeIndianMobile(selection?.hint?.e164 || selection?.hint?.number);
+        if (!selected) {
+          setInvalid(true);
+          setError(words.invalidNumber);
+          return;
+        }
+        phoneDigits.current = selected;
+        setPhone(selected);
+        void send(selected);
+      } catch { /* Devices without a SIM hint keep the manual field. */ }
+    }, 280);
+    return () => {
+      current = false;
+      active.current = false;
+      clearTimeout(timer);
+      clearSms();
+    };
   }, []);
 
-  const resend = async () => {
-    if (busy || secs > 0 || !requestId) return;
-    hPress();
-    setBusy(true);
-    try {
-      // MSG91 cannot retry an expired reqId, so start a fresh OTP request.
-      await startOtpAutofill();
-      const next = await sendMsg91WidgetOtp('91' + digits.slice(-10));
-      if (next.accessToken) {
-        await finishOtpLogin(next.accessToken);
-        return;
-      }
-      setRequestId(next.requestId);
-      setCode('');
-      setSecs(expiryRef.current);
-      hSuccess();
-      setTimeout(() => otpRef.current?.focus(), 250);
-    } catch (e: any) {
-      hError();
-      dialog(
-        lang === 'hi' ? 'ओटीपी दोबारा नहीं भेजा जा सका' : 'Could not resend OTP',
-        lang === 'hi' ? 'ओटीपी दोबारा नहीं भेजा जा सका। कृपया कुछ समय बाद पुनः प्रयास करें।' : (e?.message || 'Please try again.')
-      );
-    } finally {
-      setBusy(false);
+  const verify = async (current: Challenge, fullCode: string) => {
+    if (completed.current || flight.current || fullCode.length !== current.length) return;
+    if (Date.now() >= current.expires) {
+      setError(words.expired);
+      return;
     }
-  };
-
-  const onOtpChange = (t: string) => {
-    const clean = t.replace(/\D/g, '').slice(0, otpLength);
-    setCode(clean);
+    flight.current = 'verify';
+    setOperation('verify');
+    setError('');
+    Keyboard.dismiss();
+    try {
+      const token = await verifyMsg91WidgetOtp(current.requestId, fullCode);
+      if (active.current) await finishOtpLogin(token, current.digits);
+    } catch (e) {
+      if (!active.current) return;
+      hError();
+      setCode('');
+      const type = (e as { code?: string })?.code;
+      if (type === 'OTP_EXPIRED') setChallenge({ ...current, expires: 0, resendAt: 0 });
+      setError(type === 'OTP_INVALID' ? words.wrongCode : type === 'OTP_EXPIRED' ? words.expired : words.verifyFailed);
+    } finally {
+      flight.current = null;
+      if (active.current) setOperation(null);
+    }
   };
 
   useEffect(() => {
-    if (code.length !== otpLength || !requestId || secs <= 0 || busy || verifyingRef.current) return;
-    const timer = setTimeout(() => verify(code), 0);
-    return () => clearTimeout(timer);
-  }, [code, otpLength, requestId, secs, busy]);
+    if (challenge && code.length === challenge.length && !operation) void verify(challenge, code);
+  }, [challenge, code, operation]);
 
-  // Google one-tap sign-in. The native module isn't in Expo Go → lazy-require + guard,
-  // so testing in Expo Go shows a friendly note instead of crashing. Works in the built APK.
   const onGoogle = async () => {
+    if (flight.current || completed.current) return;
     hTap();
-    let GoogleSignin: any;
+    setError('');
+    flight.current = 'google';
+    setOperation('google');
+    Keyboard.dismiss();
     try {
-      GoogleSignin = require('@react-native-google-signin/google-signin').GoogleSignin;
-    } catch (_) { GoogleSignin = null; }
-    if (!GoogleSignin) {
-      dialog(lang === 'hi' ? 'Google साइन-इन' : 'Google Sign-In', lang === 'hi' ? 'Google लॉगिन ऐप के बने हुए APK में चलता है (Expo Go में नहीं)।' : 'Google sign-in works in the built app (not in Expo Go).');
-      return;
-    }
-    try {
-      setBusy(true);
+      const { GoogleSignin } = require('@react-native-google-signin/google-signin');
       GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID, offlineAccess: false });
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const info: any = await GoogleSignin.signIn();
-      const idToken = info?.data?.idToken || info?.idToken;
-      if (!idToken) throw new Error('No Google token');
-      const r = await googleLogin(idToken);
-      await saveAuth(r.token, r.user);
-      registerForPush(); // register device for push (prompts permission)
-      track(r.isNew ? 'register' : 'login', undefined, { method: 'google' });
+      await GoogleSignin.signOut().catch(() => {});
+      const info = await GoogleSignin.signIn();
+      if (info?.type === 'cancelled' || !active.current) return;
+      const token = info?.data?.idToken || info?.idToken;
+      if (!token) throw new Error('Missing Google token.');
+      const response = await googleLogin(token);
+      if (!active.current) return;
+      await saveAuth(response.token, response.user);
+      if (!active.current) return;
+      completed.current = true;
+      void registerForPush();
+      track(response.isNew ? 'register' : 'login', undefined, { method: 'google' });
       hSuccess();
-      navigation.replace(r.isNew ? 'Subscribe' : (r.profileComplete ? 'Main' : 'BirthDetails'));
-    } catch (e: any) {
-      const cancelled = e?.code === '-5' || /cancel/i.test(String(e?.message || e?.code || ''));
-      if (!cancelled) { hError(); dialog(lang === 'hi' ? 'Google साइन-इन विफल' : 'Google Sign-In failed', e?.message || (lang === 'hi' ? 'दोबारा प्रयास करें।' : 'Please try again.')); }
+      navigation.replace(routeAfterSignIn(response.user));
+    } catch (e) {
+      const failure = e as { code?: string; message?: string };
+      if (active.current && failure.code !== '-5' && failure.code !== 'SIGN_IN_CANCELLED' && !/cancel/i.test(failure.message || '')) {
+        hError();
+        setError(words.googleFailed);
+      }
     } finally {
-      setBusy(false);
+      flight.current = null;
+      if (active.current) setOperation(null);
     }
   };
 
-  const gold = theme.gold1;
+  const onPhoneChange = (value: string) => {
+    const next = normalizeIndianMobile(value) ?? value.replace(/[^\d+]/g, '');
+    phoneDigits.current = next;
+    setPhone(next);
+    setError('');
+    setInvalid(false);
+  };
 
+  const changeNumber = () => {
+    if (flight.current) return;
+    hTap();
+    clearSms();
+    setChallenge(null);
+    setCode('');
+    setInvalid(false);
+    setError('');
+  };
+
+  const busy = operation !== null;
+  const canVerify = !!challenge && code.length === challenge.length && !busy;
   return (
-    <LinearGradient colors={theme.bgGradient} style={styles.fill}>
-      <CosmicBackground />
+    <LinearGradient colors={palette.page} style={styles.fill}>
+      <CosmicBackground transparent />
       <KeyboardAwareScroll
         contentContainerStyle={[styles.shell, { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 28 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* back — only on the OTP step (phone step is the stack root, so back would be a no-op) */}
-        {step === 'otp' && (
-          <Pressable
-            onPress={() => { hTap(); setStep('phone'); setRequestId(null); setCode(''); }}
-            style={[styles.back, { borderColor: 'rgba(201,150,46,0.4)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,250,240,0.7)' }]}
-            hitSlop={6}
-          >
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M19 12H5M12 19l-7-7 7-7" /></Svg>
+        {challenge && (
+          <Pressable accessibilityRole="button" accessibilityLabel={words.change} onPress={changeNumber} disabled={busy}
+            style={[styles.back, { borderColor: palette.line, backgroundColor: palette.panel }]} hitSlop={6}>
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={palette.gold} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M19 12H5M12 19l-7-7 7-7" />
+            </Svg>
           </Pressable>
         )}
 
-        {/* hero */}
         <View style={styles.hero}>
-          <View style={[styles.omCircle, { borderColor: 'rgba(201,150,46,0.5)' }]}>
-            <LinearGradient colors={theme.isDark ? ['#1a1230', '#050511'] : ['#fff3d6', '#f1e1ba']} start={{ x: 0.3, y: 0.3 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-            <OmGlyph size={48} />
-          </View>
-          <GradientText style={styles.h1}>{step === 'phone' ? t('auth.enterMobile', 'ENTER MOBILE') : t('auth.verifyOtp', 'VERIFY OTP')}</GradientText>
-          <Text style={[styles.lead, { color: theme.textSoft }]}>
-            {step === 'phone'
-              ? t('auth.enterMobileSub', 'We’ll send a one-time code to verify your number')
-              : `${t('auth.otpSentTo', 'Code sent to')} +91 ${digits.slice(-10)}`}
+          <BrandLogo size={68} />
+          <GradientText colors={onboardingHeading(theme)} style={styles.h1}>
+            {challenge ? t('auth.verifyOtp', 'Verify OTP') : t('auth.enterMobile', 'Enter Mobile')}
+          </GradientText>
+          <Text style={[styles.lead, { color: palette.muted }]}>
+            {challenge ? t('auth.otpSentTo', 'Code sent to') + ' +91 ' + challenge.digits : t('auth.enterMobileSub', 'We’ll send a one-time code to verify your number')}
           </Text>
         </View>
 
-        {step === 'phone' ? (
-          <View style={{ gap: 16, marginTop: 8 }}>
-            <TextField
-              icon={<PhoneIcon color={theme.gold2} />}
-              label={t('auth.mobileNumber', 'Mobile Number')}
-              value={phone}
-              onChangeText={(value) => {
-                const nextPhone = value.replace(/\D/g, '').slice(0, 10);
-                phoneDigitsRef.current = nextPhone;
-                setPhone(nextPhone);
-              }}
-              placeholder="98XXXXXXXX"
-              keyboardType="phone-pad"
-              autoComplete="tel-national"
-              textContentType="telephoneNumber"
-              importantForAutofill="yes"
-              inputRef={phoneRef}
-              maxLength={10}
-            />
-            <Pressable onPress={() => sendOtp()} disabled={busy} style={({ pressed }) => [styles.btnShadow, pressed && styles.pressed]}>
-              <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.primaryBtn}>
-                <Text style={styles.primaryText}>{busy ? t('auth.sending', 'SENDING…') : t('auth.sendOtp', 'SEND OTP')}</Text>
+        {challenge ? (
+          <View style={{ gap: 18, marginTop: 8 }}>
+            <CodeField label={words.otpInput} palette={palette} code={code} length={challenge.length} busy={busy}
+              onChange={(value) => { setCode(value.replace(/\D/g, '').slice(0, challenge.length)); setError(''); }} />
+
+            {!!error && <Text accessibilityRole="alert" style={[styles.terms, { color: palette.danger }]}>{error}</Text>}
+            <Pressable accessibilityRole="button" disabled={!canVerify} onPress={() => void verify(challenge, code)}
+              style={({ pressed }) => [styles.btnShadow, !canVerify && { opacity: 0.55 }, pressed && styles.pressed]}>
+              <LinearGradient colors={onboardingGold} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.primaryBtn}>
+                <Text style={styles.primaryText}>
+                  {operation === 'verify' ? t('auth.verifying', 'VERIFYING…')
+                    : operation === 'send' ? t('auth.sending', 'SENDING…') : t('auth.verifyContinue', 'VERIFY & CONTINUE')}
+                </Text>
               </LinearGradient>
             </Pressable>
-            <Text style={[styles.terms, { color: theme.textMuted }]}>
-              {t('auth.terms', 'By continuing you agree to our Terms & Privacy Policy.')}
-            </Text>
+
+            <ResendAction key={challenge.resendAt} words={words} palette={palette} resendAt={challenge.resendAt}
+              busy={busy} onPress={() => void send(challenge.digits, challenge)} />
           </View>
         ) : (
-          <View style={{ gap: 18, marginTop: 8 }}>
-            {/* A full-size transparent input remains visible to Android Autofill. */}
-            <Pressable onPress={() => otpRef.current?.focus()} style={styles.otpRow}>
-              {Array.from({ length: otpLength }).map((_, i) => {
-                const filled = i < code.length;
-                const active = i === code.length;
-                return (
-                  <View
-                    key={i}
-                    style={[
-                      styles.otpBox,
-                      {
-                        borderColor: active ? gold : (theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.3)'),
-                        backgroundColor: theme.isDark ? 'rgba(0,0,0,0.55)' : '#fffdf7',
-                      },
-                      active && styles.otpBoxActive,
-                    ]}
-                  >
-                    <Text style={[styles.otpDigit, { color: theme.text }]}>{filled ? code[i] : ''}</Text>
-                  </View>
-                );
-              })}
-              <TextInput
-                ref={otpRef}
-                value={code}
-                onChangeText={onOtpChange}
-                keyboardType="number-pad"
-                maxLength={otpLength}
-                textContentType="oneTimeCode"
-                autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
-                importantForAutofill="yes"
-                autoFocus
-                style={styles.otpCaptureInput}
-                caretHidden
-              />
-            </Pressable>
+          <View style={{ gap: 16, marginTop: 8 }}>
+            <TextField icon={<PhoneIcon color={palette.gold} />} label={t('auth.mobileNumber', 'Mobile Number')}
+              value={phone} onChangeText={onPhoneChange} placeholder="98XXXXXXXX" keyboardType="phone-pad"
+              autoComplete="tel" textContentType="telephoneNumber" importantForAutofill="yes"
+              inputRef={phoneRef} maxLength={18} editable={!busy} error={invalid ? error : undefined} />
+            {!!error && !invalid && <Text accessibilityRole="alert" style={[styles.terms, { color: palette.danger }]}>{error}</Text>}
 
-            <Pressable onPress={() => verify(code)} disabled={busy || code.length < otpLength} style={({ pressed }) => [styles.btnShadow, (busy || code.length < otpLength) && { opacity: 0.55 }, pressed && styles.pressed]}>
-              <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.primaryBtn}>
-                <Text style={styles.primaryText}>{busy ? t('auth.verifying', 'VERIFYING…') : t('auth.verifyContinue', 'VERIFY & CONTINUE')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => void send(phoneDigits.current)} disabled={busy}
+              style={({ pressed }) => [styles.btnShadow, pressed && styles.pressed]}>
+              <LinearGradient colors={onboardingGold} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.primaryBtn}>
+                <Text style={styles.primaryText}>{operation === 'send' ? t('auth.sending', 'SENDING…') : t('auth.sendOtp', 'SEND OTP')}</Text>
               </LinearGradient>
             </Pressable>
-
-            <Pressable onPress={resend} disabled={secs > 0 || busy} hitSlop={8} style={styles.resend}>
-              <Text style={[styles.resendText, { color: secs > 0 ? theme.textMuted : gold }]}>
-                {secs > 0
-                  ? `${lang === 'hi' ? 'नया ओटीपी' : 'New OTP'} ${formatCountdown(secs)}`
-                  : (lang === 'hi' ? 'नया ओटीपी मँगाएँ' : 'Request new OTP')}
-              </Text>
-            </Pressable>
+            <Text style={[styles.terms, { color: palette.muted }]}>{t('auth.terms', 'By continuing you agree to our Terms & Privacy Policy.')}</Text>
           </View>
         )}
 
-        {/* Google one-tap (works in the built APK; in Expo Go it shows a friendly note) */}
         <View style={styles.altWrap}>
           <View style={styles.divider}>
-            <View style={[styles.line, { backgroundColor: theme.line }]} />
-            <Text style={[styles.dividerText, { color: theme.gold2 }]}>{t('auth.or', 'OR')}</Text>
-            <View style={[styles.line, { backgroundColor: theme.line }]} />
+            <View style={[styles.line, { backgroundColor: palette.line }]} />
+            <Text style={[styles.dividerText, { color: palette.gold }]}>{t('auth.or', 'OR')}</Text>
+            <View style={[styles.line, { backgroundColor: palette.line }]} />
           </View>
-          {/* key={theme.name}: android_ripple + theme-driven bg needs a native remount
-              on theme switch (RN-Android ripple/background repaint bug) */}
-          <Pressable
-            key={theme.name}
-            onPress={onGoogle}
-            disabled={busy}
-            android_ripple={{ color: theme.ripple }}
-            style={({ pressed }) => [
-              styles.altBtn,
-              { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : 'rgba(176,115,22,0.4)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : '#fffdf7' },
-              pressed && { transform: [{ scale: 0.98 }] },
-            ]}
-          >
+          <Pressable key={theme.name} accessibilityRole="button" onPress={() => void onGoogle()} disabled={busy}
+            android_ripple={{ color: palette.ripple }}
+            style={({ pressed }) => [styles.altBtn, { borderColor: palette.line, backgroundColor: palette.panel }, pressed && { transform: [{ scale: 0.98 }] }]}>
             <GoogleG />
-            <Text style={[styles.altBtnText, { color: theme.gold1 }]}>{lang === 'hi' ? 'Google से जारी रखें' : 'Continue with Google'}</Text>
+            <Text style={[styles.altBtnText, { color: palette.text }]}>{hi ? 'Google से जारी रखें' : 'Continue with Google'}</Text>
           </Pressable>
         </View>
       </KeyboardAwareScroll>
@@ -453,22 +455,21 @@ const styles = StyleSheet.create({
   back: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 
   hero: { alignItems: 'center', paddingVertical: 18, marginTop: 6 },
-  omCircle: { width: 84, height: 84, borderRadius: 42, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', shadowColor: '#e9b850', shadowOpacity: 0.18, shadowRadius: 30, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
   h1: { fontFamily: fonts.cinzel, fontSize: 22, letterSpacing: 3, marginTop: 14, marginBottom: 6 },
   lead: { fontFamily: fonts.inter, fontSize: 13.5, textAlign: 'center', maxWidth: 300 },
 
   btnShadow: { borderRadius: 999, marginTop: 4, shadowColor: '#e9b850', shadowOpacity: 0.28, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   pressed: { transform: [{ scale: 0.985 }], opacity: 0.96 },
   primaryBtn: { minHeight: 52, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
-  primaryText: { fontFamily: fonts.cinzel, fontSize: 13.5, letterSpacing: 1.8, color: '#2a1c00' },
+  primaryText: { fontFamily: fonts.cinzel, fontSize: 13.5, letterSpacing: 1.8, color: onboardingInk },
   terms: { fontFamily: fonts.inter, fontSize: 11.5, textAlign: 'center', marginTop: 4, lineHeight: 17 },
 
-  otpRow: { flexDirection: 'row', justifyContent: 'center', gap: 9 },
-  otpBox: { width: 46, height: 56, borderRadius: 12, borderWidth: 1.4, alignItems: 'center', justifyContent: 'center' },
+  otpRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 8 },
+  otpBox: { flex: 1, maxWidth: 56, height: 56, borderRadius: 16, borderWidth: 1.4, alignItems: 'center', justifyContent: 'center' },
   otpBoxActive: { shadowColor: '#e9b850', shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 4 },
   otpDigit: { fontFamily: fonts.interBold, fontSize: 22 },
   otpCaptureInput: {
-    position: 'absolute', left: 0, right: 0, top: 0, height: 56,
+    position: 'absolute', left: 0, right: 0, top: 8, height: 56,
     zIndex: 2, opacity: 0.02, color: 'transparent', backgroundColor: 'transparent', fontSize: 22,
   },
 

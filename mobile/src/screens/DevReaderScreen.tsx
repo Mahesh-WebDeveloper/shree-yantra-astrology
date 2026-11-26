@@ -125,7 +125,7 @@ export function DevReaderScreen({ route, navigation }: any) {
 
       {/* intro (stotra) */}
       {kind === 'stotra' && !!(item.introHi) && (
-        <View style={[styles.introCard, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+        <View style={[styles.introCard, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
           <Text style={[styles.introTxt, { color: theme.textSoft, fontSize: 13.5 * scale, lineHeight: 22 * scale }]}>{hi ? item.introHi : item.introEn}</Text>
         </View>
       )}

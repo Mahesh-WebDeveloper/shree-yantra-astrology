@@ -1,3 +1,4 @@
+import { BrandLogo } from '../components/BrandLogo';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import { KeyboardAwareScroll } from '../components/KeyboardAwareScroll';
@@ -7,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts, radii } from '../theme/tokens';
+import { onboardingGold, onboardingHeading, onboardingInk, onboardingPalette } from '../theme/onboarding';
 import { GradientText } from '../components/GradientText';
 import { GoldButton } from '../components/GoldButton';
 import { CosmicBackground } from '../components/CosmicBackground';
@@ -14,12 +16,11 @@ import { TextField } from '../components/TextField';
 import { BirthPlaceField } from '../components/BirthPlaceField';
 import { GoldDatePicker } from '../components/GoldDatePicker';
 import { GoldTimePicker } from '../components/GoldTimePicker';
-import { OmGlyph } from '../components/icons/OmGlyph';
 import { UserLine, CalendarIcon, ClockIcon } from '../components/icons/ProfileIcons';
 import { hTap, hSelect, hSuccess, hError } from '../lib/haptics';
 import { useT, useLang } from '../i18n/LanguageProvider';
 import { useDialog } from '../components/DialogProvider';
-import { getStoredUser, updateStoredUser } from '../lib/auth';
+import { getStoredUser, updateStoredUser, hasPremiumAccess } from '../lib/auth';
 import { LocationSuggestion, resolveLocation, updateProfileApi } from '../lib/api';
 
 const PROFILE_KEY = 'sy.profile';
@@ -39,12 +40,15 @@ const to24h = (t: string): string => {
 };
 
 function PickerField({ icon, label, value, onPress, theme }: { icon: React.ReactNode; label: string; value: string; onPress: () => void; theme: Theme }) {
+  const palette = onboardingPalette(theme);
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
         styles.pf,
-        { backgroundColor: theme.isDark ? 'rgba(0,0,0,0.70)' : '#fffdf7', borderColor: pressed ? theme.gold1 : (theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.30)') },
+        { backgroundColor: palette.field, borderColor: pressed ? palette.gold : palette.line },
       ]}
     >
       <View style={styles.pfIcon}>{icon}</View>
@@ -59,6 +63,7 @@ function PickerField({ icon, label, value, onPress, theme }: { icon: React.React
 
 export function BirthDetailsScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const palette = onboardingPalette(theme);
   const dialog = useDialog();
   const insets = useSafeAreaInsets();
   const t = useT();
@@ -99,29 +104,26 @@ export function BirthDetailsScreen({ navigation }: any) {
     try {
       await updateProfileApi({ name: name.trim(), profile });
     } catch (_) { /* offline → local save phir bhi ho gaya */ }
-    await updateStoredUser({ name: name.trim(), profile });
+    const updatedUser = await updateStoredUser({ name: name.trim(), profile });
 
     hSuccess();
-    navigation.replace('Main');
+    navigation.replace(hasPremiumAccess(updatedUser) ? 'Main' : 'Subscribe');
   };
 
   return (
-    <LinearGradient colors={theme.bgGradient} style={styles.fill}>
-      <CosmicBackground />
+    <LinearGradient colors={palette.page} style={styles.fill}>
+      <CosmicBackground transparent />
       <KeyboardAwareScroll contentContainerStyle={[styles.shell, { paddingTop: insets.top + 22, paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         {/* hero */}
         <View style={styles.hero}>
-          <View style={[styles.omCircle, { borderColor: 'rgba(201,150,46,0.5)' }]}>
-            <LinearGradient colors={theme.isDark ? ['#1a1230', '#050511'] : ['#fff3d6', '#f1e1ba']} start={{ x: 0.3, y: 0.3 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-            <OmGlyph size={42} />
-          </View>
-          <GradientText style={styles.h1}>{t('birth.title', 'YOUR BIRTH DETAILS')}</GradientText>
-          <Text style={[styles.lead, { color: theme.textSoft }]}>
+          <BrandLogo size={64} />
+          <GradientText colors={onboardingHeading(theme)} style={styles.h1}>{t('birth.title', 'YOUR BIRTH DETAILS')}</GradientText>
+          <Text style={[styles.lead, { color: palette.muted }]}>
             {t('birth.lead', lang === 'hi' ? 'बस एक बार — इनसे हम आपकी कुंडली, दैनिक पंचांग और भविष्यवाणियाँ 100% सटीक बनाते हैं।' : 'Just once — these make your kundli, daily panchang and predictions 100% accurate.')}
           </Text>
         </View>
 
-        <View style={[styles.panel, { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.015)' : 'rgba(255,253,247,0.6)' }]}>
+        <View style={[styles.panel, { borderColor: palette.line, backgroundColor: palette.panel }]}>
           <View style={{ gap: 14 }}>
             <TextField icon={<UserLine color={theme.gold2} size={20} />} label={t('profile.fullName', 'Full Name')} value={name} onChangeText={setName} placeholder="Eg. Raj Kumar Sharma" autoCapitalize="words" />
 
@@ -134,11 +136,11 @@ export function BirthDetailsScreen({ navigation }: any) {
                   return (
                     <Pressable key={g} onPress={() => { hSelect(); setGender(g); }} style={({ pressed }) => [styles.genderChipWrap, pressed && { transform: [{ scale: 0.97 }] }]}>
                       {on ? (
-                        <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.genderChip}>
-                          <Text style={[styles.genderText, { color: theme.buttonInk }]}>{g}</Text>
+                        <LinearGradient colors={onboardingGold} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.genderChip}>
+                          <Text style={[styles.genderText, { color: onboardingInk }]}>{g}</Text>
                         </LinearGradient>
                       ) : (
-                        <View style={[styles.genderChip, { borderWidth: 1, borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : '#fffdf7' }]}>
+                        <View style={[styles.genderChip, { borderWidth: 1, borderColor: palette.line, backgroundColor: palette.field }]}>
                           <Text style={[styles.genderText, { color: theme.gold1 }]}>{g}</Text>
                         </View>
                       )}
@@ -185,7 +187,6 @@ const styles = StyleSheet.create({
   shell: { paddingHorizontal: 18, flexGrow: 1 },
 
   hero: { alignItems: 'center', paddingBottom: 18 },
-  omCircle: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   h1: { fontFamily: fonts.cinzel, fontSize: 20, letterSpacing: 2.4, marginTop: 12, marginBottom: 6 },
   lead: { fontFamily: fonts.inter, fontSize: 13, textAlign: 'center', lineHeight: 19, maxWidth: 330 },
 

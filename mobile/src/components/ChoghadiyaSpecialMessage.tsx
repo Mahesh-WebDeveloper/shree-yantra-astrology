@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
-// SVG is still needed for the card's background glow — only the diya itself became a GIF.
-import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
-import { fonts } from '../theme/tokens';
+import { fonts, radii } from '../theme/tokens';
+import { choghadiyaPalette } from '../theme/choghadiya';
 import { useT, useLang } from '../i18n/LanguageProvider';
 
 /* The flame animates in the GIF itself, so nothing here drives it — the hand-rolled SVG
@@ -31,78 +31,50 @@ export const ChoghadiyaSpecialMessage = React.memo(function ChoghadiyaSpecialMes
   const t = useT();
   const { lang } = useLang();
   const hi = lang === 'hi';
-  const borderColor = theme.isDark ? 'rgba(238,203,122,0.36)' : theme.cardBorder;
+  const palette = choghadiyaPalette(theme);
+  const copyStyle = [styles.p, { color: palette.textSoft, fontFamily: hi ? fonts.devanagari : fonts.inter }];
   const nameEl = (
-    <Text style={{ color: '#32cd32', fontFamily: fonts.interBold }}>
+    <Text style={{ color: palette.gold, fontFamily: hi ? fonts.devanagariBold : fonts.interBold }}>
       {activeName}{hi ? ' चौघड़िया' : ' Choghadiya'}
     </Text>
   );
   return (
-    <View style={[styles.container, { backgroundColor: theme.isDark ? '#000000' : '#fffdf6', borderColor }]}>
-      {/* web: radial-gradient(circle at 80% 50%, rgba(220,180,80,0.2), …) */}
-      {theme.isDark && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Svg width="100%" height="100%">
-            <Defs>
-              <RadialGradient id="spGlow" cx="82%" cy="50%" r="60%">
-                <Stop offset="0%" stopColor="#dcb450" stopOpacity={0.2} />
-                <Stop offset="100%" stopColor="#dcb450" stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Circle cx="82%" cy="50%" r="65%" fill="url(#spGlow)" />
-          </Svg>
-        </View>
-      )}
+    <LinearGradient colors={palette.message} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={[styles.container, { borderColor: palette.gold + '4d' }]}>
       <View style={styles.content}>
-        <Text style={[styles.h4, { color: theme.goldDim }]}>
+        <Text accessibilityRole="header" style={[styles.h4, { color: palette.gold, fontFamily: hi ? fonts.devanagariBold : fonts.cinzelSemi }]}>
           {t('cg.special', hi ? 'आज का विशेष संदेश' : "TODAY'S SPECIAL MESSAGE")}
         </Text>
-        {/* timeRange screen se localized aata hai ("X से Y तक" / "X to Y") — numerals English hi */}
-        {today ? (
-          <Text style={[styles.p, { color: theme.isDark ? '#cccccc' : theme.textSoft }]}>
-            {hi
-              ? <>अभी {timeRange} {nameEl} है। {desc}</>
-              : <>From {timeRange} is {nameEl}. {desc}</>}
-          </Text>
-        ) : (
-          <Text style={[styles.p, { color: theme.isDark ? '#cccccc' : theme.textSoft }]}>
-            {hi
-              ? <>इस दिन {nameEl} {timeRange} रहेगा। {desc}</>
-              : <>On this day, {nameEl} runs {timeRange}. {desc}</>}
-          </Text>
-        )}
+        <Text style={copyStyle}>
+          {hi
+            ? <>{timeRange} {nameEl} {today ? 'है' : 'रहेगा'}। {desc}</>
+            : <>{nameEl} {today ? 'runs' : 'will run'} from {timeRange}. {desc}</>}
+        </Text>
       </View>
       <DiyaIcon />
-    </View>
+    </LinearGradient>
   );
 });
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 16,
+    borderRadius: radii.xl,
     borderWidth: 1,
-    padding: 20,
-    marginBottom: 24,
+    padding: 13,
+    marginBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.24,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
+    gap: 7,
   },
-  content: { flex: 1 },
-  h4: { fontFamily: fonts.interSemi, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 },
-  p: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18 },
+  content: { flex: 1, minWidth: 0 },
+  h4: { fontSize: 15, lineHeight: 22, textTransform: 'uppercase', marginBottom: 5 },
+  p: { fontSize: 14, lineHeight: 22 },
   /* no solid bg — the diya art carries its own glow, and the GIF is transparent */
   iconWrap: {
-    width: 64,
-    height: 64,
+    width: 54,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  diya: { width: 60, height: 60 },
+  diya: { width: 54, height: 54 },
 });

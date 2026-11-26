@@ -1,41 +1,52 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Animated as RNAnimated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle, StyleProp } from 'react-native';
-import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect, Line, G, Text as SvgText, Path } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, Animated as RNAnimated, Easing, Modal, Pressable, StyleSheet, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop, Rect, Line, Path, Polygon } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts, radii } from '../theme/tokens';
 import { Screen } from '../components/Screen';
 import { BrandHeader } from '../components/BrandHeader';
-import { GradientText } from '../components/GradientText';
-import { GoldButton } from '../components/GoldButton';
 import { openAppDrawer } from '../navigation/AppDrawerHost';
 import { hTap } from '../lib/haptics';
 import { track } from '../lib/analytics';
-import {
-  PROFILE, TABS, HOUSES, CHART_PLANETS, KEY_INSIGHT, PLANETS, CURRENT_DASHA,
-  DASHA_TIMELINE, YOGAS, DOSHAS, PlanetRow, ChartPlanet,
-} from '../data/kundli';
+import { TABS, PlanetRow, ChartPlanet } from '../data/kundli';
 import { getKundli, getDasha, getAiInsights, getVargaCharts, ApiPlanet, KundliInsight, VargaChart } from '../lib/api';
-import { birthFromProfile } from '../lib/birth';
+import { birthFromProfile, type BirthDetails } from '../lib/birth';
 import { useScreen } from '../context/AppConfigProvider';
 import { useT, useLang } from '../i18n/LanguageProvider';
 import { aSign, aPlanet, aDosha, aYoga, aYogaDetail, aPhrase, aTag, aNakshatra, aAstroText } from '../i18n/astro';
 import { ChartExplainModal } from '../components/ChartExplainModal';
+import { DIAMOND_HOUSES, KundliChartLabels, squareChartCell } from '../components/KundliChartLabels';
 import { ExplainView, explainHouse, explainPlanet, planetFromAbbr } from '../data/jyotish';
 
 type KundliTab = typeof TABS[number]['key'];
 
+const darkPalette = {
+  hero: ['#302218', '#1d1713', '#151211'], card: ['#211a16', '#171413'],
+  inset: '#110f0e', tile: '#292019', line: '#6b5237',
+  ink: '#fff2df', muted: '#ddc9b2', gold: '#f6d28c', purple: '#d6b9ef', purpleTile: '#31253a',
+} as const;
+const lightPalette = {
+  hero: ['#ffedc9', '#fff6e5', '#fffbf3'], card: ['#fffcf5', '#fff6e6'],
+  inset: '#fffcf4', tile: '#faebcf', line: '#d6bd94',
+  ink: '#2f231a', muted: '#63503e', gold: '#744711', purple: '#654681', purpleTile: '#f0e6f3',
+} as const;
+const goldButton = ['#fbe5ac', '#edc371'] as const;
+const goldInk = '#352210';
+const goldRipple = { color: 'rgba(135, 91, 29, 0.22)', foreground: true };
+const kundliPalette = (theme: Theme) => theme.isDark ? darkPalette : lightPalette;
+const isDevanagari = (value: string) => /[\u0900-\u097f]/.test(value);
+
 // ── live backend → kundli mapping ──
-// (testing default; baad me ye profile/onboarding ke birth details se aayega)
-const DEFAULT_BIRTH = { lat: 26.9124, lng: 75.7873, dob: '01-01-2000', tob: '06:42', tz: '+05:30', place: 'Jaipur' };
 const ABBR: Record<string, string> = { Sun: 'Su', Moon: 'Mo', Mars: 'Ma', Mercury: 'Me', Jupiter: 'Ju', Venus: 'Ve', Saturn: 'Sa', Rahu: 'Ra', Ketu: 'Ke' };
 const GLYPH: Record<string, string> = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jupiter: '♃', Venus: '♀', Saturn: '♄', Rahu: '☊', Ketu: '☋' };
 const SIGN_GLYPH: Record<string, string> = { Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋', Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏', Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓' };
-const HOUSE_OFF = [0, -13, 13, -25, 25, -36, 36];
 // row model used by the tables — PlanetRow plus optional zebra/highlight decorations
 type KRow = PlanetRow & { signGlyph?: string; highlight?: boolean };
 // "00:00 18/06/2026 +05:30" → epoch ms (local); null if unparseable
@@ -76,104 +87,160 @@ function planetsBySign(planets: ApiPlanet[], lang: 'en' | 'hi' = 'en'): Record<n
 const houseNum = (h?: string) => { const m = (h || '').match(/\d+/); return m ? Number(m[0]) : null; };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MON_HI = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस'];
-const fmtDob = (ddmmyyyy: string, lang: 'en' | 'hi' = 'en') => { const [d, m, y] = ddmmyyyy.split('-'); const mon = lang === 'hi' ? MON_HI[(Number(m) || 1) - 1] : MON[(Number(m) || 1) - 1]; return `${d} ${mon} ${y}`; }; // 15-06-1990 → 15 Jun 1990
+const fmtDob = (ddmmyyyy: string, lang: 'en' | 'hi' = 'en') => { const [d, m, y] = String(ddmmyyyy || '').split('-'); const mon = lang === 'hi' ? MON_HI[(Number(m) || 1) - 1] : MON[(Number(m) || 1) - 1]; return `${d || ''} ${mon || ''} ${y || ''}`.trim(); }; // 15-06-1990 → 15 Jun 1990
 // "00:00 18/06/2026 +05:30" → "Jun 2026"
-const fmtMonYr = (std: string, lang: 'en' | 'hi' = 'en') => { const p = String(std).split(' '); const dmy = (p[1] || '').split('/'); if (dmy.length !== 3) return lang === 'hi' ? aAstroText(std, lang) : std; const mon = lang === 'hi' ? MON_HI[(Number(dmy[1]) || 1) - 1] : MON[(Number(dmy[1]) || 1) - 1]; return `${mon} ${dmy[2]}`; };
+const fmtMonYr = (std: string, lang: 'en' | 'hi' = 'en') => { const p = String(std || '').split(' '); const dmy = (p[1] || '').split('/'); if (dmy.length !== 3) return lang === 'hi' ? aAstroText(String(std || ''), lang) : String(std || ''); const mon = lang === 'hi' ? MON_HI[(Number(dmy[1]) || 1) - 1] : MON[(Number(dmy[1]) || 1) - 1]; return `${mon} ${dmy[2]}`; };
 function dashaToRows(dasha: { lord: string; start: string; end: string; durationText: string }[], lang: 'en' | 'hi' = 'en'): KRow[] {
   const hi = lang === 'hi';
-  return dasha.map((d, i) => ({
-    glyph: GLYPH[d.lord] || '✦',
-    name: hi ? aPlanet(d.lord, lang) : d.lord.toUpperCase(),
-    detail: `${fmtMonYr(d.start, lang)} – ${fmtMonYr(d.end, lang)} · ${hi ? aAstroText(d.durationText.replace(/years?/i, 'वर्ष').replace(/months?/i, 'माह'), lang) : d.durationText}`,
-    tag: i === 0 ? (hi ? 'अभी' : 'Now') : aTag('Upcoming', lang),
-    strength: (i === 0 ? 'solid' : 'plain') as PlanetRow['strength'],
-    highlight: i === 0,
-  }));
+  return (dasha || []).map((d, i) => {
+    const dLord = String(d?.lord || '');
+    const dDur = String(d?.durationText || '');
+    return {
+      glyph: GLYPH[dLord] || '✦',
+      name: hi ? aPlanet(dLord, lang) : (dLord ? dLord.toUpperCase() : '—'),
+      detail: `${fmtMonYr(d?.start, lang)} – ${fmtMonYr(d?.end, lang)} · ${hi ? aAstroText(dDur.replace(/years?/i, 'वर्ष').replace(/months?/i, 'माह'), lang) : dDur}`,
+      tag: i === 0 ? (hi ? 'अभी' : 'Now') : aTag('Upcoming', lang),
+      strength: (i === 0 ? 'solid' : 'plain') as PlanetRow['strength'],
+      highlight: i === 0,
+    };
+  });
 }
 // "SunaphaYoga" → "Sunapha Yoga" (trailing digits hata ke)
-const prettyName = (n: string) => n.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\d+[A-Z]?$/, '').trim();
+const prettyName = (n: string) => String(n || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\d+[A-Z]?$/, '').trim();
+
 function yogaToRows(yogas: { name: string; description: string }[], lang: 'en' | 'hi' = 'en'): PlanetRow[] {
   const hi = lang === 'hi';
-  return yogas.map((y) => ({
-    glyph: '✦',
-    name: hi ? aYoga(prettyName(y.name), lang) : prettyName(y.name),
-    detail: hi ? aAstroText(aYogaDetail(y.description || 'Beneficial yoga present in your chart', lang), lang) : aAstroText(y.description || 'Beneficial yoga present in your chart', lang),
-    tag: aTag('Present', lang),
-    strength: 'soft' as PlanetRow['strength'],
-  }));
+  return (yogas || []).map((y) => {
+    try {
+      const yName = prettyName(y?.name);
+      const yDesc = String(y?.description || 'Beneficial yoga present in your chart');
+      const safeYoga = hi && typeof aYoga === 'function' ? aYoga(yName, lang) : yName;
+      const safeDetail = hi && typeof aYogaDetail === 'function' ? aYogaDetail(yDesc, lang) : yDesc;
+      const finalDetail = typeof aAstroText === 'function' ? aAstroText(safeDetail, lang) : safeDetail;
+      const safeTag = typeof aTag === 'function' ? aTag('Present', lang) : 'Present';
+      return {
+        glyph: '✦',
+        name: safeYoga || yName,
+        detail: finalDetail || yDesc,
+        tag: safeTag,
+        strength: 'soft' as PlanetRow['strength'],
+      };
+    } catch {
+      return {
+        glyph: '✦',
+        name: String(y?.name || 'Yoga'),
+        detail: String(y?.description || ''),
+        tag: 'Present',
+        strength: 'soft' as PlanetRow['strength'],
+      };
+    }
+  });
 }
+
 function doshaToRows(doshas: { name: string; present: boolean; detail: string; tag: string; source?: string }[], lang: 'en' | 'hi' = 'en'): PlanetRow[] {
   const hi = lang === 'hi';
   const G: Record<string, string> = { 'Mangal Dosha': '♂', 'Kaal Sarp Dosha': '☊', 'Sade Sati': '♄' };
-  return doshas.map((d) => {
-    const det = hi ? aAstroText(aPhrase(d.detail, lang), lang) : aAstroText(d.detail, lang);
-    return {
-      glyph: G[d.name] || '☉',
-      name: hi ? aDosha(d.name, lang) : d.name,
-      detail: det,
-      tag: aTag(d.tag || (d.present ? 'Present' : 'Clear'), lang),
-      strength: (d.present ? 'plain' : 'solid') as PlanetRow['strength'],
-    };
+  return (doshas || []).map((d) => {
+    try {
+      const dName = String(d?.name || '');
+      const dDetail = String(d?.detail || '');
+      const safePhrase = hi && typeof aPhrase === 'function' ? aPhrase(dDetail, lang) : dDetail;
+      const det = typeof aAstroText === 'function' ? aAstroText(safePhrase, lang) : safePhrase;
+      const safeDosha = hi && typeof aDosha === 'function' ? aDosha(dName, lang) : dName;
+      const safeTag = typeof aTag === 'function' ? aTag(String(d?.tag || (d?.present ? 'Present' : 'Clear')), lang) : String(d?.tag || 'Clear');
+      return {
+        glyph: G[dName] || '☉',
+        name: safeDosha || dName,
+        detail: det || dDetail,
+        tag: safeTag,
+        strength: (d?.present ? 'plain' : 'solid') as PlanetRow['strength'],
+      };
+    } catch {
+      return {
+        glyph: '☉',
+        name: String(d?.name || 'Dosha'),
+        detail: String(d?.detail || ''),
+        tag: String(d?.tag || 'Clear'),
+        strength: (d?.present ? 'plain' : 'solid') as PlanetRow['strength'],
+      };
+    }
   });
 }
 
 function toPlanetRows(planets: ApiPlanet[], lang: 'en' | 'hi' = 'en'): KRow[] {
   const hi = lang === 'hi';
-  return planets
-    .filter((p) => p.sign)
-    .map((p) => {
-      const rawNakshatra = (p.nakshatra || '').split(' - ')[0];
-      const house = hi ? aAstroText((p.house || '').replace(/House/i, 'House '), lang) : (p.house || '').replace('House', 'House ');
-      return {
-        signGlyph: p.sign ? SIGN_GLYPH[p.sign] : undefined,
-        glyph: GLYPH[p.planet] || '✦',
-        name: hi ? aPlanet(p.planet, lang) : p.planet.toUpperCase(),
-        detail: `${house} · ${hi ? aSign(p.sign, lang) : p.sign} · ${(p.degreeInSign || '').split("'")[0]}`,
-        tag: p.isRetrograde === 'True'
-          ? (hi ? 'वक्री' : 'Retrograde')
-          : (p.isCombust === 'True'
-            ? (hi ? 'अस्त' : 'Combust')
-            : (rawNakshatra ? aNakshatra(rawNakshatra, lang) : (hi ? 'मार्गी' : 'Direct'))),
-        strength: (p.isRetrograde === 'True' ? 'soft' : 'plain') as PlanetRow['strength'],
-      };
+  return (planets || [])
+    .filter((p) => p && (p.sign || (p as any)?.Sign))
+    .map((p: any) => {
+      try {
+        const pPlanet = typeof p?.planet === 'string' ? p.planet : (typeof p?.planet === 'object' && p?.planet ? p.planet.Name || '' : String(p?.planet || ''));
+        const pSign = typeof p?.sign === 'string' ? p.sign : (typeof p?.sign === 'object' && p?.sign ? p.sign.Name || '' : String(p?.sign || ''));
+        const pNakshatra = typeof p?.nakshatra === 'string' ? p.nakshatra : (typeof p?.nakshatra === 'object' && p?.nakshatra ? p.nakshatra.Name || '' : String(p?.nakshatra || ''));
+        const rawNakshatra = pNakshatra ? String(pNakshatra).split(' - ')[0] : '';
+        const houseRaw = typeof p?.house === 'string' ? p.house : (typeof p?.house === 'object' && p?.house ? p.house.Name || '' : String(p?.house || ''));
+        const houseStr = houseRaw ? houseRaw.replace(/House/i, 'House ') : '';
+        const house = hi && typeof aAstroText === 'function' ? aAstroText(houseStr, lang) : houseStr;
+        const planetStr = pPlanet || '';
+        const signStr = pSign || '';
+        const degRaw = typeof p?.degreeInSign === 'string' ? p.degreeInSign : String(p?.degreeInSign || '');
+        const degStr = degRaw ? degRaw.split("'")[0] : '';
+        const planetName = hi && typeof aPlanet === 'function' ? aPlanet(planetStr, lang) : (planetStr ? planetStr.toUpperCase() : '—');
+        const signName = hi && typeof aSign === 'function' ? aSign(signStr, lang) : signStr;
+        const isRetro = String(p?.isRetrograde || '').toLowerCase() === 'true';
+        const isComb = String(p?.isCombust || '').toLowerCase() === 'true';
+        const nakName = rawNakshatra && typeof aNakshatra === 'function' ? aNakshatra(rawNakshatra, lang) : rawNakshatra;
+
+        return {
+          signGlyph: signStr ? SIGN_GLYPH[signStr] : undefined,
+          glyph: GLYPH[planetStr] || '✦',
+          name: planetName || planetStr || '—',
+          detail: `${house || ''} · ${signName || signStr || ''} · ${degStr || ''}`,
+          tag: isRetro
+            ? (hi ? 'वक्री' : 'Retrograde')
+            : (isComb
+              ? (hi ? 'अस्त' : 'Combust')
+              : (nakName ? nakName : (hi ? 'मार्गी' : 'Direct'))),
+          strength: (isRetro ? 'soft' : 'plain') as PlanetRow['strength'],
+        };
+      } catch (err) {
+        console.warn('[toPlanetRows] error:', err);
+        return {
+          glyph: '✦',
+          name: String(p?.planet || '—'),
+          detail: String(p?.sign || ''),
+          tag: 'Direct',
+          strength: 'plain' as PlanetRow['strength'],
+        };
+      }
     });
 }
 function toChartPlanets(planets: ApiPlanet[], lang: 'en' | 'hi' = 'en'): ChartPlanet[] {
-  const counts: Record<number, number> = {};
   const out: ChartPlanet[] = [];
-  planets.forEach((p) => {
-    if (!p.sign) return;
-    const n = houseNum(p.house); if (!n) return;
-    const h = HOUSES.find((x) => x.n === n); if (!h) return;
-    const idx = counts[n] || 0; counts[n] = idx + 1;
-    out.push({ abbr: planetAbbr(p.planet, lang), x: h.x + (HOUSE_OFF[idx] || 0), y: h.y + 14 });
+  (planets || []).forEach((p) => {
+    try {
+      if (!p || (!p.sign && !(p as any)?.Sign)) return;
+      const house = houseNum(p.house);
+      if (!house || !DIAMOND_HOUSES[house]) return;
+      const pName = typeof p.planet === 'string' ? p.planet : (typeof p.planet === 'object' && p.planet ? (p.planet as any).Name || '' : String(p.planet || ''));
+      out.push({ abbr: planetAbbr(pName, lang), house });
+    } catch {}
   });
   return out;
 }
 function toChartPlanetsBySign(planets: ApiPlanet[], ascendantSign: string | null | undefined, lang: 'en' | 'hi' = 'en'): ChartPlanet[] {
   const lagnaIdx = ascendantSign ? SIGN_IDX[ascendantSign] : null;
   if (lagnaIdx == null) return [];
-  // group planets by house first, then lay them out in a centred ≤2-per-row grid just
-  // below the house number — so multiple planets never spill over lines or the number.
-  const byHouse: Record<number, string[]> = {};
-  planets.forEach((p) => {
-    if (!p.sign) return;
-    const idx = SIGN_IDX[p.sign]; if (idx == null) return;
-    const house = ((idx - lagnaIdx + 12) % 12) + 1;
-    (byHouse[house] = byHouse[house] || []).push(planetAbbr(p.planet, lang));
-  });
   const out: ChartPlanet[] = [];
-  Object.keys(byHouse).forEach((hk) => {
-    const house = Number(hk);
-    const h = HOUSES.find((x) => x.n === house); if (!h) return;
-    const list = byHouse[house];
-    const perRow = list.length > 1 ? 2 : 1;
-    list.forEach((abbr, i) => {
-      const row = Math.floor(i / perRow);
-      const rowItems = Math.min(perRow, list.length - row * perRow);
-      const col = i % perRow;
-      out.push({ abbr, x: h.x + (col - (rowItems - 1) / 2) * 17, y: h.y + 13 + row * 9.5 });
-    });
+  (planets || []).forEach((p) => {
+    try {
+      if (!p) return;
+      const pSign = typeof p.sign === 'string' ? p.sign : (typeof p.sign === 'object' && p.sign ? (p.sign as any).Name || '' : String(p.sign || ''));
+      if (!pSign) return;
+      const idx = SIGN_IDX[pSign]; if (idx == null) return;
+      const house = ((idx - lagnaIdx + 12) % 12) + 1;
+      const pPlanet = typeof p.planet === 'string' ? p.planet : (typeof p.planet === 'object' && p.planet ? (p.planet as any).Name || '' : String(p.planet || ''));
+      out.push({ abbr: planetAbbr(pPlanet, lang), house });
+    } catch {}
   });
   return out;
 }
@@ -215,124 +282,121 @@ function PageHero() {
   const { theme } = useTheme();
   const k = useScreen('kundli');
   const hi = useLang().lang === 'hi';
+  const palette = kundliPalette(theme);
   return (
     <View style={styles.pageHero}>
-      <TitleOrnament color={theme.gold2} />
-      <PageSparkle color={theme.goldText} />
-      <GradientText style={styles.pageHeroTitle}>{k.t('pageTitle', hi ? 'कुंडली' : 'KUNDLI')}</GradientText>
-      <PageSparkle color={theme.goldText} />
-      <TitleOrnament color={theme.gold2} flip />
+      <TitleOrnament color={palette.gold} />
+      <PageSparkle color={palette.gold} />
+      <Text accessibilityRole="header" style={[styles.pageHeroTitle, hi && styles.hindiBold, { color: palette.gold }]}>{k.t('pageTitle', hi ? 'कुंडली' : 'KUNDLI')}</Text>
+      <PageSparkle color={palette.gold} />
+      <TitleOrnament color={palette.gold} flip />
+    </View>
+  );
+}
+
+function BirthEmblem({ color, line }: { color: string; line: string }) {
+  return (
+    <Svg width={68} height={68} viewBox="0 0 68 68" fill="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Circle cx={34} cy={34} r={32} stroke={line} />
+      <Circle cx={34} cy={34} r={26} stroke={line} strokeDasharray="1 2.6" />
+      <Path d="M34 11L57 34 34 57 11 34Z" stroke={line} />
+      <Path d="M34 16L38 30 52 34 38 38 34 52 30 38 16 34 30 30Z" fill={color} />
+      <Circle cx={34} cy={34} r={4} fill={line} />
+      <Path d="M12 8v8M8 12h8M55 52v8M51 56h8" stroke={color} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function BirthDetail({ kind, label, value, palette }: {
+  kind: 'date' | 'time' | 'place'; label: string; value: string; palette: ReturnType<typeof kundliPalette>;
+}) {
+  const path = kind === 'date'
+    ? 'M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 2v4m10-4v4M3 9h18m-14 5h3m4 0h3'
+    : kind === 'time'
+      ? 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-15v5l3 2'
+      : 'M20 10c0 5-8 11-8 11s-8-6-8-11a8 8 0 1 1 16 0Zm-8 2.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z';
+  return (
+    <View style={styles.metaCell}>
+      <View style={[styles.metaIcon, { backgroundColor: palette.tile }]} importantForAccessibility="no-hide-descendants">
+        <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={palette.gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d={path} /></Svg>
+      </View>
+      <View style={styles.metaCopy}>
+        <Text style={[styles.metaKey, isDevanagari(label) && styles.hindiBold, { color: palette.muted }]}>{label}</Text>
+        <Text style={[styles.metaVal, isDevanagari(value) && styles.hindiBold, { color: palette.ink }]}>{value}</Text>
+      </View>
     </View>
   );
 }
 
 function KundliCard({
   children,
-  style,
-  bodyStyle,
   hero,
 }: {
   children: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
-  bodyStyle?: StyleProp<ViewStyle>;
   hero?: boolean;
 }) {
   const { theme } = useTheme();
-  const borderColors = theme.isDark
-    ? (['#fce8a8', '#e9b850', '#a17613', '#f6d27a'] as const)
-    : (['#f8ecd0', '#d49b2e', '#a66f12', '#efd37b'] as const);
-
-  const darkInner = '#000000';
+  const palette = kundliPalette(theme);
 
   return (
     <LinearGradient
-      colors={borderColors}
+      colors={hero ? palette.hero : palette.card}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={[styles.cardBorder, { shadowColor: theme.isDark ? '#000000' : '#5c3f12' }, style]}
+      style={[styles.cardBody, { borderColor: palette.line }]}
     >
-      {theme.isDark ? (
-        <View style={[styles.cardBody, { backgroundColor: darkInner }, bodyStyle]}>
-          <View style={[styles.cardTopGlow, { backgroundColor: 'rgba(252,232,168,0.45)' }]} />
-          {children}
-        </View>
-      ) : (
-        <LinearGradient
-          colors={hero ? ['#fff8e6', '#f7e8c2', '#efd9a6'] : ['#ffffff', '#fffdf7']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={[styles.cardBody, bodyStyle]}
-        >
-          <View style={[styles.cardTopGlow, { backgroundColor: 'rgba(176,115,22,0.28)' }]} />
-          {children}
-        </LinearGradient>
-      )}
+      {children}
     </LinearGradient>
   );
 }
 
 function Pill({ label, solid }: { label: string; solid?: boolean }) {
   const { theme } = useTheme();
-  const textColor = solid ? theme.buttonInk : theme.gold1;
-  // Devanagari + wide letterSpacing par Android matras ko clip/overlap kar deta hai
-  // (जैसे "पूर्वा फाल्गुनी") — Hindi labels tight spacing par hi sahi render hote hai.
-  const dev = /[ऀ-ॿ]/.test(label);
-  const fit = dev ? styles.pillTextDev : undefined;
-
-  if (solid) {
-    return (
-      <LinearGradient
-        colors={['#fce8a8', '#b87f1a']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={styles.pill}
-      >
-        <Text style={[styles.pillText, fit, { color: textColor }]} numberOfLines={1}>{label}</Text>
-      </LinearGradient>
-    );
-  }
-
+  const palette = kundliPalette(theme);
   return (
-    <View
-      style={[
-        styles.pill,
-        {
-          borderWidth: 1,
-          borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : 'rgba(176,115,22,0.26)',
-          // opaque equivalents of the old translucent fills — pills render inside the
-          // transform-animated hero, where translucent surfaces composite white on Android
-          backgroundColor: theme.isDark ? '#000000' : '#ffeecb',
-        },
-      ]}
-    >
-      <Text style={[styles.pillText, fit, { color: textColor }]} numberOfLines={1}>{label}</Text>
+    <View style={[styles.pill, { borderColor: palette.line, backgroundColor: solid ? goldButton[1] : palette.tile }]}>
+      <Text style={[styles.pillText, isDevanagari(label) && styles.hindiBold, { color: solid ? goldInk : palette.gold }]}>{label}</Text>
     </View>
   );
 }
 
 function CardHead({ children }: { children: React.ReactNode }) {
-  return <GradientText style={styles.cardHead}>{children}</GradientText>;
+  const { theme } = useTheme();
+  const hi = useLang().lang === 'hi';
+  return <Text accessibilityRole="header" style={[styles.cardHead, hi && styles.hindiBold, { color: kundliPalette(theme).gold }]}>{children}</Text>;
+}
+
+function ReadingStatus({ label, busy }: { label: string; busy?: boolean }) {
+  const { theme } = useTheme();
+  const palette = kundliPalette(theme);
+  return (
+    <View style={styles.readingStatus} accessibilityLiveRegion="polite" accessibilityState={{ busy }}>
+      {busy && <ActivityIndicator size="small" color={palette.gold} />}
+      <Text style={[styles.statusText, { color: palette.muted }]}>{label}</Text>
+    </View>
+  );
 }
 
 const Row = React.memo(function Row({ row, theme, last, alt }: { row: KRow; theme: Theme; last?: boolean; alt?: boolean }) {
+  const palette = kundliPalette(theme);
   return (
     <View
       style={[
         styles.planetRow,
-        { borderBottomColor: theme.isDark ? 'rgba(201,150,46,0.18)' : 'rgba(176,115,22,0.14)' },
-        alt && { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.05)' : 'rgba(176,115,22,0.045)', borderRadius: 10, marginHorizontal: -8, paddingHorizontal: 8 },
-        row.highlight && { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : 'rgba(176,115,22,0.08)', borderRadius: 12, marginHorizontal: -8, paddingHorizontal: 8, borderBottomWidth: 0 },
+        { borderBottomColor: palette.line },
+        alt && { backgroundColor: palette.inset, borderRadius: 10 },
+        row.highlight && { backgroundColor: palette.tile, borderRadius: 12, borderBottomWidth: 0 },
         last && styles.noBorder,
       ]}
     >
-      <View style={[styles.glyph, { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.12)' : 'rgba(176,115,22,0.10)', borderColor: theme.isDark ? 'rgba(201,150,46,0.4)' : 'rgba(176,115,22,0.28)' }]}>
-        <Text style={[styles.glyphText, { color: theme.gold1 }]}>{row.glyph}</Text>
+      <View style={[styles.glyph, { backgroundColor: palette.tile, borderColor: palette.line }]}>
+        <Text style={[styles.glyphText, { color: palette.gold }]}>{row.glyph}</Text>
       </View>
       <View style={styles.planetInfo}>
-        <Text style={[styles.planetName, { color: theme.gold1 }]} numberOfLines={1}>{row.name}</Text>
-        <Text style={[styles.planetDetail, { color: theme.isDark ? 'rgba(216,203,168,0.82)' : '#6d5b38' }]} numberOfLines={1}>{row.detail}</Text>
+        <Text style={[styles.planetName, isDevanagari(row.name) && styles.hindiBold, { color: palette.ink }]}>{row.name}</Text>
+        <Text style={[styles.planetDetail, { color: palette.muted }]}>{row.detail}</Text>
       </View>
-      {!!row.signGlyph && <Text style={[styles.signGlyphCol, { color: theme.goldText }]}>{row.signGlyph}</Text>}
+      {!!row.signGlyph && <Text style={[styles.signGlyphCol, { color: palette.gold }]}>{row.signGlyph}</Text>}
       <Pill label={row.tag} solid={row.strength === 'solid'} />
     </View>
   );
@@ -364,54 +428,34 @@ function Deferred({ delay = 60, children }: { delay?: number; children: React.Re
 /* Consistent gold section header between blocks — label + thin gradient divider. */
 function SectionTitle({ label }: { label: string }) {
   const { theme } = useTheme();
+  const palette = kundliPalette(theme);
   return (
     <View style={styles.secTitleWrap}>
-      <GradientText style={styles.secTitleText}>{label}</GradientText>
-      <LinearGradient
-        colors={theme.isDark ? ['rgba(233,184,80,0.55)', 'rgba(233,184,80,0.14)', 'rgba(0,0,0,0)'] : ['rgba(176,115,22,0.45)', 'rgba(176,115,22,0.12)', 'rgba(255,255,255,0)']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.secTitleRule}
-        pointerEvents="none"
-      />
+      <Text accessibilityRole="header" style={[styles.secTitleText, isDevanagari(label) && styles.hindiBold, { color: palette.gold }]}>{label}</Text>
+      <View style={[styles.secTitleRule, { backgroundColor: palette.line }]} />
     </View>
   );
 }
 
-/* At-a-glance identity panel — लग्न · राशि · नक्षत्र as three gold chips.
-   Shows a soft shimmer skeleton (not a spinner) while the kundli loads. */
-function GlancePanel({ loading, items }: { loading: boolean; items: { glyph: string; label: string; value: string }[] }) {
+function GlancePanel({ items }: { items: { glyph: string; label: string; value: string }[] }) {
   const { theme } = useTheme();
-  const shimmer = useRef(new RNAnimated.Value(0)).current;
-  useEffect(() => {
-    if (!loading) return;
-    const loop = RNAnimated.loop(RNAnimated.sequence([
-      RNAnimated.timing(shimmer, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      RNAnimated.timing(shimmer, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [loading, shimmer]);
-  const shimmerOpacity = shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0.85] });
+  const palette = kundliPalette(theme);
+  const { fontScale } = useWindowDimensions();
   return (
-    <View style={styles.glanceRow}>
-      {items.map((it) => (
+    <View style={[styles.glanceRow, fontScale >= 1.5 && styles.stacked]}>
+      {items.map((it, index) => (
         <View
           key={it.label}
           style={[
             styles.glanceCell,
-            { borderColor: theme.isDark ? 'rgba(201,150,46,0.42)' : 'rgba(176,115,22,0.30)', backgroundColor: theme.cardBg },
+            { borderColor: palette.line, backgroundColor: palette.tile },
           ]}
         >
-          <View style={[styles.glanceGlyph, { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.12)' : 'rgba(176,115,22,0.10)', borderColor: theme.isDark ? 'rgba(201,150,46,0.4)' : 'rgba(176,115,22,0.28)' }]}>
-            <Text style={[styles.glanceGlyphText, { color: theme.goldText }]}>{it.glyph}</Text>
+          <View style={[styles.glanceGlyph, { backgroundColor: index === 2 ? palette.purpleTile : palette.inset }]}>
+            <Text style={[styles.glanceGlyphText, { color: index === 2 ? palette.purple : palette.gold }]}>{it.glyph}</Text>
           </View>
-          <Text style={[styles.glanceLabel, { color: theme.textMuted }]} numberOfLines={1}>{it.label}</Text>
-          {loading ? (
-            <RNAnimated.View style={[styles.glanceSkel, { opacity: shimmerOpacity, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.4)' : 'rgba(176,115,22,0.28)' }]} />
-          ) : (
-            <Text style={[styles.glanceValue, { color: theme.text }]} numberOfLines={1}>{it.value}</Text>
-          )}
+          <Text style={[styles.glanceLabel, isDevanagari(it.label) && styles.hindiBold, { color: palette.muted }]}>{it.label}</Text>
+          <Text style={[styles.glanceValue, isDevanagari(it.value) && styles.hindiBold, { color: palette.ink }]}>{it.value}</Text>
         </View>
       ))}
     </View>
@@ -422,29 +466,30 @@ function GlancePanel({ loading, items }: { loading: boolean; items: { glyph: str
    progress bar showing how far through the mahadasha we are right now. */
 function DashaStrip({ lord, title, range, progress }: { lord: string; title: string; range: string; progress: number | null }) {
   const { theme } = useTheme();
+  const palette = kundliPalette(theme);
   const hi = useLang().lang === 'hi';
   const pct = progress != null ? Math.round(progress * 100) : null;
   return (
-    <View style={[styles.dashaStrip, { borderColor: theme.isDark ? 'rgba(201,150,46,0.42)' : 'rgba(176,115,22,0.30)', backgroundColor: theme.cardBg }]}>
+    <View style={[styles.dashaStrip, { borderColor: palette.line, backgroundColor: palette.card[0] }]}>
       <View style={styles.dashaStripTop}>
-        <View style={[styles.dashaStripGlyph, { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.12)' : 'rgba(176,115,22,0.10)', borderColor: theme.isDark ? 'rgba(201,150,46,0.45)' : 'rgba(176,115,22,0.30)' }]}>
-          <Text style={[styles.dashaStripGlyphText, { color: theme.gold1 }]}>{GLYPH[lord] || '✦'}</Text>
+        <View style={[styles.dashaStripGlyph, { backgroundColor: palette.tile, borderColor: palette.line }]}>
+          <Text style={[styles.dashaStripGlyphText, { color: palette.gold }]}>{GLYPH[lord] || '✦'}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.dashaEyebrow, { color: theme.goldText }]} numberOfLines={1}>{hi ? 'वर्तमान महादशा' : 'CURRENT MAHADASHA'}</Text>
-          <Text style={[styles.dashaStripTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-          <Text style={[styles.dashaStripRange, { color: theme.textMuted }]} numberOfLines={1}>{range}</Text>
+          <Text style={[styles.dashaEyebrow, { color: palette.gold }]}>{hi ? 'वर्तमान महादशा' : 'CURRENT MAHADASHA'}</Text>
+          <Text style={[styles.dashaStripTitle, hi && styles.hindiBold, { color: palette.ink }]}>{title}</Text>
+          <Text style={[styles.dashaStripRange, { color: palette.muted }]}>{range}</Text>
         </View>
         {pct != null && (
           <View style={styles.dashaPctWrap}>
-            <Text style={[styles.dashaPct, { color: theme.goldText }]}>{pct}%</Text>
-            <Text style={[styles.dashaPctSub, { color: theme.textMuted }]}>{hi ? 'पूर्ण' : 'done'}</Text>
+            <Text style={[styles.dashaPct, { color: palette.gold }]}>{pct}%</Text>
+            <Text style={[styles.dashaPctSub, { color: palette.muted }]}>{hi ? 'पूर्ण' : 'done'}</Text>
           </View>
         )}
       </View>
       {pct != null && (
         <View style={[styles.dashaTrack, { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.14)' : 'rgba(176,115,22,0.12)' }]}>
-          <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.dashaFill, { flex: Math.max(2, pct) }]} />
+          <LinearGradient colors={goldButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.dashaFill, { flex: Math.max(2, pct) }]} />
           <View style={{ flex: 100 - Math.max(2, pct) }} />
         </View>
       )}
@@ -452,7 +497,7 @@ function DashaStrip({ lord, title, range, progress }: { lord: string; title: str
   );
 }
 
-/* Feature grid glyphs — same motifs as the old row entries, per-feature accent. */
+/* Feature grid glyphs shared by the Kundli tools. */
 function FeatIcon({ kind, color }: { kind: string; color: string }) {
   switch (kind) {
     case 'milan':
@@ -470,55 +515,75 @@ function FeatIcon({ kind, color }: { kind: string; color: string }) {
   }
 }
 
-/* One feature card in the 2-column grid — glyph in a soft gold circle, title, sub,
-   spring-press scale. Opaque theme.cardBg (translucent surfaces composite white on
-   Android inside transform-animated views). */
-const FeatureCard = React.memo(function FeatureCard({ kind, tint, title, sub, nav, theme, onNav }: {
-  kind: string; tint: string; title: string; sub: string; nav: string; theme: Theme; onNav: (nav: string) => void;
+const FeatureCard = React.memo(function FeatureCard({ kind, title, sub, nav, theme, onNav }: {
+  kind: string; title: string; sub: string; nav: string; theme: Theme; onNav: (nav: string) => void;
 }) {
-  const sc = useRef(new RNAnimated.Value(1)).current;
-  const pressIn = () => RNAnimated.spring(sc, { toValue: 0.95, speed: 40, bounciness: 5, useNativeDriver: true }).start();
-  const pressOut = () => RNAnimated.spring(sc, { toValue: 1, speed: 22, bounciness: 9, useNativeDriver: true }).start();
+  const palette = kundliPalette(theme);
+  const purple = kind === 'reading';
   return (
-    <RNAnimated.View style={[styles.featWrap, { transform: [{ scale: sc }] }]}>
-      <Pressable
-        onPress={() => onNav(nav)}
-        onPressIn={pressIn}
-        onPressOut={pressOut}
-        style={[styles.featCard, { borderColor: theme.isDark ? 'rgba(201,150,46,0.38)' : 'rgba(176,115,22,0.26)', backgroundColor: theme.cardBg }]}
-      >
-        <View style={[styles.featIcon, { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : 'rgba(176,115,22,0.08)', borderColor: theme.isDark ? 'rgba(201,150,46,0.42)' : 'rgba(176,115,22,0.26)' }]}>
-          <FeatIcon kind={kind} color={tint} />
-        </View>
-        <Text style={[styles.featTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-        <Text style={[styles.featSub, { color: theme.textMuted }]} numberOfLines={2}>{sub}</Text>
-      </Pressable>
-    </RNAnimated.View>
+    <Pressable accessibilityRole="button" android_ripple={goldRipple} onPress={() => onNav(nav)}
+      style={[styles.featCard, { borderColor: palette.line, backgroundColor: palette.card[0] }]}>
+      <View style={[styles.featIcon, { backgroundColor: purple ? palette.purpleTile : palette.tile }]}>
+        <FeatIcon kind={kind} color={purple ? palette.purple : palette.gold} />
+      </View>
+      <Text style={[styles.featTitle, isDevanagari(title) && styles.hindiBold, { color: palette.ink }]}>{title}</Text>
+      <Text style={[styles.featSub, { color: palette.muted }]}>{sub}</Text>
+    </Pressable>
   );
 });
 
-/* Gold-gradient segmented control button (North/South/East) with spring press. */
-const SegButton = React.memo(function SegButton({ label, on, theme, onPress }: { label: string; on: boolean; theme: Theme; onPress: () => void }) {
-  const sc = useRef(new RNAnimated.Value(1)).current;
-  const pressIn = () => RNAnimated.spring(sc, { toValue: 0.94, speed: 40, bounciness: 5, useNativeDriver: true }).start();
-  const pressOut = () => RNAnimated.spring(sc, { toValue: 1, speed: 22, bounciness: 9, useNativeDriver: true }).start();
+const SegButton = React.memo(function SegButton({ label, on, theme, onPress, style }: { label: string; on: boolean; theme: Theme; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+  const palette = kundliPalette(theme);
   return (
-    <RNAnimated.View style={{ flex: 1, transform: [{ scale: sc }], borderRadius: radii.pill }}>
-      <Pressable onPress={onPress} onPressIn={pressIn} onPressOut={pressOut} style={[styles.segBtn, on && { backgroundColor: theme.gold1 }]}>
-        {on && <LinearGradient colors={theme.buttonGradient} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radii.pill }]} />}
-        <Text style={[styles.segText, { color: on ? theme.goldInk : theme.goldText }]} numberOfLines={1}>{label}</Text>
-      </Pressable>
-    </RNAnimated.View>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} android_ripple={goldRipple} onPress={onPress}
+      style={[styles.segBtn, { borderColor: on ? goldButton[1] : palette.line, backgroundColor: palette.tile }, style]}>
+      {on && <LinearGradient colors={goldButton} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+      <Text style={[styles.segText, isDevanagari(label) && styles.hindiBold, { color: on ? goldInk : palette.gold }]}>{label}</Text>
+    </Pressable>
   );
 });
 
 
-function VargaChartCard({ chart, onAsk, onOpen }: { chart: VargaChart; onAsk: (chart: VargaChart) => void; onOpen: (chart: VargaChart) => void }) {
+type VargaSelection = { chart: VargaChart; style: ChartStyle };
+
+function HoraPlacements({ planets, lang }: { planets: ApiPlanet[]; lang: 'en' | 'hi' }) {
   const { theme } = useTheme();
+  const palette = kundliPalette(theme);
+  const t = useT();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <View>
+      <Text style={[styles.horaNote, { color: palette.muted }]}>{t('kundli.horaNote', 'In this Hora chart, planets are placed in Cancer or Leo.')}</Text>
+      <View style={[styles.horaGroups, fontScale >= 1.4 && styles.stacked]}>
+        {(['Cancer', 'Leo'] as const).map((sign) => {
+          const members = planets.filter((planet) => planet.sign === sign);
+          const lunar = sign === 'Cancer';
+          const accent = lunar ? palette.purple : palette.gold;
+          return (
+            <View key={sign} style={[styles.horaGroup, { backgroundColor: lunar ? palette.purpleTile : palette.tile, borderColor: palette.line }]}>
+              <Text accessibilityRole="header" style={[styles.horaTitle, lang === 'hi' && styles.hindiBold, { color: accent }]}>
+                {lunar ? '☽' : '☉'} {aSign(sign, lang)} · {SIGN_IDX[sign] + 1}
+              </Text>
+              <View style={styles.horaPlanets}>
+                {members.length ? members.map(({ planet }) => (
+                  <Text key={planet} style={[styles.horaPlanet, { color: palette.ink, backgroundColor: palette.inset }]}>{aPlanet(planet, lang)}</Text>
+                )) : <Text style={[styles.horaNote, { color: palette.muted }]}>{t('kundli.noHoraPlanets', 'No planets')}</Text>}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const VargaChartCard = React.memo(function VargaChartCard({ chart, onAsk, onOpen }: { chart: VargaChart; onAsk: (chart: VargaChart) => void; onOpen: (selection: VargaSelection) => void }) {
+  const { theme } = useTheme();
+  const palette = kundliPalette(theme);
   const t = useT();
   const { lang } = useLang();
-  const [localStyle, setLocalStyle] = useState<ChartStyle>('north');
-  const effectiveStyle = localStyle === 'north' && !chart.ascendantSign ? 'south' : localStyle;
+  const isHora = chart.code === 'D2';
+  const [localStyle, setLocalStyle] = useState<ChartStyle>(chart.ascendantSign ? 'north' : 'south');
   const important = [
     chart.ascendantSign ? { planet: 'Lagna', sign: chart.ascendantSign } : null,
     ...['Sun', 'Moon', 'Jupiter', 'Venus', 'Saturn', 'Mars']
@@ -532,42 +597,27 @@ function VargaChartCard({ chart, onAsk, onOpen }: { chart: VargaChart; onAsk: (c
       <View style={styles.vargaHeader}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.vargaCode, { color: theme.gold2 }]}>{chart.code}</Text>
-          <GradientText style={styles.vargaName}>{lang === 'hi' && chart.nameHi ? chart.nameHi : chart.name}</GradientText>
+          <Text accessibilityRole="header" style={[styles.vargaName, lang === 'hi' && styles.hindiBold, { color: palette.ink }]}>{lang === 'hi' && chart.nameHi ? chart.nameHi : chart.name}</Text>
           {!!chart.sanskrit && <Text style={[styles.vargaSanskrit, { color: theme.textMuted }]}>{chart.sanskrit}</Text>}
         </View>
       </View>
 
-      <View style={styles.vargaStyleBar}>
-        {CHART_STYLES.map((key) => {
-          const on = localStyle === key;
-          return (
-            <Pressable
-              key={`${chart.code}-${key}`}
-              onPress={() => { hTap(); setLocalStyle(key); }}
-              style={[
-                styles.vargaStyleBtn,
-                { borderColor: on ? theme.gold1 : theme.cardBorder, backgroundColor: on ? (theme.isDark ? 'rgba(233,184,80,0.16)' : 'rgba(176,115,22,0.12)') : 'transparent' },
-              ]}
-            >
-              <Text style={[styles.vargaStyleText, { color: on ? theme.goldText : theme.textMuted }]} numberOfLines={1}>
-                {t(`kundli.${key}`, key)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <ChartStylePicker value={localStyle} onChange={setLocalStyle} allowNorth={!!chart.ascendantSign} />
 
       <View style={styles.vargaBody}>
         <Pressable
-          onPress={() => { hTap(); onOpen(chart); }}
-          style={({ pressed }) => [styles.vargaChartBox, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#000000' : '#fffdf7' }, pressed && { opacity: 0.85 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('kundli.openChart', 'Open full chart')} ${chart.code}`}
+          android_ripple={goldRipple}
+          onPress={() => { hTap(); onOpen({ chart, style: localStyle }); }}
+          style={[styles.vargaChartBox, { borderColor: palette.line, backgroundColor: palette.inset }]}
         >
-          <BirthChart style={effectiveStyle} rawPlanets={chart.planets} ascendant={chart.ascendantSign || null} northPlanets={northPlanets} lang={lang} bare />
-          <View style={[styles.vargaExpand, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(10,9,18,0.85)' : 'rgba(255,249,236,0.92)' }]}>
-            <ExpandIcon color={theme.gold1} />
+          <BirthChart style={localStyle} rawPlanets={chart.planets} ascendant={chart.ascendantSign || null} northPlanets={northPlanets} lang={lang} hora={isHora} />
+          <View style={[styles.vargaExpand, { borderColor: palette.line, backgroundColor: palette.tile }]}>
+            <ExpandIcon color={palette.gold} />
           </View>
         </Pressable>
-        <View style={styles.vargaPlanetList}>
+        {isHora ? <HoraPlacements planets={chart.planets} lang={lang} /> : <View style={styles.vargaPlanetList}>
           {important.map((p) => (
             <View key={`${chart.code}-${p.planet}`} style={[styles.vargaPlanetChip, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.08)' : 'rgba(176,115,22,0.07)' }]}>
               <Text style={[styles.vargaPlanetName, { color: theme.goldText }]} numberOfLines={1}>
@@ -576,7 +626,7 @@ function VargaChartCard({ chart, onAsk, onOpen }: { chart: VargaChart; onAsk: (c
               <Text style={[styles.vargaPlanetSign, { color: theme.text }]} numberOfLines={1}>{p.sign ? aSign(p.sign, lang) : '-'}</Text>
             </View>
           ))}
-        </View>
+        </View>}
       </View>
 
       <View style={[styles.vargaInfoBox, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.42)' : 'rgba(176,115,22,0.05)' }]}>
@@ -586,6 +636,8 @@ function VargaChartCard({ chart, onAsk, onOpen }: { chart: VargaChart; onAsk: (c
       </View>
 
       <Pressable
+        accessibilityRole="button"
+        android_ripple={goldRipple}
         onPress={() => onAsk(chart)}
         style={({ pressed }) => [
           styles.askChartBtn,
@@ -597,50 +649,46 @@ function VargaChartCard({ chart, onAsk, onOpen }: { chart: VargaChart; onAsk: (c
       </Pressable>
     </KundliCard>
   );
-}
+});
 
-// planet label with a contrast chip behind it → readable over chart lines.
-// Tappable (onPress) → opens an easy explanation of that planet.
-function PToken({ x, y, label, fill, bg, onPress }: { x: number; y: number; label: string; fill: string; bg: string; onPress?: () => void }) {
-  const w = label.length * 4.6 + 4;
+function ChartStylePicker({ value, onChange, allowNorth = true }: { value: ChartStyle; onChange: (style: ChartStyle) => void; allowNorth?: boolean }) {
+  const { theme } = useTheme();
+  const t = useT();
+  const { fontScale } = useWindowDimensions();
+  const options = allowNorth ? CHART_STYLES : CHART_STYLES.filter((key) => key !== 'north');
   return (
-    <G onPress={onPress}>
-      {!!onPress && <Rect x={x - w / 2 - 3} y={y - 9.6} width={w + 6} height={13.8} rx={2.4} fill="transparent" />}
-      <Rect x={x - w / 2} y={y - 7.6} width={w} height={9.8} rx={2.4} fill={bg} opacity={0.92} />
-      <SvgText x={x} y={y} fontFamily={fonts.cinzel} fontWeight="700" fontSize={7.8} fill={fill} textAnchor="middle">{label}</SvgText>
-    </G>
+    <View accessibilityRole="tablist" style={[styles.segWrap, fontScale >= 1.7 && styles.stacked]}>
+      {options.map((key) => (
+        <SegButton key={key} label={t(`kundli.${key}`, key)} on={value === key} theme={theme}
+          onPress={() => { hTap(); onChange(key); }} />
+      ))}
+    </View>
   );
 }
 
-// house/rashi NUMBER with its own contrast chip → always readable over the diagonal
-// chart lines AND never hidden behind planet glyphs (the number is drawn on top).
-// Tappable (onPress) → opens an easy explanation of that house/box.
-function NToken({ x, y, label, fill, bg, onPress }: { x: number; y: number; label: string; fill: string; bg: string; onPress?: () => void }) {
-  const w = label.length * 6.2 + 6;
-  return (
-    <G onPress={onPress}>
-      {!!onPress && <Rect x={x - w / 2 - 4} y={y - 11} width={w + 8} height={16} rx={2.8} fill="transparent" />}
-      <Rect x={x - w / 2} y={y - 9} width={w} height={12.6} rx={2.8} fill={bg} opacity={0.95} />
-      <SvgText x={x} y={y} fontFamily={fonts.cinzelSemi} fontWeight="700" fontSize={10.5} fill={fill} textAnchor="middle">{label}</SvgText>
-    </G>
-  );
-}
-
-function BirthChart({ style = 'north', rawPlanets = null, ascendant = null, northPlanets = CHART_PLANETS, lang = 'en', svgRef, bare = false, interactive = false }: {
-  style?: ChartStyle; rawPlanets?: ApiPlanet[] | null; ascendant?: string | null; northPlanets?: ChartPlanet[]; lang?: 'en' | 'hi'; svgRef?: any; bare?: boolean; interactive?: boolean;
+const BirthChart = React.memo(function BirthChart({ style, rawPlanets, ascendant, northPlanets, lang, svgRef, interactive = false, hora = false }: {
+  style: ChartStyle; rawPlanets: ApiPlanet[] | null; ascendant: string | null; northPlanets: ChartPlanet[]; lang: 'en' | 'hi'; svgRef?: any; interactive?: boolean; hora?: boolean;
 }) {
   const { theme } = useTheme();
+  const palette = kundliPalette(theme);
+  const gridGradientId = `kundliGrid${React.useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [a, b, c] = theme.isDark ? ['#fce8a8', '#e9b850', '#a17613'] : ['#3d2809', '#76460a', '#4e330c'];
-  const stroke = 'url(#kg)';
-  const planetFill = theme.isDark ? '#f6d27a' : theme.goldText;
-  const chip = theme.isDark ? '#0c0c18' : '#ffffff';
-  const numFill = theme.isDark ? '#e9b850' : theme.gold1;     // house/rashi numbers — clearly visible
-  const signFill = theme.isDark ? '#d6b05c' : theme.textSoft;    // sign labels
-  const lagnaIdx = ascendant != null ? SIGN_IDX[ascendant] : -1;
+  const stroke = `url(#${gridGradientId})`;
+  const planetFill = palette.ink;
+  const chip = palette.inset;
+  const numFill = palette.gold;
+  const signFill = palette.muted;
+  const lagnaIdx = ascendant != null ? (SIGN_IDX[ascendant] ?? -1) : -1;
   const num = (n: number) => String(n); // always English numerals in charts (per request)
   // North: each house shows its RASHI (sign) number, computed from Lagna; fallback to house number
   const rashiOf = (houseN: number) => (lagnaIdx >= 0 ? ((lagnaIdx + houseN - 1) % 12) + 1 : houseN);
   const bySign = style !== 'north' && rawPlanets ? planetsBySign(rawPlanets, lang) : {};
+  const horaFill = (signIndex: number) => {
+    if (!hora) return undefined;
+    if (signIndex === SIGN_IDX.Cancer) return palette.purpleTile;
+    if (signIndex === SIGN_IDX.Leo) return palette.tile;
+    return undefined;
+  };
 
   // tap-to-explain: any box/number/sign/planet → easy explanation with example.
   // Only active when `interactive` (i.e. the full-screen viewer) — on small preview
@@ -649,12 +697,18 @@ function BirthChart({ style = 'north', rawPlanets = null, ascendant = null, nort
   const openHouse = interactive ? (h: number) => setView(explainHouse(rawPlanets, ascendant, h, lang)) : undefined;
   const openPlanet = interactive ? (ab: string) => { const name = planetFromAbbr(ab); if (name) setView(explainPlanet(rawPlanets, ascendant, name, lang)); } : undefined;
   const houseOfSignIdx = (si: number) => (lagnaIdx >= 0 ? ((si - lagnaIdx + 12) % 12) + 1 : si + 1);
+  const planetLabels = (abbreviations: string[]) => abbreviations.map((abbr) => ({
+    text: abbr,
+    color: planetFill,
+    onPress: openPlanet ? () => openPlanet(abbr) : undefined,
+  }));
+
 
   return (
-    <View style={[bare ? styles.chartBare : styles.chartWrap, !theme.isDark && !bare && { borderWidth: 1.5, borderColor: theme.cardBorder, borderRadius: 14, padding: 10 }]}>
+    <View style={styles.chartBare}>
       <Svg ref={svgRef} viewBox="0 0 200 200" width="100%" height="100%">
         <Defs>
-          <SvgGradient id="kg" x1="0" y1="0" x2="0" y2="1">
+          <SvgGradient id={gridGradientId} gradientUnits="userSpaceOnUse" x1={10} y1={10} x2={10} y2={190}>
             <Stop offset="0%" stopColor={a} /><Stop offset="60%" stopColor={b} /><Stop offset="100%" stopColor={c} />
           </SvgGradient>
         </Defs>
@@ -670,19 +724,24 @@ function BirthChart({ style = 'north', rawPlanets = null, ascendant = null, nort
             {Object.keys(SOUTH_CELL).map((si) => {
               const idx = Number(si);
               const [r, col] = SOUTH_CELL[idx];
-              const x0 = 10 + col * 45, y0 = 10 + r * 45, cx = x0 + 22.5;
+              const x0 = 10 + col * 45, y0 = 10 + r * 45;
               const isLagna = idx === lagnaIdx;
-              const pls = bySign[idx] || [];
+              const fill = horaFill(idx);
               return (
                 <React.Fragment key={si}>
-                  <G onPress={openHouse ? () => openHouse(houseOfSignIdx(idx)) : undefined}>
-                    {interactive && <Rect x={x0} y={y0} width={45} height={20} fill="transparent" />}
-                    <SvgText x={x0 + 4} y={y0 + 11} fontFamily={fonts.cinzelSemi} fontWeight="700" fontSize={8} fill={isLagna ? planetFill : signFill} textAnchor="start">{signAbbr(idx, lang)}</SvgText>
-                  </G>
+                  {fill && <Rect x={x0 + 1} y={y0 + 1} width={43} height={43} fill={fill} />}
                   {isLagna && <Line x1={x0} y1={y0} x2={x0 + 14} y2={y0 + 14} stroke={planetFill} strokeWidth={1.6} />}
-                  {pls.map((ab, i) => (
-                    <PToken key={`${ab}${i}`} x={pls.length > 1 ? cx + ((i % 2) * 20 - 10) : cx} y={y0 + 27 + Math.floor(i / 2) * 9} label={ab} fill={planetFill} bg={chip} onPress={openPlanet ? () => openPlanet(ab) : undefined} />
-                  ))}
+                  <KundliChartLabels
+                    region={squareChartCell(x0, y0)}
+                    heading={{
+                      text: signAbbr(idx, lang),
+                      color: isLagna ? planetFill : signFill,
+                      onPress: openHouse ? () => openHouse(houseOfSignIdx(idx)) : undefined,
+                    }}
+                    planets={planetLabels(bySign[idx] || [])}
+                    background={fill || chip}
+                    dense={hora}
+                  />
                 </React.Fragment>
               );
             })}
@@ -697,19 +756,25 @@ function BirthChart({ style = 'north', rawPlanets = null, ascendant = null, nort
             <Line x1={190} y1={100} x2={100} y2={190} stroke={stroke} strokeWidth={1.1} />
             <Line x1={100} y1={190} x2={10} y2={100} stroke={stroke} strokeWidth={1.1} />
             <Line x1={10} y1={100} x2={100} y2={10} stroke={stroke} strokeWidth={1.1} />
-            {HOUSES.map((h) => {
-              const signIdx = h.n - 1; // region(house-pos) -> fixed sign
+            {Object.entries(DIAMOND_HOUSES).map(([house, region]) => {
+              const signIdx = Number(house) - 1;
               const isLagna = signIdx === lagnaIdx;
-              const pls = bySign[signIdx] || [];
+              const fill = horaFill(signIdx);
               return (
-                <React.Fragment key={`e${h.n}`}>
-                  <G onPress={openHouse ? () => openHouse(houseOfSignIdx(signIdx)) : undefined}>
-                    {interactive && <Rect x={h.x - 14} y={h.y - 12} width={28} height={16} fill="transparent" />}
-                    <SvgText x={h.x} y={h.y - 4} fontFamily={fonts.cinzelSemi} fontWeight="700" fontSize={8} fill={isLagna ? planetFill : signFill} textAnchor="middle">{signAbbr(signIdx, lang)}{isLagna ? ' ◹' : ''}</SvgText>
-                  </G>
-                  {pls.map((ab, i) => (
-                    <PToken key={`${ab}${i}`} x={h.x + (pls.length > 1 ? (i % 2) * 18 - 9 : 0)} y={h.y + 8 + Math.floor(i / 2) * 9} label={ab} fill={planetFill} bg={chip} onPress={openPlanet ? () => openPlanet(ab) : undefined} />
-                  ))}
+                <React.Fragment key={house}>
+                  {fill && <Polygon points={region.map(([x, y]) => `${x},${y}`).join(' ')} fill={fill} fillOpacity={0.62} />}
+                  <KundliChartLabels
+                    region={region}
+                    heading={{
+                      text: signAbbr(signIdx, lang),
+                      color: isLagna ? planetFill : signFill,
+                      marked: isLagna,
+                      onPress: openHouse ? () => openHouse(houseOfSignIdx(signIdx)) : undefined,
+                    }}
+                    planets={planetLabels(bySign[signIdx] || [])}
+                    background={fill || chip}
+                    dense={hora}
+                  />
                 </React.Fragment>
               );
             })}
@@ -723,21 +788,35 @@ function BirthChart({ style = 'north', rawPlanets = null, ascendant = null, nort
             <Line x1={190} y1={100} x2={100} y2={190} stroke={stroke} strokeWidth={1.1} />
             <Line x1={100} y1={190} x2={10} y2={100} stroke={stroke} strokeWidth={1.1} />
             <Line x1={10} y1={100} x2={100} y2={10} stroke={stroke} strokeWidth={1.1} />
-            {/* planets first, then house numbers ON TOP (each with its own chip) so a
-                number is never hidden behind the diagonal lines or a planet glyph */}
-            {northPlanets.map((p) => (
-              <PToken key={`${p.abbr}-${p.x}-${p.y}`} x={p.x} y={p.y} label={p.abbr} fill={planetFill} bg={chip} onPress={openPlanet ? () => openPlanet!(p.abbr) : undefined} />
-            ))}
-            {HOUSES.map((h) => (
-              <NToken key={`h${h.n}`} x={h.x} y={h.y} label={num(rashiOf(h.n))} fill={numFill} bg={chip} onPress={openHouse ? () => openHouse!(h.n) : undefined} />
-            ))}
+            {Object.entries(DIAMOND_HOUSES).map(([key, region]) => {
+              const house = Number(key);
+              const sign = rashiOf(house);
+              const fill = horaFill(sign - 1);
+              return (
+                <React.Fragment key={key}>
+                  {fill && <Polygon points={region.map(([x, y]) => `${x},${y}`).join(' ')} fill={fill} fillOpacity={0.62} />}
+                  <KundliChartLabels
+                    region={region}
+                    heading={{
+                      text: num(sign),
+                      color: numFill,
+                      onPress: openHouse ? () => openHouse(house) : undefined,
+                    }}
+                    planets={planetLabels(northPlanets.filter((p) => p.house === house).map((p) => p.abbr))}
+                    background={fill || chip}
+                    numbered
+                    dense={hora}
+                  />
+                </React.Fragment>
+              );
+            })}
           </>
         )}
       </Svg>
       {interactive && <ChartExplainModal view={view} lang={lang} onClose={() => setView(null)} />}
     </View>
   );
-}
+});
 
 function ExpandIcon({ color }: { color: string }) {
   return (
@@ -754,40 +833,60 @@ function ShareIcon({ color }: { color: string }) {
   );
 }
 
-// Full-screen chart viewer (ANY chart): pinch-zoom + pan + double-tap reset,
-// zoom buttons, style toggle, share-as-image. Manages its own style state.
-function ChartViewer({ visible, onClose, title, planets, ascendant, northPlanets, initialStyle, lang, t }: {
+// Full-screen chart viewer (ANY chart): zoom buttons (+/−/RESET),
+// style toggle, share-as-image. Manages its own style state.
+function ChartViewer({ visible, onClose, title, planets, ascendant, northPlanets, initialStyle, lang, t, hora }: {
   visible: boolean; onClose: () => void; title: string;
   planets: ApiPlanet[] | null; ascendant: string | null; northPlanets: ChartPlanet[]; initialStyle?: ChartStyle;
-  lang: 'en' | 'hi'; t: (k: string, d?: string) => string;
+  lang: 'en' | 'hi'; t: (k: string, d?: string) => string; hora?: boolean;
 }) {
   const { theme } = useTheme();
+  const palette = kundliPalette(theme);
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const svgRef = useRef<any>(null);
   const [busy, setBusy] = useState(false);
   const [chartStyle, setChartStyle] = useState<ChartStyle>(initialStyle || (ascendant ? 'north' : 'south'));
-  const scale = useSharedValue(1); const saveS = useSharedValue(1);
-  const tx = useSharedValue(0); const ty = useSharedValue(0);
-  const sx = useSharedValue(0); const sy = useSharedValue(0);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  const canvasSize = Math.min(stage.width, stage.height, 400);
+  const panLimitX = Math.max(0, (canvasSize * zoomLevel - stage.width) / 2);
+  const panLimitY = Math.max(0, (canvasSize * zoomLevel - stage.height) / 2);
+  const offsetX = useSharedValue(0);
+  const offsetY = useSharedValue(0);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const chartTransform = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: Math.max(-panLimitX, Math.min(panLimitX, offsetX.value)) },
+      { translateY: Math.max(-panLimitY, Math.min(panLimitY, offsetY.value)) },
+      { scale: zoomLevel },
+    ],
+  }));
+  const pan = useMemo(() => Gesture.Pan().enabled(panLimitX > 0 || panLimitY > 0).minDistance(6)
+    .onStart(() => {
+      'worklet';
+      startX.value = Math.max(-panLimitX, Math.min(panLimitX, offsetX.value));
+      startY.value = Math.max(-panLimitY, Math.min(panLimitY, offsetY.value));
+    })
+    .onUpdate(({ translationX, translationY }) => {
+      'worklet';
+      offsetX.value = Math.max(-panLimitX, Math.min(panLimitX, startX.value + translationX));
+      offsetY.value = Math.max(-panLimitY, Math.min(panLimitY, startY.value + translationY));
+    }), [offsetX, offsetY, panLimitX, panLimitY, startX, startY]);
 
-  const reset = () => { scale.value = withTiming(1); saveS.value = 1; tx.value = withTiming(0); ty.value = withTiming(0); sx.value = 0; sy.value = 0; };
-  useEffect(() => { if (visible) { setChartStyle(initialStyle || (ascendant ? 'north' : 'south')); reset(); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { reset(); }, [chartStyle]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const pinch = Gesture.Pinch()
-    .onUpdate((e) => { 'worklet'; scale.value = Math.min(4, Math.max(1, saveS.value * e.scale)); })
-    .onEnd(() => { 'worklet'; saveS.value = scale.value; if (scale.value <= 1.01) { tx.value = withTiming(0); ty.value = withTiming(0); sx.value = 0; sy.value = 0; } });
-  const pan = Gesture.Pan()
-    .minDistance(8) // a clean tap (<8px) falls through to the SVG so tap-to-explain fires
-    .onUpdate((e) => { 'worklet'; tx.value = sx.value + e.translationX; ty.value = sy.value + e.translationY; })
-    .onEnd(() => { 'worklet'; sx.value = tx.value; sy.value = ty.value; });
-  const dbl = Gesture.Tap().numberOfTaps(2).onEnd(() => { 'worklet'; runOnJS(reset)(); });
-  const gesture = Gesture.Simultaneous(pinch, pan, dbl);
-  const aStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }] }));
+  const reset = useCallback(() => {
+    setZoomLevel(1);
+    offsetX.value = 0;
+    offsetY.value = 0;
+  }, [offsetX, offsetY]);
+  useEffect(() => {
+    if (visible) setChartStyle(initialStyle || (ascendant ? 'north' : 'south'));
+  }, [ascendant, initialStyle, visible]);
+  useEffect(() => { reset(); }, [chartStyle, reset, visible]);
 
   const zoom = (factor: number) => {
-    const n = Math.min(4, Math.max(1, saveS.value * factor));
-    scale.value = withTiming(n); saveS.value = n;
-    if (n <= 1.01) { tx.value = withTiming(0); ty.value = withTiming(0); sx.value = 0; sy.value = 0; }
+    setZoomLevel((prev) => Math.min(3, Math.max(0.7, Math.round(prev * factor * 100) / 100)));
   };
 
   const share = () => {
@@ -805,145 +904,66 @@ function ChartViewer({ visible, onClose, title, planets, ascendant, northPlanets
     } catch { setBusy(false); }
   };
 
+  if (!visible) return null;
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={[fv.root, { backgroundColor: theme.isDark ? 'rgba(5,4,12,0.985)' : 'rgba(22,14,3,0.97)' }]}>
+    <Modal transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose} statusBarTranslucent>
+      <GestureHandlerRootView style={[fv.root, { backgroundColor: palette.inset, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
         <View style={fv.header}>
-          <Pressable onPress={() => { hTap(); onClose(); }} hitSlop={12} style={fv.iconBtn}><Text style={fv.close}>✕</Text></Pressable>
-          <Text style={fv.title} numberOfLines={1}>{title}</Text>
-          <Pressable onPress={() => { hTap(); share(); }} hitSlop={12} style={[fv.iconBtn, busy && { opacity: 0.4 }]} disabled={busy}><ShareIcon color="#f4c34a" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('kundli.closeChart', 'Close chart')} android_ripple={goldRipple}
+            onPress={() => { hTap(); onClose(); }} style={[fv.iconBtn, { backgroundColor: palette.tile, borderColor: palette.line }]}>
+            <Text style={[fv.close, { color: palette.gold }]}>✕</Text>
+          </Pressable>
+          <Text accessibilityRole="header" style={[fv.title, lang === 'hi' && styles.hindiBold, { color: palette.ink }]}>{title}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('kundli.shareChart', 'Share chart')} android_ripple={goldRipple}
+            onPress={() => { hTap(); share(); }} style={[fv.iconBtn, { backgroundColor: palette.tile, borderColor: palette.line }, busy && { opacity: 0.4 }]} disabled={busy}>
+            <ShareIcon color={palette.gold} />
+          </Pressable>
         </View>
+        <ChartStylePicker value={chartStyle} onChange={setChartStyle} allowNorth={!!ascendant} />
 
-        <View style={fv.pills}>
-          {([['north', t('kundli.north', 'North')], ['south', t('kundli.south', 'South')], ['east', t('kundli.east', 'East')]] as [ChartStyle, string][]).map(([k, label]) => {
-            const on = chartStyle === k;
-            return (
-              <Pressable key={k} onPress={() => { hTap(); setChartStyle(k); }} style={fv.pillWrap}>
-                {on
-                  ? <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={fv.pill}><Text style={[fv.pillTxt, { color: '#2a1c00' }]}>{label}</Text></LinearGradient>
-                  : <View style={[fv.pill, { borderWidth: 1, borderColor: 'rgba(214,162,56,0.5)' }]}><Text style={[fv.pillTxt, { color: '#e9b850' }]}>{label}</Text></View>}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={fv.stage}>
-          <GestureDetector gesture={gesture}>
-            <Animated.View style={[fv.canvas, aStyle]} collapsable={false}>
-              <BirthChart style={chartStyle} rawPlanets={planets} ascendant={ascendant} northPlanets={northPlanets} lang={lang} svgRef={svgRef} bare interactive />
+        <GestureDetector gesture={pan}>
+          <View collapsable={false} style={fv.stage} onLayout={({ nativeEvent: { layout } }) => setStage({ width: layout.width, height: layout.height })}>
+            <Animated.View style={[fv.canvas, { width: canvasSize, height: canvasSize }, chartTransform]} collapsable={false}>
+              <BirthChart style={chartStyle} rawPlanets={planets} ascendant={ascendant} northPlanets={northPlanets} lang={lang} svgRef={svgRef} hora={hora} interactive />
             </Animated.View>
-          </GestureDetector>
-        </View>
+          </View>
+        </GestureDetector>
 
         <View style={fv.zoomBar}>
-          <Pressable onPress={() => { hTap(); zoom(1 / 1.4); }} style={fv.zoomBtn}><Text style={fv.zoomTxt}>−</Text></Pressable>
-          <Pressable onPress={() => { hTap(); reset(); }} style={[fv.zoomBtn, fv.zoomReset]}><Text style={fv.zoomResetTxt}>{t('kundli.reset', 'RESET')}</Text></Pressable>
-          <Pressable onPress={() => { hTap(); zoom(1.4); }} style={fv.zoomBtn}><Text style={fv.zoomTxt}>+</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('kundli.zoomOut', 'Zoom out')} android_ripple={goldRipple}
+            onPress={() => { hTap(); zoom(1 / 1.3); }} style={[fv.zoomBtn, { borderColor: palette.line, backgroundColor: palette.tile }]}>
+            <Text style={[fv.zoomTxt, { color: palette.gold }]}>−</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" android_ripple={goldRipple} onPress={() => { hTap(); reset(); }}
+            style={[fv.zoomBtn, fv.zoomReset, { borderColor: palette.line, backgroundColor: palette.tile }]}>
+            <Text style={[fv.zoomResetTxt, { color: palette.gold }]}>{t('kundli.reset', 'RESET')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('kundli.zoomIn', 'Zoom in')} android_ripple={goldRipple}
+            onPress={() => { hTap(); zoom(1.3); }} style={[fv.zoomBtn, { borderColor: palette.line, backgroundColor: palette.tile }]}>
+            <Text style={[fv.zoomTxt, { color: palette.gold }]}>+</Text>
+          </Pressable>
         </View>
-        <Text style={fv.hint}>{lang === 'hi' ? '👆 किसी भी खाने / नंबर / ग्रह पर टैप करके समझें  ·  पिंच ज़ूम · डबल-टैप रीसेट' : '👆 Tap any box / number / planet to understand it  ·  pinch to zoom · double-tap to reset'}</Text>
-      </View>
+        <Text style={[fv.hint, { color: palette.muted }]}>{zoomLevel > 1
+          ? t('kundli.panHint', 'Drag the enlarged chart to see the edges.')
+          : t('kundli.chartHint', 'Tap a house or planet for details. Use + or − to resize the chart.')}</Text>
       </GestureHandlerRootView>
     </Modal>
   );
 }
 
-function TabButton({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {
+function KundliTabs({ tab, onChange }: { tab: KundliTab; onChange: (next: KundliTab) => void }) {
   const { theme } = useTheme();
-  const inner = <Text style={[styles.tabText, { color: active ? theme.buttonInk : theme.gold2 }]}>{label}</Text>;
-
-  if (active) {
-    return (
-      <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: true }} style={styles.tabHit}>
-        {({ pressed }) => (
-          <LinearGradient
-            colors={['#fce8a8', '#e9b850', '#b87f1a']}
-            locations={[0, 0.52, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 1 }}
-            style={[styles.tab, styles.tabActive, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
-          >
-            <View style={styles.tabActiveShine} pointerEvents="none" />
-            {inner}
-          </LinearGradient>
-        )}
-      </Pressable>
-    );
-  }
+  const t = useT();
+  const { fontScale } = useWindowDimensions();
+  const twoColumns = fontScale >= 1.4;
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="tab"
-      accessibilityState={{ selected: false }}
-      style={styles.tabHit}
-    >
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.tab,
-            styles.tabIdle,
-            {
-              borderColor: theme.isDark ? 'rgba(201,150,46,0.24)' : 'rgba(176,115,22,0.20)',
-              backgroundColor: theme.isDark ? 'rgba(0,0,0,0.36)' : 'rgba(255,253,247,0.72)',
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            },
-          ]}
-        >
-          {inner}
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
-function KundliTabs({
-  tab,
-  onChange,
-}: {
-  tab: KundliTab;
-  onChange: (next: KundliTab) => void;
-}) {
-  const { theme } = useTheme();
-  const tr = useT();
-
-  return (
-    <View style={styles.tabsShell}>
-      <LinearGradient
-        colors={theme.isDark ? ['rgba(0,0,0,0)', 'rgba(233,184,80,0.16)', 'rgba(0,0,0,0)'] : ['rgba(255,255,255,0)', 'rgba(176,115,22,0.13)', 'rgba(255,255,255,0)']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.tabsRule}
-        pointerEvents="none"
-      />
-      <View
-        style={[
-          styles.tabsTrack,
-          {
-            backgroundColor: 'transparent',
-          },
-        ]}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          nestedScrollEnabled
-          directionalLockEnabled
-          alwaysBounceVertical={false}
-          bounces={false}
-          overScrollMode="never"
-          decelerationRate="fast"
-          keyboardShouldPersistTaps="handled"
-          removeClippedSubviews={false}
-          scrollEventThrottle={16}
-          style={styles.tabsHost}
-          contentContainerStyle={styles.tabs}
-        >
-          {TABS.map((t) => (
-            <TabButton key={t.key} active={t.key === tab} label={tr(`kundli.tab.${t.key}`, t.label)} onPress={() => onChange(t.key)} />
-          ))}
-        </ScrollView>
-      </View>
+    <View accessibilityRole="tablist" style={styles.tabs}>
+      {TABS.map(({ key, label }) => (
+        <SegButton key={key} label={t('kundli.tab.' + key, label)} on={key === tab} theme={theme}
+          style={twoColumns ? styles.tabWide : styles.tabCell} onPress={() => onChange(key)} />
+      ))}
     </View>
   );
 }
@@ -953,36 +973,27 @@ export function KundliScreen({ navigation }: any) {
   const t = useT();
   const { lang } = useLang();
   const hi = lang === 'hi';
+  const palette = kundliPalette(theme);
+  const reduceMotion = useReducedMotion();
+  const { fontScale } = useWindowDimensions();
   const [tab, setTab] = useState<KundliTab>('charts');
   const openMenu = () => openAppDrawer();
 
-  // ── live data from backend ──
+  const [birth, setBirth] = useState<BirthDetails | null>();
+  const [resolvedBirth, setResolvedBirth] = useState<BirthDetails | null>(null);
   const [live, setLive] = useState<ApiPlanet[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState<string | null>(null);
-  const [birthName, setBirthName] = useState<string | null>(null);
-  const [birthPlace, setBirthPlace] = useState<string | null>(null);
-  const [birthDob, setBirthDob] = useState<string | null>(null);
-  const [birthTob, setBirthTob] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState(0);
+  const loading = birth === undefined || (!!birth && resolvedBirth !== birth);
+  const hasChart = !loading && !!birth && !!live?.length;
   const [ascendant, setAscendant] = useState<string | null>(null);
   const [chartStyle, setChartStyle] = useState<ChartStyle>('north');
+  const mainStyle = chartStyle === 'north' && !ascendant ? 'south' : chartStyle;
   const [showFull, setShowFull] = useState(false);
-  const [vargaView, setVargaView] = useState<VargaChart | null>(null);
-  const cycleChart = (dir: number) => setChartStyle((cur) => CHART_STYLES[(CHART_STYLES.indexOf(cur) + dir + CHART_STYLES.length) % CHART_STYLES.length]);
-  const chartPan = Gesture.Pan()
-    .activeOffsetX([-20, 20])
-    .failOffsetY([-18, 18])
-    .onEnd((e) => {
-      'worklet';
-      if (Math.abs(e.translationX) < 36) return;
-      runOnJS(cycleChart)(e.translationX < 0 ? 1 : -1); // left → next, right → prev
-    });
-  // tap the small chart → open the full-screen image view (tap-to-explain then works
-  // INSIDE the full view); horizontal swipe still cycles the chart style.
-  const chartTap = Gesture.Tap().maxDuration(250).onEnd(() => { runOnJS(setShowFull)(true); });
-  const chartGesture = Gesture.Exclusive(chartPan, chartTap);
+  const [vargaSelection, setVargaView] = useState<VargaSelection | null>(null);
+  const vargaView = vargaSelection?.chart;
+
   const [moonSign, setMoonSign] = useState<string | null>(null);
-  const [dashaRows, setDashaRows] = useState<KRow[] | null>(null);
+  const [dashaRows, setDashaRows] = useState<KRow[] | null | undefined>();
   const [currentDasha, setCurrentDasha] = useState<{ title: string; range: string; lord: string; progress: number | null } | null>(null);
   const [yogaRows, setYogaRows] = useState<PlanetRow[] | null>(null);
   const [doshaRowsLive, setDoshaRowsLive] = useState<PlanetRow[] | null>(null);
@@ -994,68 +1005,103 @@ export function KundliScreen({ navigation }: any) {
   // JS thread never freezes (rendering all at once on open hung the screen on scroll).
   const [visibleVarga, setVisibleVarga] = useState(3);
 
+  useFocusEffect(useCallback(() => {
+    let focused = true;
+    void birthFromProfile().then((details) => {
+      // Keep calculated data on return from a tool unless the profile changed.
+      if (focused) setBirth((previous) => JSON.stringify(previous) === JSON.stringify(details) ? previous : details);
+    });
+    return () => { focused = false; };
+  }, []));
+
   useEffect(() => {
-    let on = true;
-    (async () => {
-      // pehle saved profile se birth details; warna testing default (Jaipur)
-      const fromProfile = await birthFromProfile();
-      const birth = fromProfile || DEFAULT_BIRTH;
-      if (on) {
-        setBirthName(fromProfile?.name || null);
-        setBirthPlace(birth.place || null);
-        setBirthDob(birth.dob || null);
-        setBirthTob(birth.tob || null);
-      }
+    if (!birth) return;
+    let active = true;
+    setResolvedBirth(null);
+    setLive(null);
+    setAscendant(null);
+    setMoonSign(null);
+    setDashaRows(undefined);
+    setCurrentDasha(null);
+    setInsightsLive(null);
+    setYogaRows(null);
+    setDoshaRowsLive(null);
+    setVargaCharts(null);
+    setVargaErr(null);
+    setVargaLoading(false);
+    setVisibleVarga(3);
+    setShowFull(false);
+    setVargaView(null);
+
+    // Dasha loads independently of the birth chart.
+    void (async () => {
       try {
-        const r = await getKundli(birth);
+        const result = await getKundli(birth);
+        if (!active) return;
+        const { planets, ascendant, moonSign, doshas, yogas, insights } = result.data;
+        setLive(planets);
+        setAscendant(ascendant || null);
+        setMoonSign(moonSign || null);
+        setDoshaRowsLive(doshas ? doshaToRows(doshas, lang) : null);
+        setYogaRows(yogas ? yogaToRows(yogas, lang) : null);
+        setInsightsLive(insights || null);
+        setVargaLoading(!!planets?.length);
         track('kundli_view');
-        if (on) {
-          setLive(r.data.planets);
-          setAscendant(r.data.ascendant || null);
-          setMoonSign(r.data.moonSign || null);
-          if (r.data.doshas && r.data.doshas.length) setDoshaRowsLive(doshaToRows(r.data.doshas, lang));
-          if (r.data.yogas && r.data.yogas.length) setYogaRows(yogaToRows(r.data.yogas, lang));
-          if (r.data.insights && r.data.insights.length) setInsightsLive(r.data.insights);
-          setLoading(false);
-        }
-      } catch (e: any) {
-        if (on) { setErr(e?.message || 'fetch failed'); setLoading(false); }
-      }
-      // divisional charts — same birth details, same precise planetary longitudes
-      try {
-        if (on) { setVargaLoading(true); setVargaErr(null); }
-        const vc = await getVargaCharts(birth);
-        if (on) setVargaCharts(vc.data.charts || []);
-      } catch (e: any) {
-        if (on) setVargaErr(e?.message || 'varga charts unavailable');
+        if (!planets?.length) return;
+      } catch {
+        return;
       } finally {
-        if (on) setVargaLoading(false);
+        if (active) setResolvedBirth(birth);
       }
-      // dasha — alag se (kundli ko block na kare)
+
       try {
-        const dr = await getDasha(birth);
-        if (on && dr.dasha && dr.dasha.length) {
-          setDashaRows(dashaToRows(dr.dasha, lang));
-          const d0 = dr.dasha[0];
-          const s0 = parseStd(d0.start); const e0 = parseStd(d0.end);
-          const progress = s0 != null && e0 != null && e0 > s0 ? Math.min(1, Math.max(0, (Date.now() - s0) / (e0 - s0))) : null;
-          setCurrentDasha({
-            title: `${lang === 'hi' ? aPlanet(d0.lord, lang) : d0.lord} ${lang === 'hi' ? 'महादशा' : 'Mahadasha'}`,
-            range: `${fmtMonYr(d0.start, lang)} – ${fmtMonYr(d0.end, lang)}`,
-            lord: d0.lord,
-            progress,
-          });
-        }
-      } catch (_) { /* dasha optional — demo dikhega */ }
-      // AI insights (richer prose) — computed insights ko override karta hai
-      try {
-        const ai = await getAiInsights(birth);
-        if (on && ai.insights && ai.insights.length) setInsightsLive(ai.insights);
-      } catch (_) { /* AI optional — computed/demo dikhega */ }
+        const result = await getVargaCharts(birth);
+        if (active) setVargaCharts(result.data.charts || []);
+      } catch {
+        if (active) setVargaErr('unavailable');
+      } finally {
+        if (active) setVargaLoading(false);
+      }
     })();
-    return () => { on = false; };
-    // refetch on language switch so dasha/yoga/dosha + AI insights re-render in the chosen language
-  }, [lang]);
+
+    void (async () => {
+      try {
+        const result = await getDasha(birth);
+        if (!active) return;
+        const dasha = result.dasha || [];
+        setDashaRows(dashaToRows(dasha, lang));
+        const current = dasha[0];
+        if (!current) return;
+        const start = parseStd(current.start);
+        const end = parseStd(current.end);
+        setCurrentDasha({
+          title: lang === 'hi' ? aPlanet(current.lord, lang) + ' महादशा' : current.lord + ' Mahadasha',
+          range: fmtMonYr(current.start, lang) + ' – ' + fmtMonYr(current.end, lang),
+          lord: current.lord,
+          progress: start != null && end != null && end > start ? Math.min(1, Math.max(0, (Date.now() - start) / (end - start))) : null,
+        });
+      } catch {
+        if (active) setDashaRows(null);
+      }
+    })();
+    return () => { active = false; };
+  }, [birth, lang, requestId]);
+
+  const shouldLoadInsights = hasChart && tab === 'overview';
+  const insightsRequest = useRef<Promise<{ insights: KundliInsight[] }> | null>(null);
+  useEffect(() => { insightsRequest.current = null; }, [birth, lang, requestId]);
+  useEffect(() => {
+    if (!birth || !shouldLoadInsights) return;
+    let active = true;
+    const request = insightsRequest.current ?? getAiInsights(birth);
+    insightsRequest.current = request;
+    void request.then(({ insights }) => {
+      if (active && insights?.length) setInsightsLive(insights);
+    }).catch(() => {
+      if (insightsRequest.current === request) insightsRequest.current = null;
+    });
+    return () => { active = false; };
+  }, [birth, lang, requestId, shouldLoadInsights]);
 
   // Reveal divisional charts in small batches (2 every ~140ms) once they're loaded and
   // the charts tab is open — keeps the first paint instant and scroll smooth, no freeze.
@@ -1067,38 +1113,14 @@ export function KundliScreen({ navigation }: any) {
     return () => clearTimeout(id);
   }, [tab, vargaCharts, visibleVarga]);
 
-  const fallbackPlanets = useMemo(() => PLANETS.map((r) => ({
-    ...r,
-    name: lang === 'hi' ? aPlanet(r.name, lang) : r.name,
-    detail: aAstroText(r.detail, lang),
-    tag: aAstroText(aTag(r.tag, lang), lang),
-  })), [lang]);
-  const fallbackDashaRows = useMemo<KRow[]>(() => DASHA_TIMELINE.map((r) => ({
-    ...r,
-    name: lang === 'hi' ? aPlanet(r.name, lang) : r.name,
-    detail: aAstroText(r.detail, lang),
-    tag: r.strength === 'solid' ? (lang === 'hi' ? 'अभी' : 'Now') : aAstroText(aTag(r.tag, lang), lang),
-    highlight: r.strength === 'solid',
-  })), [lang]);
-  const fallbackDoshas = useMemo(() => DOSHAS.map((r) => ({
-    ...r,
-    name: lang === 'hi' ? aDosha(r.name, lang) : r.name,
-    detail: aAstroText(r.detail, lang),
-    tag: aAstroText(aTag(r.tag, lang), lang),
-  })), [lang]);
-  const planetRows = live ? toPlanetRows(live, lang) : fallbackPlanets;
-  const fallbackYogas = useMemo(() => YOGAS.map((y) => ({
-    ...y,
-    name: lang === 'hi' ? aYoga(y.name, lang) : y.name,
-    detail: lang === 'hi' ? aAstroText(aYogaDetail(y.detail, lang), lang) : aAstroText(y.detail, lang),
-    tag: aTag(y.tag, lang),
-  })), [lang]);
-  const chartPlanets = live ? toChartPlanets(live, lang) : CHART_PLANETS;
+  const planetRows = useMemo(() => live ? toPlanetRows(live, lang) : [], [live, lang]);
+  const dashaStatus = dashaRows === undefined ? t('kundli.dashaLoading', 'Preparing Dasha…') : t('kundli.dashaUnavailable', 'Dasha details are currently unavailable.');
+  const chartPlanets = useMemo(() => live ? toChartPlanets(live, lang) : [], [live, lang]);
 
-  // Moon's nakshatra → at-a-glance panel (third chip)
   const moonNakshatra = useMemo(() => {
-    const m = live?.find((p) => p.planet === 'Moon');
-    return m?.nakshatra ? m.nakshatra.split(' - ')[0] : null;
+    const m = live?.find((p) => p && p.planet === 'Moon');
+    const nStr = typeof m?.nakshatra === 'string' ? m.nakshatra : (typeof m?.nakshatra === 'object' && m?.nakshatra ? (m.nakshatra as any).Name || '' : String(m?.nakshatra || ''));
+    return nStr ? nStr.split(' - ')[0] : null;
   }, [live]);
   const glanceItems = useMemo(() => ([
     { glyph: '↑', label: hi ? 'लग्न' : 'Lagna', value: ascendant ? aSign(ascendant, lang) : '—' },
@@ -1106,46 +1128,36 @@ export function KundliScreen({ navigation }: any) {
     { glyph: '✦', label: hi ? 'नक्षत्र' : 'Nakshatra', value: moonNakshatra ? aNakshatra(moonNakshatra, lang) : '—' },
   ]), [hi, lang, ascendant, moonSign, moonNakshatra]);
 
-  // entrance — light fade+rise on the hero + chart card only (first paint stays instant)
-  const enter = useRef(new RNAnimated.Value(0)).current;
+  const enter = useRef(new RNAnimated.Value(1)).current;
   useEffect(() => {
-    RNAnimated.timing(enter, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [enter]);
-  const rise = (start: number) => ({
-    opacity: enter.interpolate({ inputRange: [start, Math.min(1, start + 0.45)], outputRange: [0, 1], extrapolate: 'clamp' as const }),
-    transform: [{ translateY: enter.interpolate({ inputRange: [start, Math.min(1, start + 0.45)], outputRange: [18, 0], extrapolate: 'clamp' as const }) }],
-  });
-
-  // very subtle breathing glow behind the chart (opacity only, 4s loop)
-  const glow = useRef(new RNAnimated.Value(0)).current;
-  useEffect(() => {
-    const loop = RNAnimated.loop(RNAnimated.sequence([
-      RNAnimated.timing(glow, { toValue: 1, duration: 4000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      RNAnimated.timing(glow, { toValue: 0, duration: 4000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [glow]);
-  const glowOpacity = glow.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.22] });
-  const glowColor = theme.isDark ? '#e9b850' : '#f0b429';
+    if (reduceMotion) return;
+    enter.setValue(0);
+    const animation = RNAnimated.timing(enter, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false });
+    animation.start();
+    return () => animation.stop();
+  }, [enter, reduceMotion]);
+  const enterStyle = reduceMotion ? undefined : { transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] };
+  const emblemStyle = reduceMotion ? undefined : {
+    transform: [{ rotate: enter.interpolate({ inputRange: [0, 1], outputRange: ['-16deg', '0deg'] }) }],
+  };
 
   // feature grid — same six destinations, same order, same nav targets
   const goNav = useCallback((nav: string) => { hTap(); navigation.navigate(nav); }, [navigation]);
   const features = useMemo(() => ([
-    { kind: 'milan', nav: 'KundliMatch', tint: '#e07aa9', title: t('match.title', 'Kundli Milan'), sub: t('match.entrySub', hi ? '36 गुण मिलान — शादी की अनुकूलता जानें' : '36-guna matching — check marriage compatibility') },
-    { kind: 'gochar', nav: 'Gochar', tint: '#5aa9e0', title: t('gochar.title', 'Gochar · Transits'), sub: t('gochar.entrySub', hi ? 'अभी ग्रह कहाँ — साढ़े साती व मुख्य गोचर' : 'Where planets are now — Sade Sati & key transits') },
-    { kind: 'remedies', nav: 'Remedies', tint: '#3ec77a', title: t('rem.title', 'Remedies · Upaay'), sub: t('rem.entrySub', hi ? 'भाग्य रत्न, दोष उपाय व नवग्रह मंत्र' : 'Lucky gemstone, dosha remedies & graha mantras') },
-    { kind: 'reading', nav: 'VedicReading', tint: '#9b8cff', title: t('reading.title', 'Vedic Reading'), sub: t('reading.entrySub', hi ? 'गण-योनि-नाड़ी, गण्डमूल, राजयोग व शास्त्रीय फलादेश' : 'Gana-Yoni-Nadi, Gandmool, Rajyogas & classical readings') },
-    { kind: 'timeline', nav: 'LifeTimeline', tint: '#6ec8e0', title: t('timeline.title', 'Life Timeline'), sub: t('timeline.entrySub', hi ? 'किस उम्र में कौन सी दशा — कारण, लाभ, सावधानी' : 'Which dasha at which age — why, benefits & cautions') },
-    { kind: 'forecast', nav: 'TransitForecast', tint: '#e0a92e', title: t('forecast.title', 'Year Forecast'), sub: t('forecast.entrySub', hi ? 'साल-दर-साल साढ़े साती व गुरु गोचर का फल' : 'Year-by-year Sade Sati & Jupiter transit effects') },
+    { kind: 'milan', nav: 'KundliMatch', title: t('match.title', 'Kundli Milan'), sub: t('match.entrySub', hi ? '36 गुण मिलान — शादी की अनुकूलता जानें' : '36-guna matching — check marriage compatibility') },
+    { kind: 'gochar', nav: 'Gochar', title: t('gochar.title', 'Gochar · Transits'), sub: t('gochar.entrySub', hi ? 'अभी ग्रह कहाँ — साढ़े साती व मुख्य गोचर' : 'Where planets are now — Sade Sati & key transits') },
+    { kind: 'remedies', nav: 'Remedies', title: t('rem.title', 'Remedies · Upaay'), sub: t('rem.entrySub', hi ? 'भाग्य रत्न, दोष उपाय व नवग्रह मंत्र' : 'Lucky gemstone, dosha remedies & graha mantras') },
+    { kind: 'reading', nav: 'VedicReading', title: t('reading.title', 'Vedic Reading'), sub: t('reading.entrySub', hi ? 'गण-योनि-नाड़ी, गण्डमूल, राजयोग व शास्त्रीय फलादेश' : 'Gana-Yoni-Nadi, Gandmool, Rajyogas & classical readings') },
+    { kind: 'timeline', nav: 'LifeTimeline', title: t('timeline.title', 'Life Timeline'), sub: t('timeline.entrySub', hi ? 'किस उम्र में कौन सी दशा — कारण, लाभ, सावधानी' : 'Which dasha at which age — why, benefits & cautions') },
+    { kind: 'forecast', nav: 'TransitForecast', title: t('forecast.title', 'Year Forecast'), sub: t('forecast.entrySub', hi ? 'साल-दर-साल साढ़े साती व गुरु गोचर का फल' : 'Year-by-year Sade Sati & Jupiter transit effects') },
   ]), [t, hi]);
 
-  const askAboutChart = (chart: VargaChart) => {
+  const askAboutChart = useCallback((chart: VargaChart) => {
     hTap();
     navigation.navigate('AiAstrologer', {
       question: `Explain my ${chart.name} (${chart.code}) in simple language. Focus on ${chart.area}.`,
     });
-  };
+  }, [navigation]);
   const askAboutMainChart = () => {
     hTap();
     navigation.navigate('AiAstrologer', {
@@ -1163,130 +1175,131 @@ export function KundliScreen({ navigation }: any) {
 
   return (
     <Screen header={<BrandHeader onMenu={openMenu} onBell={() => navigation.navigate('Notifications')} />}>
-      <RNAnimated.View style={rise(0)}>
-        <PageHero />
-      </RNAnimated.View>
+      <PageHero />
 
-      <RNAnimated.View style={rise(0.12)}>
-      <KundliCard hero bodyStyle={styles.hero}>
-        <View style={styles.heroPill}>
-          <Pill label={t('kundli.birthChart', 'YOUR BIRTH CHART')} />
-        </View>
-        <GradientText style={styles.heroName}>{birthName || PROFILE.name}</GradientText>
-        <Text style={[styles.heroSub, { color: theme.isDark ? 'rgba(216,203,168,0.7)' : '#6d5b38' }]}>
-          {ascendant && moonSign
-            ? `${aSign(ascendant, lang)} ${aAstroText(t('kundli.ascendant', 'Ascendant'), lang)} · ${aAstroText(t('kundli.moonIn', 'Moon in'), lang)} ${aSign(moonSign, lang)}`
-            : aAstroText(PROFILE.ascendant, lang)}
-        </Text>
-
-        <Text style={[styles.liveStatus, { color: err ? '#c0392b' : (live ? theme.green : theme.textMuted) }]}>
-          {loading ? `⟳  ${t('kundli.loading', 'Loading live chart…')}` : err ? `●  ${t('kundli.offline', 'Offline — showing demo data')}` : `●  ${t('kundli.live', 'LIVE · real planetary data')}`}
-        </Text>
-
-        <View style={styles.metaGrid}>
-          {[
-            { k: t('kundli.metaDob', 'DOB'), v: birthDob ? fmtDob(birthDob, lang) : PROFILE.dob },
-            { k: t('kundli.metaTime', 'Time'), v: birthTob || PROFILE.time },
-            { k: t('kundli.metaPlace', 'Place'), v: birthPlace || PROFILE.place },
-          ].map((m) => (
-            <View
-              key={m.k}
-              style={[
-                styles.metaCell,
-                {
-                  borderColor: theme.isDark ? 'rgba(201,150,46,0.25)' : 'rgba(176,115,22,0.22)',
-                  // opaque — the hero is transform-animated on entrance; translucent
-                  // surfaces inside a transformed view composite white on Android
-                  backgroundColor: theme.cardBg,
-                },
-              ]}
-            >
-              <Text style={[styles.metaKey, { color: theme.gold1 }]}>{m.k}</Text>
-              <Text style={[styles.metaVal, { color: theme.text }]} numberOfLines={1}>{m.v}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* chart-style toggle — gold segmented control (same North/South/East behaviour) */}
-        <View style={[styles.segWrap, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
-          {([['north', t('kundli.north', 'North')], ['south', t('kundli.south', 'South')], ['east', t('kundli.east', 'East')]] as [ChartStyle, string][]).map(([key, label]) => (
-            <SegButton key={key} label={label} on={chartStyle === key} theme={theme} onPress={() => { hTap(); setChartStyle(key); }} />
-          ))}
-        </View>
-        <GestureDetector gesture={chartGesture}>
-          <View collapsable={false} style={{ alignItems: 'center', alignSelf: 'stretch' }}>
-            <View style={{ position: 'relative' }}>
-              {/* subtle breathing glow behind the chart — opacity-only 4s loop */}
-              <RNAnimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.chartGlowWrap, { opacity: glowOpacity }]}>
-                <View style={[styles.chartGlowRing, { width: 290, height: 290, borderRadius: 145, backgroundColor: glowColor, opacity: 0.35 }]} />
-                <View style={[styles.chartGlowRing, { width: 226, height: 226, borderRadius: 113, backgroundColor: glowColor, opacity: 0.5 }]} />
-                <View style={[styles.chartGlowRing, { width: 160, height: 160, borderRadius: 80, backgroundColor: glowColor, opacity: 0.6 }]} />
-              </RNAnimated.View>
-              <BirthChart style={chartStyle} rawPlanets={live} ascendant={ascendant} northPlanets={chartPlanets} lang={lang} />
-              <Pressable onPress={() => { hTap(); setShowFull(true); }} hitSlop={10} style={[styles.expandBtn, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(10,9,18,0.85)' : 'rgba(255,249,236,0.92)' }]}>
-                <ExpandIcon color={theme.gold1} />
-              </Pressable>
-            </View>
-            <Text style={[styles.chartHint, { color: theme.textMuted }]}>{lang === 'hi' ? '👆 चार्ट खोलने के लिए टैप करें — फिर बड़े व्यू में किसी भी खाने/ग्रह पर टैप करके समझें  ·  ← स्वाइप से चार्ट बदलें →' : '👆 Tap to open the chart — then tap any box/planet in the big view to understand it  ·  ← swipe to switch →'}</Text>
+      <RNAnimated.View style={enterStyle}>
+      <KundliCard hero>
+        <View style={styles.heroIdentity}>
+          <View style={styles.heroIdentityText}>
+            <Text style={[styles.heroEyebrow, hi && styles.hindiBold, { color: palette.gold }]}>{t('kundli.birthChart', 'YOUR BIRTH CHART')}</Text>
+            {!!birth?.name && (
+              <Text accessibilityRole="header" style={[styles.heroName, isDevanagari(birth.name) && styles.hindiBold, { color: palette.ink }]}>{birth.name}</Text>
+            )}
           </View>
-        </GestureDetector>
+          {fontScale < 1.5 && (
+            <RNAnimated.View style={emblemStyle} pointerEvents="none">
+              <BirthEmblem color={palette.gold} line={palette.line} />
+            </RNAnimated.View>
+          )}
+        </View>
+        <LinearGradient colors={[palette.gold, palette.line, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.heroRule} />
+        {!!birth && (
+          <View style={[styles.metaGrid, { borderColor: palette.line, backgroundColor: palette.inset }]}>
+            <View style={[styles.metaRow, fontScale >= 1.5 && styles.stacked]}>
+              <BirthDetail kind="date" label={t('kundli.metaDob', 'DOB')} value={fmtDob(birth.dob, lang)} palette={palette} />
+              <BirthDetail kind="time" label={t('kundli.metaTime', 'Time')} value={birth.tob} palette={palette} />
+            </View>
+            {!!birth.place && (
+              <View style={[styles.metaPlace, { borderColor: palette.line }]}>
+                <BirthDetail kind="place" label={t('kundli.metaPlace', 'Place')} value={birth.place} palette={palette} />
+              </View>
+            )}
+          </View>
+        )}
+
+        {loading ? (
+          <ReadingStatus busy label={t('kundli.loading', 'Preparing your chart…')} />
+        ) : !hasChart ? (
+          <>
+            <ReadingStatus label={birth
+              ? t('kundli.unavailable', 'Your chart is unavailable right now.')
+              : t('kundli.birthDetailsNeeded', 'Add your date, time and place of birth to see your Kundli.')} />
+            <Pressable accessibilityRole="button" android_ripple={goldRipple} style={styles.primaryAction}
+              onPress={() => {
+                hTap();
+                if (birth) setRequestId((id) => id + 1);
+                else navigation.navigate('EditProfile', { returnToKundli: true });
+              }}>
+              <LinearGradient colors={goldButton} style={styles.aiBtn}>
+                <Text style={[styles.aiBtnText, hi && styles.hindiBold]}>{birth ? t('kundli.retry', 'Try again') : t('kundli.addBirthDetails', 'Add birth details')}</Text>
+              </LinearGradient>
+            </Pressable>
+          </>
+        ) : (
+        <>
+        <ChartStylePicker value={mainStyle} onChange={setChartStyle} allowNorth={!!ascendant} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('kundli.openChart', 'Open full chart')} android_ripple={goldRipple}
+          onPress={() => { hTap(); setShowFull(true); }} style={[styles.chartAction, { borderColor: palette.line }]}>
+          <LinearGradient colors={theme.isDark ? ['#211814', palette.inset] : ['#fff3dc', palette.inset]} style={styles.heroChartFrame}>
+            <View style={styles.heroChartCanvas}>
+              <BirthChart style={mainStyle} rawPlanets={live} ascendant={ascendant} northPlanets={chartPlanets} lang={lang} />
+            </View>
+          </LinearGradient>
+          <View style={[styles.chartHintRow, { borderColor: palette.line, backgroundColor: palette.tile }]}>
+            <Text style={[styles.chartHint, hi && styles.hindiBold, { color: palette.gold }]}>{t('kundli.openChart', 'Open full chart')}</Text>
+            <ExpandIcon color={palette.gold} />
+          </View>
+        </Pressable>
 
         {/* at-a-glance identity — लग्न · चंद्र राशि · नक्षत्र, right under the chart */}
-        <GlancePanel loading={loading} items={glanceItems} />
+        <GlancePanel items={glanceItems} />
 
         {/* Understand this chart — gold CTA button + tagline */}
-        <Pressable onPress={askAboutMainChart} style={({ pressed }) => [{ marginTop: 16 }, pressed && { transform: [{ scale: 0.98 }] }]}>
-          <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} locations={[0, 0.5, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.aiBtn}>
+        <Pressable accessibilityRole="button" android_ripple={goldRipple} onPress={askAboutMainChart} style={styles.primaryAction}>
+          <LinearGradient colors={goldButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.aiBtn}>
             <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#2a1c00" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M9.94 14.06A2 2 0 0 0 8.5 12.6L2.4 11a.5.5 0 0 1 0-.96l6.1-1.58A2 2 0 0 0 9.94 7L11.5.9a.5.5 0 0 1 .96 0L14.06 7a2 2 0 0 0 1.44 1.44l6.1 1.58a.5.5 0 0 1 0 .96l-6.1 1.58a2 2 0 0 0-1.44 1.44L12.46 21a.5.5 0 0 1-.96 0z" />
               <Path d="M20 3v4M22 5h-4M4 17v2M5 18H3" />
             </Svg>
-            <Text style={styles.aiBtnText}>{lang === 'hi' ? 'कुंडली समझें' : 'Understand This Chart'}</Text>
+            <Text style={[styles.aiBtnText, hi && styles.hindiBold]}>{lang === 'hi' ? 'कुंडली समझें' : 'Understand This Chart'}</Text>
           </LinearGradient>
-          <Text style={[styles.aiBtnTag, { color: theme.textMuted }]}>
+          <Text style={[styles.aiBtnTag, { color: palette.muted }]}>
             {lang === 'hi' ? 'सरल भाषा में — स्वभाव · करियर · रिश्ते · सेहत · उपाय' : 'In simple words — nature · career · relationships · health · remedies'}
           </Text>
         </Pressable>
+        </>
+        )}
       </KundliCard>
       </RNAnimated.View>
 
       {/* main birth chart viewer */}
       <ChartViewer
-        visible={showFull}
+        visible={hasChart && showFull}
         onClose={() => setShowFull(false)}
         title={t('kundli.chartTitle', lang === 'hi' ? 'जन्मांग चक्र' : 'Birth Chart')}
         planets={live}
         ascendant={ascendant}
         northPlanets={chartPlanets}
-        initialStyle={chartStyle}
+        initialStyle={mainStyle}
         lang={lang}
         t={t}
       />
       {/* divisional chart viewer (opens any varga chart) */}
       <ChartViewer
-        visible={!!vargaView}
+        visible={hasChart && !!vargaView}
         onClose={() => setVargaView(null)}
         title={vargaView ? `${vargaView.code} · ${lang === 'hi' && vargaView.nameHi ? vargaView.nameHi : vargaView.name}` : ''}
         planets={vargaView ? vargaView.planets : null}
         ascendant={vargaView ? (vargaView.ascendantSign || null) : null}
         northPlanets={vargaView ? toChartPlanetsBySign(vargaView.planets, vargaView.ascendantSign || null, lang) : []}
-        initialStyle={vargaView && vargaView.ascendantSign ? 'north' : 'south'}
+        initialStyle={vargaSelection?.style}
+        hora={vargaView?.code === 'D2'}
         lang={lang}
         t={t}
       />
 
       <Deferred delay={80}>
       {/* current mahadasha strip — skipped silently until dasha loads */}
-      {!!currentDasha && (
+      {hasChart && !!currentDasha && (
         <DashaStrip lord={currentDasha.lord} title={currentDasha.title} range={currentDasha.range} progress={currentDasha.progress} />
       )}
 
-      <Pressable
+      <Pressable accessibilityRole="button" android_ripple={goldRipple}
         onPress={() => { hTap(); navigation.navigate('KundliLearn'); }}
-        style={({ pressed }) => [styles.milanEntry, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(75,154,210,0.10)' : '#ffffff' }, pressed && { transform: [{ scale: 0.99 }], borderColor: theme.gold2 }]}
+        style={[styles.milanEntry, { borderColor: palette.line, backgroundColor: palette.card[0] }]}
       >
-        <View style={[styles.milanIcon, { backgroundColor: theme.isDark ? 'rgba(75,154,210,0.16)' : 'rgba(28,95,145,0.10)' }]}>
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={theme.isDark ? '#74c8ff' : '#1c5f91'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <View style={[styles.milanIcon, { backgroundColor: palette.purpleTile }]}>
+          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={palette.purple} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
             <Path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5v-15z" />
             <Path d="M5 5.5A2.5 2.5 0 0 1 7.5 8H19" />
             <Path d="M9 11h5M9 14h4" />
@@ -1294,27 +1307,27 @@ export function KundliScreen({ navigation }: any) {
           </Svg>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.milanTitle, { color: theme.text }]}>{t('learnKundli.title', lang === 'hi' ? 'कुंडली सीखें' : 'Learn Kundli')}</Text>
-          <Text style={[styles.milanSub, { color: theme.textMuted }]} numberOfLines={2}>
+          <Text style={[styles.milanTitle, hi && styles.hindiBold, { color: palette.ink }]}>{t('learnKundli.title', lang === 'hi' ? 'कुंडली सीखें' : 'Learn Kundli')}</Text>
+          <Text style={[styles.milanSub, { color: palette.muted }]}>
             {t('learnKundli.entrySub', lang === 'hi' ? 'बिलकुल basic से chart, लग्न, चंद्र राशि, दशा, गोचर और पंचांग को कहानी की तरह समझें' : 'Start from zero: charts, lagna, moon sign, dasha, transits and panchang in story format')}
           </Text>
         </View>
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={theme.gold2} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18l6-6-6-6" /></Svg>
       </Pressable>
-      <Pressable
+      <Pressable accessibilityRole="button" android_ripple={goldRipple}
         onPress={() => { hTap(); navigation.navigate('BrihatKundli'); }}
-        style={({ pressed }) => [styles.milanEntry, { marginTop: 10, borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(216,162,58,0.12)' : 'rgba(216,162,58,0.12)' }, pressed && { transform: [{ scale: 0.99 }], borderColor: theme.gold2 }]}
+        style={[styles.milanEntry, { marginTop: 10, borderColor: palette.line, backgroundColor: palette.card[0] }]}
       >
-        <View style={[styles.milanIcon, { backgroundColor: 'rgba(216,162,58,0.18)' }]}>
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#d8a23a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <View style={[styles.milanIcon, { backgroundColor: palette.tile }]}>
+          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={palette.gold} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
             <Path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v18H7.5A2.5 2.5 0 0 0 5 22V4.5z" />
             <Path d="M5 4.5A2.5 2.5 0 0 1 7.5 7H20" />
             <Path d="M9 11h7M9 15h5" />
           </Svg>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.milanTitle, { color: theme.text }]}>{t('brihat.title', lang === 'hi' ? 'बृहत कुंडली रिपोर्ट' : 'Brihat Kundli Report')}</Text>
-          <Text style={[styles.milanSub, { color: theme.textMuted }]} numberOfLines={2}>
+          <Text style={[styles.milanTitle, hi && styles.hindiBold, { color: palette.ink }]}>{t('brihat.title', lang === 'hi' ? 'बृहत कुंडली रिपोर्ट' : 'Brihat Kundli Report')}</Text>
+          <Text style={[styles.milanSub, { color: palette.muted }]}>
             {t('brihat.entrySub', lang === 'hi' ? 'कुंडली, वर्ग, दशा, दोष, गोचर और जीवन-क्षेत्र आधारित विस्तृत रिपोर्ट' : 'Charts, varga, dasha, dosha, transits and domain-wise advanced report')}
           </Text>
         </View>
@@ -1328,11 +1341,12 @@ export function KundliScreen({ navigation }: any) {
         <SectionTitle label={hi ? 'कुंडली सेवाएँ' : 'KUNDLI TOOLS'} />
         <View style={styles.featGrid}>
           {features.map((f) => (
-            <FeatureCard key={f.nav} kind={f.kind} tint={f.tint} title={f.title} sub={f.sub} nav={f.nav} theme={theme} onNav={goNav} />
+            <FeatureCard key={f.nav} kind={f.kind} title={f.title} sub={f.sub} nav={f.nav} theme={theme} onNav={goNav} />
           ))}
         </View>
       </Deferred>
 
+      {hasChart && <>
       <Deferred delay={240}>
         <SectionTitle label={hi ? 'विस्तृत विश्लेषण' : 'DETAILED ANALYSIS'} />
         <KundliTabs tab={tab} onChange={switchTab} />
@@ -1344,7 +1358,7 @@ export function KundliScreen({ navigation }: any) {
           <View style={styles.cardStack}>
             <KundliCard>
               <CardHead>{t('kundli.keyInsights', 'KEY INSIGHTS')}</CardHead>
-              {insightsLive ? (
+              {insightsLive?.length ? (
                 <View style={{ gap: 12 }}>
                   {insightsLive.map((it, i) => (
                     <View key={i} style={styles.insightRow}>
@@ -1357,7 +1371,7 @@ export function KundliScreen({ navigation }: any) {
                   ))}
                 </View>
               ) : (
-                <Text style={[styles.insight, { color: theme.textSoft }]}>{aAstroText(KEY_INSIGHT, lang)}</Text>
+                <ReadingStatus label={t("kundli.insightsUnavailable", "Insights are currently unavailable.")} />
               )}
             </KundliCard>
             <KundliCard>
@@ -1366,13 +1380,13 @@ export function KundliScreen({ navigation }: any) {
             </KundliCard>
             <KundliCard>
               <CardHead>{t('kundli.currentDasha', 'CURRENT DASHA')}</CardHead>
-              <View style={styles.dashaRow}>
+              {currentDasha ? <View style={styles.dashaRow}>
                 <View style={styles.dashaText}>
-                  <Text style={[styles.dashaTitle, { color: theme.text }]}>{currentDasha?.title || (lang === 'hi' ? 'गुरु महादशा' : 'Jupiter Mahadasha')}</Text>
-                  <Text style={[styles.dashaRange, { color: theme.textMuted }]}>{aAstroText(currentDasha?.range || CURRENT_DASHA.range, lang)}</Text>
+                  <Text style={[styles.dashaTitle, { color: theme.text }]}>{currentDasha.title}</Text>
+                  <Text style={[styles.dashaRange, { color: theme.textMuted }]}>{aAstroText(currentDasha.range, lang)}</Text>
                 </View>
-                <Pill label={currentDasha ? aAstroText(t('kundli.running', 'Running'), lang) : aAstroText(CURRENT_DASHA.tag, lang)} solid />
-              </View>
+                <Pill label={t('kundli.running', 'Running')} solid />
+              </View> : <ReadingStatus busy={dashaRows === undefined} label={dashaStatus} />}
             </KundliCard>
           </View>
         )}
@@ -1384,13 +1398,13 @@ export function KundliScreen({ navigation }: any) {
               <Text style={[styles.insight, { color: theme.textSoft }]}>
                 {t('kundli.calculated', 'Calculated from your birth details and precise planetary positions')}.
               </Text>
-              {vargaLoading && <Text style={[styles.liveStatus, { color: theme.gold1 }]}>{t('kundli.chartLoading', 'Preparing divisional charts...')}</Text>}
-              {!!vargaErr && <Text style={[styles.liveStatus, { color: theme.red }]}>{t('kundli.chartUnavailable', 'Divisional charts are unavailable right now.')}</Text>}
+              {vargaLoading && <ReadingStatus busy label={t('kundli.chartLoading', 'Preparing divisional charts...')} />}
+              {(!!vargaErr || vargaCharts?.length === 0) && <ReadingStatus label={t('kundli.chartUnavailable', 'Divisional charts are unavailable right now.')} />}
             </KundliCard>
 
             {(vargaCharts || []).slice(0, visibleVarga).map((chart) => <VargaChartCard key={chart.code} chart={chart} onAsk={askAboutChart} onOpen={setVargaView} />)}
             {!!vargaCharts && visibleVarga < vargaCharts.length && (
-              <Text style={[styles.liveStatus, { color: theme.gold1, textAlign: 'center', paddingVertical: 10 }]}>
+              <Text style={[styles.statusText, { color: palette.gold, textAlign: 'center', paddingVertical: 10 }]}>
                 {t('kundli.chartLoadingMore', 'Loading more charts…')}
               </Text>
             )}
@@ -1407,33 +1421,34 @@ export function KundliScreen({ navigation }: any) {
         {tab === 'dasha' && (
           <KundliCard>
             <CardHead>{t('kundli.vimshottari', 'VIMSHOTTARI TIMELINE')}</CardHead>
-            <RowList rows={dashaRows || fallbackDashaRows} />
+            {dashaRows?.length ? <RowList rows={dashaRows} /> : <ReadingStatus busy={dashaRows === undefined} label={dashaStatus} />}
           </KundliCard>
         )}
 
         {tab === 'yoga' && (
           <KundliCard>
             <CardHead>{t('kundli.auspiciousYogas', 'AUSPICIOUS YOGAS')}</CardHead>
-            <RowList rows={yogaRows || fallbackYogas} />
+            {yogaRows?.length ? <RowList rows={yogaRows} /> : <ReadingStatus label={yogaRows ? t("kundli.noYogas", "No yogas reported.") : t("kundli.dataUnavailable", "Details are currently unavailable.")} />}
           </KundliCard>
         )}
 
         {tab === 'dosha' && (
           <KundliCard>
             <CardHead>{t('kundli.doshaCheck', 'DOSHA CHECK')}</CardHead>
-            <RowList rows={doshaRowsLive || fallbackDoshas} />
+            {doshaRowsLive?.length ? <RowList rows={doshaRowsLive} /> : <ReadingStatus label={doshaRowsLive ? t("kundli.noDoshas", "No doshas reported.") : t("kundli.dataUnavailable", "Details are currently unavailable.")} />}
           </KundliCard>
         )}
       </View>
       </Deferred>
+      </>}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   pageHero: {
-    marginTop: 30,
-    marginBottom: 24,
+    marginTop: 13,
+    marginBottom: 17,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1442,119 +1457,79 @@ const styles = StyleSheet.create({
   pageHeroTitle: {
     fontFamily: fonts.cinzel,
     fontSize: 23,
-    letterSpacing: 2.5,
-    lineHeight: 28,
+    letterSpacing: 2,
+    flexShrink: 1,
+    textAlign: 'center',
     textTransform: 'uppercase',
   },
 
-  cardBorder: {
-    borderRadius: radii.lg,
-    padding: 1,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 22,
-    elevation: 6,
-  },
+  hindiBold: { fontFamily: fonts.devanagariBold, letterSpacing: 0, textTransform: 'none', lineHeight: undefined },
+  stacked: { flexDirection: 'column' },
   cardBody: {
-    borderRadius: radii.lg - 1,
-    padding: 18,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    padding: 14,
     overflow: 'hidden',
-  },
-  cardTopGlow: {
-    position: 'absolute',
-    top: 0,
-    left: '14%',
-    right: '14%',
-    height: 1,
   },
   cardStack: {
     gap: 15,
   },
 
-  hero: {
-    alignItems: 'center',
-    textAlign: 'center' as any,
-  },
-  heroPill: {
-    marginBottom: 0,
-  },
+  heroIdentity: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 4 },
+  heroIdentityText: { flex: 1, minWidth: 0 },
+  heroEyebrow: { fontFamily: fonts.interBold, fontSize: 11, letterSpacing: 1.2 },
   heroName: {
     fontFamily: fonts.playfairBold,
-    fontSize: 22,
-    marginTop: 8,
-    marginBottom: 2,
-    textAlign: 'center',
+    fontSize: 29,
+    marginTop: 3,
   },
-  heroSub: {
-    fontFamily: fonts.inter,
-    fontSize: 12.5,
-    textAlign: 'center',
-  },
-  liveStatus: {
-    fontFamily: fonts.interSemi,
-    fontSize: 10.5,
-    letterSpacing: 0.5,
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  metaGrid: {
-    flexDirection: 'row',
-    gap: 6,
-    marginTop: 12,
-    alignSelf: 'stretch',
-  },
+  heroRule: { height: 1, marginVertical: 10 },
+  readingStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, alignSelf: 'stretch' },
+  statusText: { flexShrink: 1, fontFamily: fonts.interMed, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  metaGrid: { borderRadius: 15, borderWidth: 1, overflow: 'hidden' },
+  metaRow: { flexDirection: 'row' },
+  metaPlace: { borderTopWidth: StyleSheet.hairlineWidth },
   metaCell: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
+    flexDirection: 'row',
     paddingVertical: 8,
-    paddingHorizontal: 6,
+    paddingHorizontal: 9,
     alignItems: 'center',
+    gap: 8,
     minWidth: 0,
   },
+  metaIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  metaCopy: { flex: 1, minWidth: 0 },
   metaKey: {
     fontFamily: fonts.interSemi,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: 'none',
+    fontSize: 11,
   },
   metaVal: {
-    fontFamily: fonts.inter,
-    fontSize: 11.5,
-    marginTop: 3,
-    textAlign: 'center',
-  },
-  chartWrap: {
-    width: 280,
-    maxWidth: '90%',
-    aspectRatio: 1,
-    marginTop: 10,
+    fontFamily: fonts.interSemi,
+    fontSize: 13,
+    marginTop: 1,
   },
   chartBare: { width: '100%', height: '100%' },
-  milanEntry: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, padding: 14, borderRadius: radii.lg, borderWidth: 1 },
-  milanIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(224,122,169,0.16)' },
-  milanTitle: { fontFamily: fonts.cinzelSemi, fontSize: 15, letterSpacing: 0.3 },
-  milanSub: { fontFamily: fonts.inter, fontSize: 12, marginTop: 2, lineHeight: 16 },
-  expandBtn: { position: 'absolute', top: 14, right: 6, width: 30, height: 30, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  chartHint: { fontFamily: fonts.inter, fontSize: 10.5, marginTop: 10, opacity: 0.8 },
-
-  // gold segmented control (North / South / East)
-  segWrap: { flexDirection: 'row', gap: 4, marginTop: 16, alignSelf: 'center', borderWidth: 1, borderRadius: radii.pill, padding: 4, minWidth: 232 },
-  segBtn: { minHeight: 34, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, overflow: 'hidden' },
-  segText: { fontFamily: fonts.interSemi, fontSize: 12, letterSpacing: 0.4 },
-
-  // breathing glow behind the chart
-  chartGlowWrap: { alignItems: 'center', justifyContent: 'center' },
-  chartGlowRing: { position: 'absolute' },
+  milanEntry: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, padding: 14, borderRadius: radii.lg, borderWidth: 1, overflow: 'hidden' },
+  milanIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  milanTitle: { fontFamily: fonts.playfairBold, fontSize: 17 },
+  milanSub: { fontFamily: fonts.inter, fontSize: 12, marginTop: 3, lineHeight: 18 },
+  chartAction: { alignSelf: 'stretch', borderRadius: radii.lg, borderWidth: 1, marginTop: 10, overflow: 'hidden' },
+  heroChartFrame: { alignItems: 'center', padding: 6 },
+  heroChartCanvas: { width: '100%', maxWidth: 356, aspectRatio: 1 },
+  chartHintRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 46, paddingHorizontal: 14, paddingVertical: 5, borderTopWidth: StyleSheet.hairlineWidth },
+  chartHint: { fontFamily: fonts.interSemi, fontSize: 14, flexShrink: 1 },
+  segWrap: { flexDirection: 'row', gap: 6, marginTop: 14, alignSelf: 'stretch' },
+  segBtn: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 6, paddingHorizontal: 5, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  segText: { fontFamily: fonts.interSemi, fontSize: 13, textAlign: 'center' },
 
   // at-a-glance identity chips (लग्न · राशि · नक्षत्र)
   glanceRow: { flexDirection: 'row', gap: 7, marginTop: 12, alignSelf: 'stretch' },
-  glanceCell: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center' },
-  glanceGlyph: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  glanceCell: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 5, alignItems: 'center' },
+  glanceGlyph: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   glanceGlyphText: { fontSize: 14, lineHeight: 18 },
-  glanceLabel: { fontFamily: fonts.interSemi, fontSize: 9.5, letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6 },
-  glanceValue: { fontFamily: fonts.playfair, fontSize: 13.5, marginTop: 2, textAlign: 'center' },
-  glanceSkel: { height: 12, width: '72%', borderRadius: 6, marginTop: 5 },
+  glanceLabel: { fontFamily: fonts.interSemi, fontSize: 11, textAlign: 'center', marginTop: 6 },
+  glanceValue: { fontFamily: fonts.playfair, fontSize: 15, marginTop: 3, textAlign: 'center' },
 
   // current mahadasha strip
   dashaStrip: { borderWidth: 1, borderRadius: radii.lg, padding: 14, marginTop: 18 },
@@ -1572,100 +1547,29 @@ const styles = StyleSheet.create({
 
   // feature 2-column grid
   featGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  featWrap: { flexBasis: '47%', flexGrow: 1, borderRadius: radii.lg },
-  featCard: { flexGrow: 1, borderWidth: 1, borderRadius: radii.lg, padding: 14, minHeight: 124 },
-  featIcon: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  featTitle: { fontFamily: fonts.cinzelSemi, fontSize: 13, letterSpacing: 0.3, marginTop: 10 },
-  featSub: { fontFamily: fonts.inter, fontSize: 10.8, lineHeight: 14.5, marginTop: 3 },
+  featCard: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: radii.lg, padding: 12, overflow: 'hidden' },
+  featIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  featTitle: { fontFamily: fonts.playfairBold, fontSize: 16, marginTop: 8 },
+  featSub: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 17, marginTop: 4 },
 
-  // section header with gradient divider
-  secTitleWrap: { marginTop: 22, marginBottom: 12 },
-  secTitleText: { fontFamily: fonts.cinzel, fontSize: 13, letterSpacing: 1.8, textTransform: 'uppercase' },
-  secTitleRule: { height: 1, marginTop: 7 },
+  secTitleWrap: { marginTop: 24, marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  secTitleText: { fontFamily: fonts.cinzel, fontSize: 14, letterSpacing: 0.8, flexShrink: 1 },
+  secTitleRule: { height: StyleSheet.hairlineWidth, flex: 1 },
 
-  // sign glyph column in the planet table
-  signGlyphCol: { fontSize: 14, lineHeight: 18, marginRight: 8, flexShrink: 0 },
+  signGlyphCol: { fontSize: 14, marginRight: 5, flexShrink: 0 },
 
-  tabsShell: {
-    height: 54,
-    marginTop: 18,
-    marginBottom: 14,
-    justifyContent: 'center',
-  },
-  tabsRule: {
-    position: 'absolute',
-    left: 44,
-    right: 44,
-    top: 27,
-    height: 1,
-    opacity: 0.8,
-  },
-  tabsTrack: {
-    height: 50,
-    overflow: 'visible',
-    justifyContent: 'center',
-  },
-  tabsHost: {
-    height: 50,
-    flexGrow: 0,
-    overflow: 'visible',
-  },
-  tabs: {
-    minHeight: 50,
-    gap: 8,
-    alignItems: 'center',
-    paddingHorizontal: 2,
-  },
-  tabHit: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  tab: {
-    paddingHorizontal: 17,
-    paddingVertical: 9,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 36,
-    overflow: 'hidden',
-  },
-  tabIdle: {
-    borderWidth: 0,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 1,
-  },
-  tabActive: {
-    shadowColor: '#e9b850',
-    shadowOpacity: 0.42,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-  },
-  tabActiveShine: {
-    position: 'absolute',
-    top: 0,
-    left: 12,
-    right: 12,
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.45)',
-  },
-  tabText: {
-    fontFamily: fonts.cinzelSemi,
-    fontSize: 11.5,
-    letterSpacing: 0.92,
-  },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  tabCell: { flexBasis: '30%' },
+  tabWide: { flexBasis: '45%' },
   tabContent: {
     minHeight: 162,
   },
 
   cardHead: {
     fontFamily: fonts.cinzel,
-    fontSize: 14,
-    letterSpacing: 1.4,
-    marginBottom: 8,
+    fontSize: 15,
+    letterSpacing: 0.6,
+    marginBottom: 9,
     textTransform: 'uppercase',
   },
   insight: {
@@ -1681,8 +1585,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 5,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: 55,
   },
   noBorder: {
@@ -1703,18 +1608,17 @@ const styles = StyleSheet.create({
   },
   planetInfo: {
     flex: 1,
-    marginLeft: 10,
+    marginHorizontal: 7,
     minWidth: 0,
   },
   planetName: {
     fontFamily: fonts.cinzelSemi,
-    fontSize: 12.5,
-    letterSpacing: 0.8,
+    fontSize: 14,
   },
   planetDetail: {
     fontFamily: fonts.inter,
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 12,
+    marginTop: 3,
   },
 
   vargaHeader: {
@@ -1738,26 +1642,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.interSemi,
     fontSize: 11.5,
     marginTop: 2,
-  },
-  vargaStyleBar: {
-    flexDirection: 'row',
-    gap: 7,
-    marginTop: 13,
-  },
-  vargaStyleBtn: {
-    flex: 1,
-    minHeight: 38,
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  vargaStyleText: {
-    fontFamily: fonts.interSemi,
-    fontSize: 12,
-    letterSpacing: 0.2,
-    textTransform: 'uppercase',
   },
   vargaInfoBox: {
     borderWidth: 1,
@@ -1799,6 +1683,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   vargaExpand: { position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  horaNote: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18 },
+  horaGroups: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  horaGroup: { flex: 1, minWidth: 0, borderRadius: 14, borderWidth: 1, padding: 9 },
+  horaTitle: { fontFamily: fonts.interBold, fontSize: 14 },
+  horaPlanets: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6 },
+  horaPlanet: { fontFamily: fonts.interSemi, fontSize: 12, paddingVertical: 3, paddingHorizontal: 6, borderRadius: 7, maxWidth: '100%' },
   vargaPlanetList: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1836,30 +1726,10 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     letterSpacing: 1,
   },
-  aiBtn: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 36, borderRadius: radii.pill, paddingHorizontal: 15 },
-  aiBtnText: { fontFamily: fonts.cinzelSemi, fontSize: 11.5, letterSpacing: 0.4, color: '#2a1c00' },
-  aiBtnTag: { fontFamily: fonts.inter, fontSize: 10.5, lineHeight: 15, textAlign: 'center', marginTop: 8 },
-  vargaSectionLabel: {
-    fontFamily: fonts.cinzelSemi,
-    fontSize: 12,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    marginTop: 2,
-    marginLeft: 4,
-  },
-  advancedToggle: {
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  advancedToggleText: {
-    fontFamily: fonts.cinzelSemi,
-    fontSize: 11.5,
-    letterSpacing: 1.1,
-  },
+  primaryAction: { marginTop: 14, alignSelf: 'stretch', borderRadius: 14, overflow: 'hidden' },
+  aiBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 },
+  aiBtnText: { fontFamily: fonts.interBold, fontSize: 14, color: goldInk, flexShrink: 1, textAlign: 'center' },
+  aiBtnTag: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 8 },
 
   dashaRow: {
     flexDirection: 'row',
@@ -1881,11 +1751,11 @@ const styles = StyleSheet.create({
   },
 
   pill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: radii.pill,
-    alignSelf: 'flex-start',
-    maxWidth: 124,
+    borderWidth: 1,
+    maxWidth: '36%',
   },
   pillText: {
     fontFamily: fonts.interSemi,
@@ -1893,32 +1763,20 @@ const styles = StyleSheet.create({
     letterSpacing: 1.0,
     textTransform: 'uppercase',
   },
-  // Devanagari: tight spacing, koi uppercase transform nahi — matras overlap nahi karte
-  pillTextDev: {
-    letterSpacing: 0.2,
-    textTransform: 'none',
-  },
-  cta: {
-    marginTop: 16,
-  },
 });
 
 const fv = StyleSheet.create({
-  root: { flex: 1, paddingTop: 44, paddingHorizontal: 18, paddingBottom: 26 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  iconBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(214,162,56,0.4)', backgroundColor: 'rgba(0,0,0,0.3)' },
-  close: { fontFamily: fonts.inter, fontSize: 18, color: '#f4c34a', lineHeight: 20 },
-  title: { fontFamily: fonts.cinzel, fontSize: 15, letterSpacing: 1, color: '#ffe289' },
-  pills: { flexDirection: 'row', gap: 7, alignSelf: 'center', marginTop: 18 },
-  pillWrap: { borderRadius: 999, overflow: 'hidden' },
-  pill: { paddingVertical: 8, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  pillTxt: { fontFamily: fonts.interSemi, fontSize: 13, letterSpacing: 0.3 },
-  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  canvas: { width: 360, maxWidth: '100%', aspectRatio: 1 },
+  root: { flex: 1, paddingHorizontal: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  iconBtn: { width: 48, height: 48, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1, overflow: 'hidden' },
+  close: { fontFamily: fonts.inter, fontSize: 20 },
+  title: { fontFamily: fonts.playfairBold, fontSize: 19, flex: 1, textAlign: 'center' },
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginVertical: 10 },
+  canvas: { alignSelf: 'center' },
   zoomBar: { flexDirection: 'row', gap: 12, alignSelf: 'center', alignItems: 'center' },
-  zoomBtn: { minWidth: 52, height: 46, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(214,162,56,0.45)', backgroundColor: 'rgba(244,195,74,0.08)' },
-  zoomTxt: { fontFamily: fonts.interBold, fontSize: 24, color: '#f4c34a', lineHeight: 28 },
+  zoomBtn: { minWidth: 52, minHeight: 48, paddingVertical: 4, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, overflow: 'hidden' },
+  zoomTxt: { fontFamily: fonts.interBold, fontSize: 24, lineHeight: 28 },
   zoomReset: { minWidth: 96 },
-  zoomResetTxt: { fontFamily: fonts.interSemi, fontSize: 12.5, letterSpacing: 1.2, color: '#e9b850' },
-  hint: { fontFamily: fonts.inter, fontSize: 11.5, color: 'rgba(214,184,120,0.85)', textAlign: 'center', marginTop: 12 },
+  zoomResetTxt: { fontFamily: fonts.interSemi, fontSize: 12.5, letterSpacing: 0.5 },
+  hint: { fontFamily: fonts.inter, fontSize: 12, textAlign: 'center', marginTop: 12 },
 });

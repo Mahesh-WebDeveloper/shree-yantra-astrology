@@ -12,6 +12,7 @@ const requestContext = require('./middleware/requestContext');
 const paymentCtrl = require('./controllers/payment.controller');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // --- security + basics (industry standard middleware) ---
 // crossOriginResourcePolicy: app (alag origin) se uploaded images load ho saken

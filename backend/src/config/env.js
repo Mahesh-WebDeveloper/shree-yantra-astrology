@@ -109,6 +109,7 @@ const env = {
   google: { clientId: process.env.GOOGLE_CLIENT_ID || '' },
   payments: {
     enabled: process.env.PAYMENTS_ENABLED === 'true',
+    sandbox: !isProd,
     razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
     razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
     razorpayPlanId: process.env.RAZORPAY_PLAN_ID || '',
@@ -117,8 +118,8 @@ const env = {
     currency: 'INR',
     trialAmountPaise: 100,
     trialDays: 7,
-    monthlyAmountPaise: 49900,
-    totalBillingCycles: positiveIntEnv('RAZORPAY_TOTAL_BILLING_CYCLES', 1200),
+    monthlyAmountPaise: positiveIntEnv('RAZORPAY_MONTHLY_AMOUNT_PAISE', 19900),
+    totalBillingCycles: positiveIntEnv('RAZORPAY_TOTAL_BILLING_CYCLES', 120),
     checkoutExpiryMinutes: positiveIntEnv('RAZORPAY_CHECKOUT_EXPIRY_MINUTES', 30),
   },
   admin: {

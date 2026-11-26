@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts, radii } from '../theme/tokens';
 import { Page } from '../components/Page';
+import { homeRashifalPalette } from '../components/HomeDailyCards';
 import { Card } from '../components/Card';
 import { GradientText } from '../components/GradientText';
 import { GoldButton } from '../components/GoldButton';
@@ -20,6 +21,7 @@ import { CalendarIcon, ClockIcon, UserLine } from '../components/icons/ProfileIc
 import { hTap, hSelect } from '../lib/haptics';
 import { birthFromProfile } from '../lib/birth';
 import { naamRashi } from '../lib/naamRashi';
+import { aSign } from '../i18n/astro';
 import { getHoroscope, getPersonalizedHoroscope, getSignRashifal, SignRashifal, HoroscopePeriod, HoroscopeSign, DailyPrediction, LocationSuggestion, resolveLocation } from '../lib/api';
 import { useLang } from '../i18n/LanguageProvider';
 import { Lang } from '../i18n/strings';
@@ -76,7 +78,7 @@ const CrossGlyph = ({ color, size = 12 }: { color: string; size?: number }) => (
 function RashiIcon({ signKey, size = 56, dim = false }: { signKey: string; size?: number; dim?: boolean }) {
   const img = rashiImage(signKey);
   if (!img) return null;
-  return <Image source={img} style={{ width: size, height: size, opacity: dim ? 0.42 : 1 }} resizeMode="contain" />;
+  return <Image source={img} style={{ width: size, height: size, opacity: dim ? 0.76 : 1 }} resizeMode="contain" />;
 }
 
 /* Defers mounting of below-the-fold sections so the first paint is instant. */
@@ -148,6 +150,8 @@ const SignMedallion = React.memo(function SignMedallion({
   return (
     <Animated.View style={{ transform: [{ scale: sc }], width: RAIL_ITEM_W }}>
       <Pressable
+        accessibilityRole="button"
+        accessibilityState={{selected:on}}
         onPress={() => onPick(sign.key)}
         onPressIn={pressIn}
         onPressOut={pressOut}
@@ -156,12 +160,12 @@ const SignMedallion = React.memo(function SignMedallion({
       >
         {on ? (
           <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.medRingOn}>
-            <View style={[styles.medInnerOn, { backgroundColor: theme.isDark ? '#000000' : '#ffffff' }]}>
+            <View style={[styles.medInnerOn, { backgroundColor: theme.cardBg }]}>
               <RashiIcon signKey={sign.key} size={44} />
             </View>
           </LinearGradient>
         ) : (
-          <View style={[styles.medRing, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#0b0906' : '#fffdf7' }]}>
+          <View style={[styles.medRing, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
             <RashiIcon signKey={sign.key} size={42} dim />
           </View>
         )}
@@ -276,6 +280,7 @@ export function PredictionsScreen({ navigation }: any) {
   const [basis, setBasis] = useState<any>(null);
   const [sourceNote, setSourceNote] = useState('');
   const [personal, setPersonal] = useState<DailyPrediction | null>(null);
+  const [profileNameSign, setProfileNameSign] = useState<ReturnType<typeof naamRashi>>(null);
   const [otherName, setOtherName] = useState('');
   const [otherDob, setOtherDob] = useState<Date | null>(null);
   const [otherTime, setOtherTime] = useState('06:42 AM');
@@ -322,9 +327,10 @@ export function PredictionsScreen({ navigation }: any) {
     birthFromProfile()
       .then((birth) => {
         // default the selected rashi to the user's naam-rashi (by name's first syllable)
-        if (on && birth && !autoSelectedRef.current) {
-          const r = naamRashi((birth as any).name);
-          if (r) { autoSelectedRef.current = true; setSelectedKey(r.toLowerCase()); }
+        if (on && birth) {
+          const r = naamRashi(birth.name);
+          setProfileNameSign(r);
+          if (!autoSelectedRef.current && r) { autoSelectedRef.current = true; setSelectedKey(r.toLowerCase()); }
         }
         return birth ? getPersonalizedHoroscope(birth) : null;
       })
@@ -417,7 +423,8 @@ export function PredictionsScreen({ navigation }: any) {
   };
 
   // opaque pill fill — several pills live inside the rise()-animated hero
-  const pillBg = theme.isDark ? '#0b0906' : '#ffffff';
+  const palette = homeRashifalPalette(theme.isDark);
+  const pillBg = theme.cardBg2;
   const heroLoading = loading || !selected;
   const confidence = selected ? Math.round((selected.confidence || 0) * 100) : 0;
   const heroScore = selected ? Math.max(0, Math.min(100, selected.score || 0)) : 0;
@@ -429,14 +436,14 @@ export function PredictionsScreen({ navigation }: any) {
         {PERIODS.map((p) => {
           const on = p === period;
           return (
-            <Pressable key={p} onPress={() => changePeriod(p)} style={{ flex: 1 }}>
+            <Pressable key={p} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={() => changePeriod(p)} style={{ flex: 1 }}>
               {on ? (
                 <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.tabOn}>
-                  <Text style={[styles.tabText, { color: theme.buttonInk }]} numberOfLines={1}>{periodLabel(p, lang)}</Text>
+                  <Text style={[styles.tabText, { color: theme.buttonInk }]} >{periodLabel(p, lang)}</Text>
                 </LinearGradient>
               ) : (
-                <View style={[styles.tabOff, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.4)' : '#fffdf7' }]}>
-                  <Text style={[styles.tabText, { color: theme.gold2 }]} numberOfLines={1}>{periodLabel(p, lang)}</Text>
+                <View style={[styles.tabOff, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
+                  <Text style={[styles.tabText, { color: theme.textSoft }]} >{periodLabel(p, lang)}</Text>
                 </View>
               )}
             </Pressable>
@@ -450,6 +457,11 @@ export function PredictionsScreen({ navigation }: any) {
       {/* ── sign picker — horizontal snap rail of medallions ── */}
       <Card contentStyle={{ paddingHorizontal: 0, paddingVertical: 16 }}>
         <SectionTitle label={hi ? 'अपनी राशि चुनें' : 'Choose Your Sign'} style={{ paddingHorizontal: 20 }} />
+        <Text style={[styles.signBasisNote, { color: theme.textSoft }]}>
+          {hi ? 'यह चुनी हुई राशि का सामान्य राशिफल है। आपका व्यक्तिगत राशिफल जन्म कुंडली के अनुसार बनता है।'
+            : 'This is a general reading for the sign you choose. Your personal reading uses your birth chart.'}
+          {!!(profileNameSign && personal?.basis?.moonSign) && `\n${hi ? 'नाम से' : 'Name sign'}: ${hi ? aSign(profileNameSign, lang) : profileNameSign}  ·  ${hi ? 'जन्म राशि' : 'Janma Rashi'}: ${hi ? aSign(personal.basis.moonSign, lang) : personal.basis.moonSign}`}
+        </Text>
         {signs.length ? (
           <ScrollView
             ref={railRef}
@@ -478,7 +490,7 @@ export function PredictionsScreen({ navigation }: any) {
 
       {/* ── HERO — selected sign identity + score bar + reading (rise entrance) ── */}
       <Animated.View style={[riseStyle, { marginTop: 14 }]}>
-        <Card solidBlack>
+        <LinearGradient colors={palette.gradient} start={{x:0,y:0}} end={{x:1,y:1}} style={[styles.heroSurface,{borderColor:palette.accent+'61'}]}>
           {heroLoading ? (
             <View>
               <SkelLine theme={theme} width={84} height={84} style={{ borderRadius: 42, alignSelf: 'center' }} />
@@ -496,18 +508,18 @@ export function PredictionsScreen({ navigation }: any) {
             <>
               <View style={{ alignItems: 'center' }}>
                 <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroRing}>
-                  <View style={[styles.heroRingInner, { backgroundColor: theme.isDark ? '#000000' : '#ffffff' }]}>
+                  <View style={[styles.heroRingInner, { backgroundColor: theme.cardBg }]}>
                     <RashiIcon signKey={selected!.key} size={62} />
                   </View>
                 </LinearGradient>
                 <GradientText style={styles.heroName}>{selected!.displayName}</GradientText>
-                <Text style={[styles.heroKicker, { color: theme.goldText }]} numberOfLines={1}>
+                <Text style={[styles.heroKicker, { color: palette.accent }]} numberOfLines={1}>
                   {[selected!.lord, selected!.element, selected!.dates].filter(Boolean).join(' | ')}
                 </Text>
               </View>
 
               {!!selected!.headline && (
-                <Text style={[styles.heroHeadline, { color: theme.goldText, borderTopColor: theme.line }]}>{selected!.headline}</Text>
+                <Text style={[styles.heroHeadline, { color: theme.text, borderTopColor: palette.accent + "40" }]}>{selected!.headline}</Text>
               )}
               <Text style={[rd(15, 24), { color: theme.text, marginTop: 12 }]}>{selected!.plainSummary}</Text>
               {!!selected!.summary && <Text style={[rd(13.5, 21.5), { color: theme.textSoft, marginTop: 10 }]}>{selected!.summary}</Text>}
@@ -553,7 +565,7 @@ export function PredictionsScreen({ navigation }: any) {
               )}
             </>
           )}
-        </Card>
+        </LinearGradient>
       </Animated.View>
 
       {!!err && !loading && <Text style={[styles.error, { color: theme.red }]}>{err}</Text>}
@@ -790,9 +802,9 @@ export function PredictionsScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   /* header controls */
-  tabOn: { paddingVertical: 8, borderRadius: 999, alignItems: 'center' },
-  tabOff: { paddingVertical: 8, borderRadius: 999, alignItems: 'center', borderWidth: 1 },
-  tabText: { fontFamily: fonts.interSemi, fontSize: 12 },
+  tabOn: { minHeight:44,justifyContent:'center',paddingVertical: 6, borderRadius: 999, alignItems: 'center' },
+  tabOff: { minHeight:44,justifyContent:'center',paddingVertical: 6, borderRadius: 999, alignItems: 'center', borderWidth: 1 },
+  tabText: { textAlign:'center', fontFamily: fonts.interSemi, fontSize: 12 },
   readBar: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 14 },
   readLbl: { flex: 1, fontFamily: fonts.interSemi, fontSize: 11 },
   readBtns: { flexDirection: 'row', gap: 6 },
@@ -808,13 +820,15 @@ const styles = StyleSheet.create({
 
   /* sign rail */
   rail: { flexDirection: 'row', gap: RAIL_GAP, paddingHorizontal: 20, paddingBottom: 2 },
+  signBasisNote: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18, marginHorizontal: 20, marginBottom: 12 },
   medRingOn: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
   medInnerOn: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   medRing: { width: 62, height: 62, borderRadius: 31, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  medName: { fontFamily: fonts.cinzelSemi, fontSize: 10.5, letterSpacing: 0.3, marginTop: 7, maxWidth: RAIL_ITEM_W },
-  medDates: { fontFamily: fonts.inter, fontSize: 8.5, marginTop: 2, maxWidth: RAIL_ITEM_W },
+  medName: { fontFamily: fonts.cinzelSemi, fontSize: 12, letterSpacing: 0.2, marginTop: 7, maxWidth: RAIL_ITEM_W },
+  medDates: { fontFamily: fonts.inter, fontSize: 10, marginTop: 2, maxWidth: RAIL_ITEM_W },
 
   /* hero */
+  heroSurface: {borderWidth:1,borderRadius:radii.xl,padding:18},
   heroRing: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
   heroRingInner: { width: 78, height: 78, borderRadius: 39, alignItems: 'center', justifyContent: 'center' },
   heroName: { fontFamily: fonts.playfairBold, fontSize: 24, marginTop: 10, textAlign: 'center' },
@@ -822,8 +836,8 @@ const styles = StyleSheet.create({
   heroHeadline: { fontFamily: fonts.playfairBold, fontSize: 18, lineHeight: 24, textAlign: 'center', marginTop: 16, paddingTop: 14, borderTopWidth: 1 },
   scoreHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 7 },
   scoreLbl: { fontFamily: fonts.interSemi, fontSize: 13 },
-  luckRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  luckPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radii.pill, borderWidth: 1 },
+  luckRow: { justifyContent:'center',flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  luckPill: { maxWidth:'100%',flexWrap:'wrap',justifyContent:'center',flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radii.pill, borderWidth: 1 },
   luckStar: { fontFamily: fonts.interBold, fontSize: 12 },
   luckLbl: { fontFamily: fonts.inter, fontSize: 11.5 },
   luckVal: { fontFamily: fonts.interBold, fontSize: 11.5 },

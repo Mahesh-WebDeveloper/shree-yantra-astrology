@@ -6,7 +6,7 @@ import { useLang } from '../i18n/LanguageProvider';
 import { Page } from '../components/Page';
 import { Card } from '../components/Card';
 import { useDialog } from '../components/DialogProvider';
-import { cancelPaymentSubscription, getPaymentSubscription, type PaymentSubscriptionStatus } from '../lib/api';
+import { cancelPaymentSubscription, getPaymentConfig, getPaymentSubscription, type PaymentSubscriptionStatus } from '../lib/api';
 import { updateStoredUser } from '../lib/auth';
 import { hError, hSuccess, hTap } from '../lib/haptics';
 
@@ -23,16 +23,18 @@ export function BillingOptionsScreen({ navigation }: any) {
   const hi = lang === 'hi';
   const dialog = useDialog();
   const [subscription, setSubscription] = useState<PaymentSubscriptionStatus | null>(null);
+  const [monthlyAmountPaise, setMonthlyAmountPaise] = useState(19900);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let mounted = true;
-    getPaymentSubscription()
-      .then(async (response) => {
+    Promise.all([getPaymentSubscription(), getPaymentConfig().catch(() => null)])
+      .then(async ([response, config]) => {
         if (!mounted) return;
         setSubscription(response.subscription);
+        if (config?.monthlyAmountPaise) setMonthlyAmountPaise(config.monthlyAmountPaise);
         await updateStoredUser(response.user);
       })
       .catch((e) => mounted && setError(e?.message || (hi ? 'बिलिंग जानकारी लोड नहीं हो सकी।' : 'Billing details could not be loaded.')))
@@ -78,7 +80,7 @@ export function BillingOptionsScreen({ navigation }: any) {
     dialog(
       hi ? 'सदस्यता रद्द करें?' : 'Cancel subscription?',
       trial
-        ? (hi ? 'ट्रायल अभी तुरंत बंद हो जाएगा और आगे ₹499 का स्वतः भुगतान नहीं होगा।' : 'Your trial will end immediately and the future ₹499 automatic payment will be stopped.')
+        ? (hi ? `ट्रायल अभी तुरंत बंद हो जाएगा और आगे ${monthlyPrice} का स्वतः भुगतान नहीं होगा।` : `Your trial will end immediately and the future ${monthlyPrice} automatic payment will be stopped.`)
         : (hi ? `आपकी Premium पहुँच ${dateText(subscription?.accessUntil || subscription?.currentPeriodEnd, true)} तक रहेगी। इसके बाद कोई स्वतः भुगतान नहीं होगा।` : `Premium access will remain available until ${dateText(subscription?.accessUntil || subscription?.currentPeriodEnd, false)}. No automatic payment will be made after that.`),
       [
         { text: hi ? 'सदस्यता जारी रखें' : 'Keep subscription', style: 'cancel' },
@@ -87,8 +89,9 @@ export function BillingOptionsScreen({ navigation }: any) {
     );
   };
 
+  const monthlyPrice = `₹${(monthlyAmountPaise / 100).toLocaleString('en-IN')}`;
   const rows = [
-    [hi ? 'नवीनीकरण' : 'Renewal', hi ? '₹499 प्रति माह स्वतः भुगतान' : '₹499 automatic payment every month'],
+    [hi ? 'नवीनीकरण' : 'Renewal', hi ? `${monthlyPrice} प्रति माह स्वतः भुगतान` : `${monthlyPrice} automatic payment every month`],
     [hi ? 'अगली भुगतान तिथि' : 'Next payment date', dateText(subscription?.nextChargeAt || subscription?.trialEndsAt, hi)],
     [hi ? 'भुगतान सुरक्षा' : 'Payment security', hi ? 'Razorpay mandate द्वारा सुरक्षित' : 'Secured through a Razorpay mandate'],
     [hi ? 'रसीद' : 'Receipt', hi ? 'हर सफल भुगतान के बाद Razorpay द्वारा भेजी जाती है' : 'Sent by Razorpay after each successful payment'],

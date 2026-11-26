@@ -25,13 +25,13 @@ export function Card({ children, style, contentStyle, padded = true, radius = ra
   const { theme } = useTheme();
   const innerBg = solidBlack
     ? (theme.isDark ? '#000000' : '#ffffff')
-    : theme.isDark ? 'rgba(0,0,0,0.94)' : 'rgba(255,255,255,0.98)';
+    : theme.cardBg;
   return (
     <LinearGradient
       colors={
         theme.isDark
-          ? ['#fce8a8', '#e9b850', '#a17613', '#f6d27a']
-          : ['#e2e8f0', '#cbd5e1', '#d97706', '#f59e0b']
+          ? ['#715334', '#55422e', '#45352b', '#695037']
+          : ['#dcc8a9', '#ebddc7', '#c9ab7b', '#dfc8a4']
       }
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}

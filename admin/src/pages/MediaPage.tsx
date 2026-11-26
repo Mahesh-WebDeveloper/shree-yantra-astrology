@@ -91,11 +91,16 @@ export default function MediaPage() {
     <div className="grid gap-6">
       <PageHeader
         title="Library Media"
-        description="Mantras, spiritual music & bhajans for the mobile app. Upload local audio/video files or import from YouTube."
+        description="Publish music, bhajans, aartis, mantras and meditation tracks with a title, audio and cover."
         action={
-          <Button type="button" onClick={() => openNew(category || undefined)}>
-            <Plus className="size-4" /> Add media
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" onClick={() => navigate('/pages/edit/library')}>
+              <Headphones className="size-4" /> Player settings
+            </Button>
+            <Button type="button" onClick={() => openNew(category || undefined)}>
+              <Plus className="size-4" /> Add media
+            </Button>
+          </div>
         }
       />
 

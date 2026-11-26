@@ -1,70 +1,5 @@
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
-import { Tabs } from './Tabs';
-import { SplashScreen } from '../screens/SplashScreen';
-import { SignInScreen } from '../screens/SignInScreen';
-import { RegisterScreen } from '../screens/RegisterScreen';
-import { PhoneAuthScreen } from '../screens/PhoneAuthScreen';
-import { LanguageSelectScreen } from '../screens/LanguageSelectScreen';
-import { BirthDetailsScreen } from '../screens/BirthDetailsScreen';
-import { DailyPredictionScreen } from '../screens/DailyPredictionScreen';
-import { AiAstrologerScreen } from '../screens/AiAstrologerScreen';
-import { NotificationsScreen } from '../screens/NotificationsScreen';
-import { ManageSubscriptionScreen } from '../screens/ManageSubscriptionScreen';
-import { BillingOptionsScreen } from '../screens/BillingOptionsScreen';
-import { HelpScreen } from '../screens/HelpScreen';
-import { SubscribeNowScreen } from '../screens/SubscribeNowScreen';
-import { PaymentScreen } from '../screens/PaymentScreen';
-import { SubscriptionActivatedScreen } from '../screens/SubscriptionActivatedScreen';
-import { EditProfileScreen } from '../screens/EditProfileScreen';
-import { PrivacySecurityScreen } from '../screens/PrivacySecurityScreen';
-import { LegalScreen } from '../screens/LegalScreen';
-import { SetPasswordScreen } from '../screens/SetPasswordScreen';
-import { PredictionsScreen } from '../screens/PredictionsScreen';
-import { LibraryReaderScreen } from '../screens/LibraryReaderScreen';
-import { ContentBookScreen } from '../screens/ContentBookScreen';
-import { ContentBookChapterScreen } from '../screens/ContentBookChapterScreen';
-import { MediaPlayerScreen } from '../screens/MediaPlayerScreen';
-import { LibraryChapterScreen } from '../screens/LibraryChapterScreen';
-import { GitaScreen } from '../screens/GitaScreen';
-import { GitaChapterScreen } from '../screens/GitaChapterScreen';
-import { RamayanScreen } from '../screens/RamayanScreen';
-import { RamayanKandaScreen } from '../screens/RamayanKandaScreen';
-import { RamayanSargaScreen } from '../screens/RamayanSargaScreen';
-import { AudioPlaylistScreen } from '../screens/AudioPlaylistScreen';
-import { RamcharitmanasScreen } from '../screens/RamcharitmanasScreen';
-import { RamcharitmanasKandaScreen } from '../screens/RamcharitmanasKandaScreen';
-import { RigvedaScreen } from '../screens/RigvedaScreen';
-import { RigvedaMandalaScreen } from '../screens/RigvedaMandalaScreen';
-import { RigvedaSuktaScreen } from '../screens/RigvedaSuktaScreen';
-import { VedaScreen } from '../screens/VedaScreen';
-import { VedaBookScreen } from '../screens/VedaBookScreen';
-import { VedaVerseScreen } from '../screens/VedaVerseScreen';
-import { HanumanChalisaScreen } from '../screens/HanumanChalisaScreen';
-import { OccasionScreen } from '../screens/OccasionScreen';
-import { AartiSangrahScreen } from '../screens/AartiSangrahScreen';
-import { MantraSangrahScreen } from '../screens/MantraSangrahScreen';
-import { StotraSangrahScreen } from '../screens/StotraSangrahScreen';
-import { DevReaderScreen } from '../screens/DevReaderScreen';
-import { DailyShlokaScreen } from '../screens/DailyShlokaScreen';
-import { MatchScreen } from '../screens/MatchScreen';
-import { GocharScreen } from '../screens/GocharScreen';
-import { RemediesScreen } from '../screens/RemediesScreen';
-import { PanchangScreen } from '../screens/PanchangScreen';
-import { VedicReadingScreen } from '../screens/VedicReadingScreen';
-import { LifeTimelineScreen } from '../screens/LifeTimelineScreen';
-import { JanamPatriScreen } from '../screens/JanamPatriScreen';
-import { BrihatKundliScreen } from '../screens/BrihatKundliScreen';
-import { KundliLearnScreen } from '../screens/KundliLearnScreen';
-import { KundliExploreScreen } from '../screens/KundliExploreScreen';
-import { ExampleKundliScreen } from '../screens/ExampleKundliScreen';
-import { MuhuratScreen } from '../screens/MuhuratScreen';
-import { MuhuratFinderScreen } from '../screens/MuhuratFinderScreen';
-import { TransitForecastScreen } from '../screens/TransitForecastScreen';
-import { BabyNamesScreen } from '../screens/BabyNamesScreen';
-import { NumerologyScreen } from '../screens/NumerologyScreen';
-import { VastuScreen } from '../screens/VastuScreen';
-import { VastuLearnScreen } from '../screens/VastuLearnScreen';
 import { stackSpec, forSharedAxisX, forFadeThrough } from './transitions';
 
 const Stack = createStackNavigator();
@@ -99,79 +34,80 @@ export function RootNavigator() {
       <Stack.Group
         screenOptions={{ cardStyleInterpolator: forFadeThrough, gestureEnabled: false }}
       >
-        <Stack.Screen name="Splash" component={SplashScreen} />
-        <Stack.Screen name="PhoneAuth" component={PhoneAuthScreen} />
-        <Stack.Screen name="LanguageSelect" component={LanguageSelectScreen} />
-        <Stack.Screen name="BirthDetails" component={BirthDetailsScreen} />
-        <Stack.Screen name="SignIn" component={SignInScreen} />
-        <Stack.Screen name="Register" component={RegisterScreen} />
+        <Stack.Screen name="Splash" getComponent={() => require('../screens/SplashScreen').SplashScreen} />
+        <Stack.Screen name="PhoneAuth" getComponent={() => require('../screens/PhoneAuthScreen').PhoneAuthScreen} />
+        <Stack.Screen name="LanguageSelect" getComponent={() => require('../screens/LanguageSelectScreen').LanguageSelectScreen} />
+        <Stack.Screen name="BirthDetails" getComponent={() => require('../screens/BirthDetailsScreen').BirthDetailsScreen} />
+        <Stack.Screen name="SignIn" getComponent={() => require('../screens/SignInScreen').SignInScreen} />
+        <Stack.Screen name="Register" getComponent={() => require('../screens/RegisterScreen').RegisterScreen} />
         {/* Main = the bottom-tab navigator. The side drawer is a custom Animated
             overlay (AppDrawerHost) rendered above everything in App.tsx. */}
-        <Stack.Screen name="Main" component={Tabs} />
+        <Stack.Screen name="Main" getComponent={() => require('./Tabs').Tabs} />
       </Stack.Group>
 
       {/* Detail / content screens — shared-axis X (inherited from defaults). */}
-      <Stack.Screen name="DailyPrediction" component={DailyPredictionScreen} />
-      <Stack.Screen name="AiAstrologer" component={AiAstrologerScreen} />
-      <Stack.Screen name="Predictions" component={PredictionsScreen} />
-      <Stack.Screen name="LibraryReader" component={LibraryReaderScreen} />
-      <Stack.Screen name="ContentBook" component={ContentBookScreen} />
-      <Stack.Screen name="ContentBookChapter" component={ContentBookChapterScreen} />
-      <Stack.Screen name="MediaPlayer" component={MediaPlayerScreen} />
-      <Stack.Screen name="LibraryChapter" component={LibraryChapterScreen} />
-      <Stack.Screen name="Gita" component={GitaScreen} />
-      <Stack.Screen name="GitaChapter" component={GitaChapterScreen} />
-      <Stack.Screen name="Ramayan" component={RamayanScreen} />
-      <Stack.Screen name="RamayanKanda" component={RamayanKandaScreen} />
-      <Stack.Screen name="RamayanSarga" component={RamayanSargaScreen} />
-      <Stack.Screen name="AudioPlaylist" component={AudioPlaylistScreen} />
-      <Stack.Screen name="Ramcharitmanas" component={RamcharitmanasScreen} />
-      <Stack.Screen name="RamcharitmanasKanda" component={RamcharitmanasKandaScreen} />
-      <Stack.Screen name="Rigveda" component={RigvedaScreen} />
-      <Stack.Screen name="RigvedaMandala" component={RigvedaMandalaScreen} />
-      <Stack.Screen name="RigvedaSukta" component={RigvedaSuktaScreen} />
-      <Stack.Screen name="Veda" component={VedaScreen} />
-      <Stack.Screen name="VedaBook" component={VedaBookScreen} />
-      <Stack.Screen name="VedaVerse" component={VedaVerseScreen} />
-      <Stack.Screen name="HanumanChalisa" component={HanumanChalisaScreen} />
-      <Stack.Screen name="Occasion" component={OccasionScreen} />
-      <Stack.Screen name="AartiSangrah" component={AartiSangrahScreen} />
-      <Stack.Screen name="MantraSangrah" component={MantraSangrahScreen} />
-      <Stack.Screen name="StotraSangrah" component={StotraSangrahScreen} />
-      <Stack.Screen name="DevReader" component={DevReaderScreen} />
-      <Stack.Screen name="DailyShloka" component={DailyShlokaScreen} />
-      <Stack.Screen name="KundliMatch" component={MatchScreen} />
-      <Stack.Screen name="Gochar" component={GocharScreen} />
-      <Stack.Screen name="Remedies" component={RemediesScreen} />
-      <Stack.Screen name="Panchang" component={PanchangScreen} />
-      <Stack.Screen name="VedicReading" component={VedicReadingScreen} />
-      <Stack.Screen name="LifeTimeline" component={LifeTimelineScreen} />
-      <Stack.Screen name="JanamPatri" component={JanamPatriScreen} />
-      <Stack.Screen name="BrihatKundli" component={BrihatKundliScreen} />
-      <Stack.Screen name="KundliLearn" component={KundliLearnScreen} />
-      <Stack.Screen name="KundliExplore" component={KundliExploreScreen} />
-      <Stack.Screen name="ExampleKundli" component={ExampleKundliScreen} />
-      <Stack.Screen name="Muhurat" component={MuhuratScreen} />
-      <Stack.Screen name="MuhuratFinder" component={MuhuratFinderScreen} />
-      <Stack.Screen name="TransitForecast" component={TransitForecastScreen} />
-      <Stack.Screen name="BabyNames" component={BabyNamesScreen} />
-      <Stack.Screen name="Numerology" component={NumerologyScreen} />
-      <Stack.Screen name="Vastu" component={VastuScreen} />
-      <Stack.Screen name="VastuLearn" component={VastuLearnScreen} />
-      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-      <Stack.Screen name="PrivacySecurity" component={PrivacySecurityScreen} />
-      <Stack.Screen name="Legal" component={LegalScreen} />
-      <Stack.Screen name="SetPassword" component={SetPasswordScreen} />
-      <Stack.Screen name="Notifications" component={NotificationsScreen} />
-      <Stack.Screen name="ManageSubscription" component={ManageSubscriptionScreen} />
-      <Stack.Screen name="BillingOptions" component={BillingOptionsScreen} />
-      <Stack.Screen name="Help" component={HelpScreen} />
-      <Stack.Screen name="Subscribe" component={SubscribeNowScreen} />
-      <Stack.Screen name="Payment" component={PaymentScreen} />
+      <Stack.Screen name="DailyPrediction" getComponent={() => require('../screens/DailyPredictionScreen').DailyPredictionScreen} />
+      <Stack.Screen name="AiAstrologer" getComponent={() => require('../screens/JyotishiChatScreen').AiAstrologerScreen} />
+      <Stack.Screen name="Predictions" getComponent={() => require('../screens/PredictionsScreen').PredictionsScreen} />
+      <Stack.Screen name="LibraryReader" getComponent={() => require('../screens/LibraryReaderScreen').LibraryReaderScreen} />
+      <Stack.Screen name="ContentBook" getComponent={() => require('../screens/ContentBookScreen').ContentBookScreen} />
+      <Stack.Screen name="ContentBookChapter" getComponent={() => require('../screens/ContentBookChapterScreen').ContentBookChapterScreen} />
+      <Stack.Screen name="MediaPlayer" getComponent={() => require('../screens/MediaPlayerScreen').MediaPlayerScreen} />
+      <Stack.Screen name="LibraryChapter" getComponent={() => require('../screens/LibraryChapterScreen').LibraryChapterScreen} />
+      <Stack.Screen name="Gita" getComponent={() => require('../screens/GitaScreen').GitaScreen} />
+      <Stack.Screen name="GitaChapter" getComponent={() => require('../screens/GitaChapterScreen').GitaChapterScreen} />
+      <Stack.Screen name="Ramayan" getComponent={() => require('../screens/RamayanScreen').RamayanScreen} />
+      <Stack.Screen name="RamayanKanda" getComponent={() => require('../screens/RamayanKandaScreen').RamayanKandaScreen} />
+      <Stack.Screen name="RamayanSarga" getComponent={() => require('../screens/RamayanSargaScreen').RamayanSargaScreen} />
+      <Stack.Screen name="AudioPlaylist" getComponent={() => require('../screens/AudioPlaylistScreen').AudioPlaylistScreen} />
+      <Stack.Screen name="Ramcharitmanas" getComponent={() => require('../screens/RamcharitmanasScreen').RamcharitmanasScreen} />
+      <Stack.Screen name="RamcharitmanasKanda" getComponent={() => require('../screens/RamcharitmanasKandaScreen').RamcharitmanasKandaScreen} />
+      <Stack.Screen name="Rigveda" getComponent={() => require('../screens/RigvedaScreen').RigvedaScreen} />
+      <Stack.Screen name="RigvedaMandala" getComponent={() => require('../screens/RigvedaMandalaScreen').RigvedaMandalaScreen} />
+      <Stack.Screen name="RigvedaSukta" getComponent={() => require('../screens/RigvedaSuktaScreen').RigvedaSuktaScreen} />
+      <Stack.Screen name="Veda" getComponent={() => require('../screens/VedaScreen').VedaScreen} />
+      <Stack.Screen name="VedaBook" getComponent={() => require('../screens/VedaBookScreen').VedaBookScreen} />
+      <Stack.Screen name="VedaVerse" getComponent={() => require('../screens/VedaVerseScreen').VedaVerseScreen} />
+      <Stack.Screen name="HanumanChalisa" getComponent={() => require('../screens/HanumanChalisaScreen').HanumanChalisaScreen} />
+      <Stack.Screen name="Occasion" getComponent={() => require('../screens/OccasionScreen').OccasionScreen} />
+      <Stack.Screen name="AartiSangrah" getComponent={() => require('../screens/AartiSangrahScreen').AartiSangrahScreen} />
+      <Stack.Screen name="MantraSangrah" getComponent={() => require('../screens/MantraSangrahScreen').MantraSangrahScreen} />
+      <Stack.Screen name="StotraSangrah" getComponent={() => require('../screens/StotraSangrahScreen').StotraSangrahScreen} />
+      <Stack.Screen name="DevReader" getComponent={() => require('../screens/DevReaderScreen').DevReaderScreen} />
+      <Stack.Screen name="DailyShloka" getComponent={() => require('../screens/DailyShlokaScreen').DailyShlokaScreen} />
+      <Stack.Screen name="KundliMatch" getComponent={() => require('../screens/MatchScreen').MatchScreen} />
+      <Stack.Screen name="Gochar" getComponent={() => require('../screens/GocharScreen').GocharScreen} />
+      <Stack.Screen name="Remedies" getComponent={() => require('../screens/RemediesScreen').RemediesScreen} />
+      <Stack.Screen name="Panchang" getComponent={() => require('../screens/PanchangScreen').PanchangScreen} />
+      <Stack.Screen name="VedicReading" getComponent={() => require('../screens/VedicReadingScreen').VedicReadingScreen} />
+      <Stack.Screen name="LifeTimeline" getComponent={() => require('../screens/LifeTimelineScreen').LifeTimelineScreen} />
+      <Stack.Screen name="JanamPatri" getComponent={() => require('../screens/JanamPatriScreen').JanamPatriScreen} />
+      <Stack.Screen name="BrihatKundli" getComponent={() => require('../screens/BrihatKundliScreen').BrihatKundliScreen} />
+      <Stack.Screen name="KundliLearn" getComponent={() => require('../screens/KundliLearnScreen').KundliLearnScreen} />
+      <Stack.Screen name="KundliExplore" getComponent={() => require('../screens/KundliExploreScreen').KundliExploreScreen} />
+      <Stack.Screen name="ExampleKundli" getComponent={() => require('../screens/ExampleKundliScreen').ExampleKundliScreen} />
+      <Stack.Screen name="Muhurat" getComponent={() => require('../screens/MuhuratScreen').MuhuratScreen} />
+      <Stack.Screen name="MuhuratFinder" getComponent={() => require('../screens/MuhuratFinderScreen').MuhuratFinderScreen} />
+      <Stack.Screen name="TransitForecast" getComponent={() => require('../screens/TransitForecastScreen').TransitForecastScreen} />
+      <Stack.Screen name="BabyNames" getComponent={() => require('../screens/BabyNamesScreen').BabyNamesScreen} />
+      <Stack.Screen name="Numerology" getComponent={() => require('../screens/NumerologyScreen').NumerologyScreen} />
+      <Stack.Screen name="Vastu" getComponent={() => require('../screens/VastuScreen').VastuScreen} />
+      <Stack.Screen name="VastuLearn" getComponent={() => require('../screens/VastuLearnScreen').VastuLearnScreen} />
+      <Stack.Screen name="PalmReading" getComponent={() => require('../screens/PalmReadingScreen').PalmReadingScreen} />
+      <Stack.Screen name="EditProfile" getComponent={() => require('../screens/EditProfileScreen').EditProfileScreen} />
+      <Stack.Screen name="PrivacySecurity" getComponent={() => require('../screens/PrivacySecurityScreen').PrivacySecurityScreen} />
+      <Stack.Screen name="Legal" getComponent={() => require('../screens/LegalScreen').LegalScreen} />
+      <Stack.Screen name="SetPassword" getComponent={() => require('../screens/SetPasswordScreen').SetPasswordScreen} />
+      <Stack.Screen name="Notifications" getComponent={() => require('../screens/NotificationsScreen').NotificationsScreen} />
+      <Stack.Screen name="ManageSubscription" getComponent={() => require('../screens/ManageSubscriptionScreen').ManageSubscriptionScreen} />
+      <Stack.Screen name="BillingOptions" getComponent={() => require('../screens/BillingOptionsScreen').BillingOptionsScreen} />
+      <Stack.Screen name="Help" getComponent={() => require('../screens/HelpScreen').HelpScreen} />
+      <Stack.Screen name="Subscribe" getComponent={() => require('../screens/SubscribeNowScreen').SubscribeNowScreen} />
+      <Stack.Screen name="Payment" getComponent={() => require('../screens/PaymentScreen').PaymentScreen} />
       {/* Activation is a celebratory landing → fade through, no back-swipe. */}
       <Stack.Screen
         name="SubscriptionActivated"
-        component={SubscriptionActivatedScreen}
+        getComponent={() => require('../screens/SubscriptionActivatedScreen').SubscriptionActivatedScreen}
         options={{ cardStyleInterpolator: forFadeThrough, gestureEnabled: false }}
       />
     </Stack.Navigator>

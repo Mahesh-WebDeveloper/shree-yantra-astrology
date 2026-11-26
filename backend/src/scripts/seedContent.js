@@ -12,8 +12,8 @@ const MediaItem = require('../models/MediaItem');
 
 const PLANS = [
   {
-    name: 'Premium Monthly',
-    priceINR: 499,
+    name: 'Shree Yantra Premium Monthly',
+    priceINR: 199,
     durationDays: 30,
     badge: 'Monthly',
     isActive: true,
@@ -27,7 +27,7 @@ const PLANS = [
     ],
     translations: {
       en: {
-        name: 'Premium Monthly',
+        name: 'Shree Yantra Premium Monthly',
         badge: 'Monthly',
         features: [
           'Full kundli, dasha & divisional charts',

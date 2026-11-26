@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions, Pressable } from 'react-native';
 import { Theme, fonts, radii } from '../theme/tokens';
 import { ReadingScale, ReadingWeight, READING_SCALES } from '../hooks/useReadingPrefs';
 import { hSelect } from '../lib/haptics';
@@ -19,6 +19,8 @@ export function ReadingBar({
   theme: Theme;
   lang: string;
 }) {
+  const {width,fontScale}=useWindowDimensions();
+  const stacked=(width-64)/fontScale<330;
   const hi = lang === 'hi';
   const scaleIdx = READING_SCALES.indexOf(scale);
   const atMinS = scaleIdx <= 0;
@@ -42,18 +44,18 @@ export function ReadingBar({
   );
 
   return (
-    <View style={[styles.bar, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#000000' : '#ffffff' }]}>
-      <View style={styles.group}>
-        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>{hi ? 'अक्षर आकार' : 'FONT SIZE'}</Text>
+    <View style={[styles.bar, stacked && {flexDirection:'column', gap:8}, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#000000' : '#ffffff' }]}>
+      <View style={[styles.group, stacked && {flex:0, width:'100%'}]}>
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>{hi ? 'अक्षरों का आकार' : 'FONT SIZE'}</Text>
         <View style={styles.btnRow}>
           <Btn label="A−" disabled={atMinS} onPress={() => stepScale(-1)} />
           <Text style={[styles.stateText, { color: theme.gold1 }]}>{['S', 'M', 'L'][scaleIdx] || 'M'}</Text>
           <Btn label="A+" disabled={atMaxS} onPress={() => stepScale(1)} big />
         </View>
       </View>
-      <View style={[styles.divider, { backgroundColor: theme.line }]} />
-      <View style={styles.group}>
-        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>{hi ? 'अक्षर मोटाई' : 'FONT WEIGHT'}</Text>
+      {!stacked && <View style={[styles.divider, { backgroundColor: theme.line }]} />}
+      <View style={[styles.group, stacked && {flex:0, width:'100%'}]}>
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>{hi ? 'अक्षरों की मोटाई' : 'FONT WEIGHT'}</Text>
         <View style={styles.btnRow}>
           <Btn label="B−" disabled={atMinW} onPress={() => stepWeight(-1)} />
           <Text style={[styles.stateText, { color: theme.gold1, fontFamily: [fonts.inter, fonts.interMed, fonts.interSemi][weight] }]}>
@@ -79,9 +81,9 @@ const styles = StyleSheet.create({
   },
   group: { alignItems: 'center', gap: 6, flex: 1 },
   groupLabel: { fontFamily: fonts.interSemi, fontSize: 9, letterSpacing: 1.2 },
-  btnRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  btnRow: { flexDirection: 'row', flexWrap:'wrap', justifyContent:'center', alignItems: 'center', gap: 10 },
   btn: {
-    minWidth: 44, height: 34, borderRadius: 10, borderWidth: 1,
+    minWidth: 44, minHeight: 44, borderRadius: 10, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10,
   },
   btnText: { fontFamily: fonts.interSemi, fontSize: 12.5 },

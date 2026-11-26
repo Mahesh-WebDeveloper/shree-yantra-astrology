@@ -42,7 +42,7 @@ export function RamayanKandaScreen({ navigation, route }: any) {
             onPress={() => { hTap(); navigation.navigate('RamayanSarga', { kanda: kandaOrder, sarga: s.sarga, name: kandaName }); }}
             style={({ pressed }) => [
               styles.tile,
-              { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf7' },
+              { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.cardBg },
               pressed && { transform: [{ scale: 0.95 }], borderColor: theme.gold2 },
             ]}
           >

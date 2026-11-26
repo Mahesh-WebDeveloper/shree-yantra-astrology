@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 
 import type { ActivityIssue, ActivityLiveEvent, ActivityUser } from '@/api/endpoints'
+import { endpoints } from '@/api/endpoints'
 import {
   useActivityIssues,
   useActivityLive,
@@ -26,6 +27,7 @@ import {
 } from '@/api/queries'
 import { EmptyState, ErrorState, LoadingPanel, LoadingRows } from '@/components/DataState'
 import { PageHeader } from '@/components/PageHeader'
+import { ExportPdfButton } from '@/components/ExportPdfButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/form'
@@ -42,6 +44,8 @@ import {
   type PlanFilter,
 } from '@/lib/activityPage'
 import { cn, formatDateTime } from '@/lib/utils'
+import { fetchAllActivityUsers } from '@/lib/reportData'
+import { exportActivityReport } from '@/lib/reportBuilders'
 
 const PAGE_SIZE = 12
 
@@ -366,6 +370,27 @@ export default function UserActivityPage() {
 
   const openUser = (id: string) => navigate(`/activity/user/${id}`)
 
+  const activityFiltersLabel = [
+    q ? `search "${q}"` : '',
+    planFilter,
+    onlineOnly ? 'online only' : '',
+    hasErrors ? 'with errors' : '',
+    hasAi ? 'AI users' : '',
+  ].filter(Boolean).join(', ')
+
+  const exportActivity = async () => {
+    const [freshOverview, all] = await Promise.all([
+      endpoints.activityOverview().catch(() => undefined),
+      fetchAllActivityUsers(),
+    ])
+    exportActivityReport({
+      users: all.items,
+      total: all.total,
+      overview: freshOverview,
+      filtersLabel: activityFiltersLabel || undefined,
+    })
+  }
+
   const tabs: { id: ActivityTab; label: string; icon: typeof Users }[] = [
     { id: 'users', label: 'Users', icon: Users },
     { id: 'live', label: 'Live', icon: Radar },
@@ -378,10 +403,13 @@ export default function UserActivityPage() {
         title="User Activity"
         description="Track live usage, AI questions & replies, errors, load failures — per user with advanced filters and sorting."
         action={
-          <span className="inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs font-semibold text-success">
-            <PulseDot />
-            LIVE · {onlineUsers.toLocaleString('en-IN')} online
-          </span>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <ExportPdfButton label="Export PDF" generate={exportActivity} />
+            <span className="inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1.5 text-xs font-semibold text-success">
+              <PulseDot />
+              LIVE · {onlineUsers.toLocaleString('en-IN')} online
+            </span>
+          </div>
         }
       />
 

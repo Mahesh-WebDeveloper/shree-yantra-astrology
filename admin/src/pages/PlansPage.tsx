@@ -103,7 +103,7 @@ function PlanPreviewCard({
 function PhonePreview({ draft }: { draft: DraftPlan }) {
   const features = (draft.featuresText || '').split('\n').map((f) => f.trim()).filter(Boolean).slice(0, 5)
   const name = draft.translations?.en.name || draft.name || 'Premium Monthly'
-  const price = draft.priceINR ?? 499
+  const price = draft.priceINR ?? 199
 
   return (
     <div className="mx-auto w-full max-w-[240px] rounded-[2rem] border-4 border-foreground/10 bg-gradient-to-b from-primary/20 via-card to-card p-4 shadow-xl">
@@ -190,7 +190,7 @@ export default function PlansPage() {
   const stats = useMemo(() => [
     { label: 'Active plans', value: activeCount, icon: Zap, tone: 'text-success' },
     { label: 'Total plans', value: list.length, icon: Sparkles, tone: 'text-primary' },
-    { label: 'Primary price', value: primaryPlan ? inr(primaryPlan.priceINR) : '₹499', icon: IndianRupee, tone: 'text-accent', isText: true },
+    { label: 'Primary price', value: primaryPlan ? inr(primaryPlan.priceINR) : '₹199', icon: IndianRupee, tone: 'text-accent', isText: true },
   ], [activeCount, list.length, primaryPlan])
 
   const startDefaultPlan = () => setDraft(toDraft())
@@ -201,7 +201,7 @@ export default function PlansPage() {
     <div className="grid gap-6 pb-10">
       <PageHeader
         title="Subscription Plans"
-        description="Manage what users see on the subscription screen. One ₹499/month plan is included — add more plans anytime."
+        description="Manage what users see on the subscription screen. One ₹199/month plan is included — add more plans anytime."
         action={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" onClick={startNewPlan}>
@@ -209,7 +209,7 @@ export default function PlansPage() {
             </Button>
             {list.length === 0 ? (
               <Button type="button" onClick={startDefaultPlan}>
-                <Crown className="size-4" /> Create ₹499 monthly
+                <Crown className="size-4" /> Create ₹199 monthly
               </Button>
             ) : null}
           </div>
@@ -240,7 +240,7 @@ export default function PlansPage() {
               <h2 className="text-xl font-semibold">{primaryPlan.name}</h2>
               <p className="mt-1 text-3xl font-bold text-primary">{inr(primaryPlan.priceINR)}<span className="text-base font-normal text-muted-foreground"> / month</span></p>
               <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-                This is your main Premium subscription — ₹499 per month, auto-renewing via Razorpay. Edit features, badge and Hindi copy below.
+                This is your main Premium subscription — ₹199 per month, auto-renewing via Razorpay. Edit features, badge and Hindi copy below.
               </p>
             </div>
             <Button type="button" onClick={() => startEdit(primaryPlan)}>Edit primary plan</Button>
@@ -263,10 +263,10 @@ export default function PlansPage() {
               <EmptyState title="No subscription plan yet." />
               <div className="mx-auto grid max-w-md gap-3 text-center">
                 <p className="text-sm text-muted-foreground">
-                  Start with the default <strong>₹499/month Premium</strong> plan — fully bilingual, ready for the app.
+                  Start with the default <strong>₹199/month Premium</strong> plan — fully bilingual, ready for the app.
                 </p>
                 <Button type="button" className="mx-auto w-fit" onClick={startDefaultPlan}>
-                  <Crown className="size-4" /> Create default ₹499 monthly plan
+                  <Crown className="size-4" /> Create default ₹199 monthly plan
                 </Button>
               </div>
             </div>
@@ -351,7 +351,7 @@ export default function PlansPage() {
                       type="number"
                       min="0"
                       step="1"
-                      value={draft.priceINR ?? 499}
+                      value={draft.priceINR ?? 199}
                       onChange={(event) => setDraft({ ...draft, priceINR: Number(event.target.value) })}
                     />
                   </Field>

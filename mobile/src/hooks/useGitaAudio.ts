@@ -1,19 +1,12 @@
 // Yatharth Geeta (Bhagavad Gita audio commentary) — fetched once, organized for the
 // Gita reader: per-chapter audio + ordered playlist (queue) for auto-next.
 import { useEffect, useMemo, useState } from 'react';
-import { getMedia, avatarUrl, MediaItem } from '../lib/api';
+import { getMedia, MediaItem } from '../lib/api';
 import { Track } from '../data/library';
+import { mediaTrack } from '../audio/mediaTrack';
+import { isGitaCommentary } from '../lib/libraryMedia';
 
-export function gitaTrack(m: MediaItem): Track {
-  return {
-    id: m._id,
-    title: m.title,
-    sub: m.subtitle || m.artist || '',
-    color: 'gold',
-    source: avatarUrl(m.audioUrl) || m.audioUrl || '',
-    loop: false,
-  };
-}
+export const gitaTrack = mediaTrack;
 
 export interface GitaAudio {
   items: MediaItem[];          // ordered: prakkathan, ch1..18, upasham
@@ -29,8 +22,8 @@ export function useGitaAudio(): GitaAudio {
 
   useEffect(() => {
     let on = true;
-    getMedia()
-      .then((r) => { if (on) setRaw((r.media || []).filter((m) => /^yatharth_geeta/.test(m.subCategory || ''))); })
+    getMedia({ limit: 500 })
+      .then((r) => { if (on) setRaw((r.media || []).filter(isGitaCommentary)); })
       .catch(() => { if (on) setRaw([]); });
     return () => { on = false; };
   }, []);

@@ -154,19 +154,20 @@ export function StarOrb({ size = 50, dark = true }: { size?: number; dark?: bool
 }
 
 /* ───── Subtitle ornament (line + arrow + ring) ───── */
-export function Ornament({ flip = false }: { flip?: boolean }) {
+export function Ornament({ flip = false, dark = true }: { flip?: boolean; dark?: boolean }) {
+  const gold = dark ? '#e9b850' : '#ac7847';
   return (
     <Svg width={56} height={14} viewBox="0 0 60 14" fill="none" style={flip ? { transform: [{ scaleX: -1 }] } : undefined}>
       <Defs>
         <LinearGradient id="orn" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0%" stopColor="#e9b850" stopOpacity={0} />
-          <Stop offset="60%" stopColor="#e9b850" />
-          <Stop offset="100%" stopColor="#fce8a8" />
+          <Stop offset="0%" stopColor={gold} stopOpacity={0} />
+          <Stop offset="60%" stopColor={gold} />
+          <Stop offset="100%" stopColor={dark ? '#fce8a8' : '#a4703d'} />
         </LinearGradient>
       </Defs>
       <Line x1={0} y1={7} x2={44} y2={7} stroke="url(#orn)" strokeWidth={1.2} />
-      <Path d="M44 7 L52 3 L52 11 Z" fill="#e9b850" />
-      <Circle cx={56} cy={7} r={2.4} fill="none" stroke="#e9b850" strokeWidth={1} />
+      <Path d="M44 7 L52 3 L52 11 Z" fill={gold} />
+      <Circle cx={56} cy={7} r={2.4} fill="none" stroke={gold} strokeWidth={1} />
     </Svg>
   );
 }

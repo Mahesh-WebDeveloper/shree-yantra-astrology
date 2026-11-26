@@ -70,7 +70,7 @@ export function HanumanChalisaScreen({ navigation }: any) {
       </LinearGradient>
 
       {/* Beginner intro */}
-      <View style={[styles.introCard, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+      <View style={[styles.introCard, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
         {intro.map((b) => (
           <View key={b.k} style={styles.introRow}>
             <Text style={[styles.introK, { color: theme.gold1 }]}>{b.k}</Text>

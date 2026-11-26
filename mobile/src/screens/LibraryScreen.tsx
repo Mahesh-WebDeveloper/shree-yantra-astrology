@@ -1,28 +1,32 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Animated, Easing, ActivityIndicator, TextInput, Image } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Animated, Easing, ActivityIndicator, TextInput, Image, ScrollView, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from '@react-navigation/native';
 import Svg, {
-  Path, Polyline, Circle, Rect, Line, Defs, LinearGradient as SvgGrad, Stop, G,
+  Path, Circle, Line, G,
 } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts } from '../theme/tokens';
 import { Screen } from '../components/Screen';
 import { BrandHeader } from '../components/BrandHeader';
 import { ShubhAvsar } from '../components/ShubhAvsar';
-import { GradientText } from '../components/GradientText';
 import { Chevron, Sparkle } from '../components/icons/CommonIcons';
 import { usePlayer, usePlayerTime, fmtTime } from '../audio/PlayerProvider';
 import { Seekbar } from '../audio/Seekbar';
+import { mediaTrack } from '../audio/mediaTrack';
 import { PlayIcon, PauseIcon, PrevIcon, NextIcon } from '../audio/PlayerIcons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PlayerCover } from '../audio/PlayerCover';
+import { useReducedMotion } from 'react-native-reanimated';
+import { groupLibraryMedia, isBookChapterAudio, isGitaCommentary } from '../lib/libraryMedia';
+import { libraryPalette, libraryRipple, libraryGold, libraryGoldInk } from '../theme/library';
 import { openAppDrawer } from '../navigation/AppDrawerHost';
 import { useScreen } from '../context/AppConfigProvider';
 import { useLang, useT } from '../i18n/LanguageProvider';
-import { avatarUrl, getLibrary, getMedia, getDailyShloka, ContentBook, MediaItem, DailyShloka } from '../lib/api';
+import { avatarUrl, getLibrary, getMedia, getDailyShloka, ContentBook, MediaItem, DailyShloka, MediaCategory } from '../lib/api';
 import { hTap, hSelect } from '../lib/haptics';
 import {
   LIB_FILTERS, SCRIPTURES, booksByCat,
-  itemById, Track, TrackColor, LibraryItem, FilterKey, LibFilter,
+  itemById, TrackColor, LibraryItem, FilterKey, LibFilter,
 } from '../data/library';
 import { useLibraryStore, toggleSaved } from '../lib/libraryStore';
 import { cmsToLibraryItem, isCmsBookId, cmsRawId } from '../lib/cmsBooks';
@@ -61,47 +65,39 @@ function ItemGlyph({ name, color }: { name?: LibraryItem['glyph']; color: string
   }
 }
 
-const Waveform = ({ color }: { color: string }) => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill={color}><Rect x={4} y={10} width={3} height={10} rx={1} /><Rect x={10.5} y={4} width={3} height={16} rx={1} /><Rect x={17} y={14} width={3} height={6} rx={1} /></Svg>
-);
+const hasHindi = (value: string) => /[\u0900-\u097F]/.test(value);
+const KRISHNA_ART = require('../../assets/images/krishna.png');
+const OVERVIEW_TRACKS = 3;
+const CATEGORY_TRACKS = 6;
 
 /* Bookmark toggle — filled gold when saved. Memoized; its own Pressable so it
    captures the tap and never triggers the parent card's onPress. */
 const BookmarkBtn = React.memo(function BookmarkBtn({ active, onPress, theme }: { active: boolean; onPress: () => void; theme: Theme }) {
+  const hi = useLang().lang === 'hi';
+  const palette = libraryPalette(theme);
   return (
     <Pressable
-      onPress={onPress}
-      hitSlop={10}
+      onPress={(event) => { event.stopPropagation(); onPress(); }}
+      accessibilityRole="togglebutton"
+      accessibilityState={{ checked: active }}
+      accessibilityLabel={hi ? 'बुकमार्क' : 'Bookmark'}
+      android_ripple={libraryRipple}
+      hitSlop={5}
       style={({ pressed }) => [
         styles.saveBtn,
         {
-          borderColor: active ? theme.gold1 : theme.cardBorder,
-          backgroundColor: active ? 'rgba(233,184,80,0.2)' : (theme.isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.9)'),
+          borderColor: palette.border,
+          backgroundColor: active ? palette.tile : palette.inset,
         },
         pressed && { transform: [{ scale: 0.85 }] },
       ]}
     >
-      <Svg width={14} height={14} viewBox="0 0 24 24" fill={active ? theme.gold1 : 'none'} stroke={active ? theme.gold1 : theme.gold2} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Svg width={16} height={16} viewBox="0 0 24 24" fill={active ? palette.gold : 'none'} stroke={palette.gold} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
         <Path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
       </Svg>
     </Pressable>
   );
 });
-
-function BookMark() {
-  return (
-    <Svg width={132} height={84} viewBox="0 0 160 110" fill="none">
-      <Defs>
-        <SvgGrad id="libGold" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#fce8a8" /><Stop offset="0.6" stopColor="#e9b850" /><Stop offset="1" stopColor="#a17613" />
-        </SvgGrad>
-      </Defs>
-      <Path d="M80 84c-19-18-40-19-66-13V22c27-7 49 1 66 18v44Z" fill="rgba(238,203,122,0.1)" stroke="url(#libGold)" strokeWidth={2} />
-      <Path d="M80 84c19-18 40-19 66-13V22c-27-7-49 1-66 18v44Z" fill="rgba(238,203,122,0.1)" stroke="url(#libGold)" strokeWidth={2} />
-      <Path d="M80 40v50M31 36c15-1 28 3 39 11M31 50c15-1 28 3 39 11M129 36c-15-1-28 3-39 11M129 50c-15-1-28 3-39 11" stroke="url(#libGold)" strokeWidth={1.5} opacity={0.7} />
-    </Svg>
-  );
-}
 
 const GitaCover = React.memo(function GitaCover({ theme }: { theme: Theme }) {
   return (
@@ -124,197 +120,72 @@ const GitaCover = React.memo(function GitaCover({ theme }: { theme: Theme }) {
 });
 
 function LibCard({ children, theme }: { children: React.ReactNode; theme: Theme }) {
-  return (
-    <LinearGradient
-      colors={theme.isDark ? ['#000000', '#000000'] : ['#ffffff', '#fffdf7']}
-      start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
-      style={[styles.secCard, { borderColor: theme.isDark ? 'rgba(214,176,92,0.18)' : 'rgba(176,115,22,0.18)' }]}
-    >
-      {children}
-    </LinearGradient>
-  );
+  const palette = libraryPalette(theme);
+  return <View style={[styles.secCard, { backgroundColor: palette.paper, borderColor: palette.border }]}>{children}</View>;
 }
 
 function SectionHead({ label, theme, count }: { label: string; theme: Theme; count?: number }) {
-  const dim = theme.isDark ? '#b89a5b' : theme.textMuted;
+  const palette = libraryPalette(theme);
   return (
     <View style={styles.secHead}>
-      <Text style={[styles.secLabel, { color: dim }]}>{label}</Text>
-      {typeof count === 'number' && count > 0 && (
-        <View style={[styles.countChip, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : 'rgba(176,115,22,0.08)' }]}>
-          <Text style={[styles.countChipText, { color: theme.goldText }]}>{count}</Text>
+      <Text accessibilityRole="header" style={[styles.secLabel, hasHindi(label) && styles.hindi, { color: palette.ink }]}>{label}</Text>
+      {!!count && (
+        <View style={[styles.countChip, { backgroundColor: palette.tile }]}>
+          <Text style={[styles.countChipText, { color: palette.gold }]}>{count}</Text>
         </View>
       )}
     </View>
   );
 }
 
-/* Defers mounting of below-the-fold sections so the first paint is instant.
-   Children stay unmounted until `delay` ms after this component appears. */
-function Deferred({ delay = 60, children }: { delay?: number; children: React.ReactNode }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setReady(true), delay);
-    return () => clearTimeout(t);
-  }, [delay]);
-  if (!ready) return null;
-  return <>{children}</>;
-}
-
-/* Category chip — gold gradient when active (theme-coherent, no purple),
-   with a spring press animation. Memoized so the row re-renders cheaply. */
-const FilterChip = React.memo(function FilterChip({ active, label, icon, theme, onPress }: {
-  active: boolean; label: string; icon: LibFilter['icon']; theme: Theme; onPress: () => void;
+const FilterChip = React.memo(function FilterChip({ active, label, icon, theme, onPress, wide }: {
+  active: boolean; label: string; icon: LibFilter['icon']; theme: Theme; onPress: () => void; wide: boolean;
 }) {
-  const sc = useRef(new Animated.Value(1)).current;
-  const pressIn = () => Animated.spring(sc, { toValue: 0.92, speed: 40, bounciness: 5, useNativeDriver: true }).start();
-  const pressOut = () => Animated.spring(sc, { toValue: 1, speed: 22, bounciness: 9, useNativeDriver: true }).start();
-  const ink = active ? theme.goldInk : theme.goldText;
+  const palette = libraryPalette(theme);
+  const special = icon === 'bookmark';
+  const ink = active ? libraryGoldInk : palette.ink;
   return (
-    <Animated.View
-      style={[
-        { transform: [{ scale: sc }], borderRadius: 14 },
-        active && {
-          backgroundColor: theme.gold1,
-          shadowColor: theme.gold1, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
-        },
-      ]}
-    >
-      <Pressable
-        onPress={onPress}
-        onPressIn={pressIn}
-        onPressOut={pressOut}
-        style={[
-          styles.catCard,
-          {
-            borderColor: active ? theme.gold1 : (theme.isDark ? 'rgba(220,180,80,0.18)' : 'rgba(176,115,22,0.2)'),
-            borderWidth: active ? 1.5 : 1,
-            backgroundColor: active ? 'transparent' : theme.cardBg,
-          },
-        ]}
-      >
-        {active && <LinearGradient colors={theme.buttonGradient} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />}
-        <FilterIcon name={icon} color={ink} />
-        <Text style={[styles.catLabel, { color: ink }]} numberOfLines={1}>{label}</Text>
-      </Pressable>
-    </Animated.View>
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: active }} android_ripple={libraryRipple}
+      style={[styles.catCard, wide ? styles.catWide : styles.catThird, { borderColor: palette.border, backgroundColor: palette.paper }]}>
+      {active && <LinearGradient colors={libraryGold} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+      <View style={[styles.catGlyph, { backgroundColor: active ? 'rgba(110,68,16,0.11)' : special ? palette.purpleTile : palette.tile }]}>
+        <FilterIcon name={icon} color={active ? ink : special ? palette.purple : palette.gold} />
+      </View>
+      <Text style={[styles.catLabel, hasHindi(label) && styles.hindi, { color: ink }]}>{label}</Text>
+    </Pressable>
   );
 });
 
-/* The category rail scrolls horizontally, but a first-time user has no way to know that —
-   it just looks like a row that happens to end at the screen edge. Three affordances, no
-   arrows and no dots:
-     1. PEEK      — the rail bleeds past the right edge so a chip is always cut in half.
-                    A half-chip reads as "there is more" in a way a full row never does.
-     2. EDGE FADE — content dissolves into the page background at whichever edge still has
-                    more to scroll (right fade drops to 0 once you reach the end, left fade
-                    appears once you leave the start), so the cut never looks like a border.
-     3. NUDGE     — on the very first visit the rail slides a little and springs back on its
-                    own. Motion is the affordance every user understands. Shown once ever.
-   The fades ride on a native-driver Animated.Value, so scrolling stays on the UI thread. */
-const RAIL_HINT_KEY = 'sy.lib.railHinted';
-
-function CategoryRail({ theme, children }: { theme: Theme; children: React.ReactNode }) {
-  const ref = useRef<any>(null);          // Animated.ScrollView — required for native-driven onScroll
-  const x = useRef(new Animated.Value(0)).current;
-  const [maxX, setMaxX] = useState(0);   // contentWidth - viewportWidth
-  const viewW = useRef(0);
-
-  const measure = (content: number) => setMaxX(Math.max(0, content - viewW.current));
-
-  // First visit ever: slide out and spring back so the rail visibly moves.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (await AsyncStorage.getItem(RAIL_HINT_KEY)) return;      // already hinted once
-      await new Promise((r) => setTimeout(r, 900));                // let the screen settle
-      if (cancelled || !ref.current) return;
-      ref.current.scrollTo({ x: 64, animated: true });
-      setTimeout(() => ref.current?.scrollTo({ x: 0, animated: true }), 620);
-      AsyncStorage.setItem(RAIL_HINT_KEY, '1').catch(() => {});
-    })();
-    return () => { cancelled = true; };
-  }, []);
-
-  const fade = (side: 'left' | 'right') => {
-    // Right fade is on until you reach the end; left fade turns on once you scroll away.
-    const opacity = maxX <= 0 ? 0 : side === 'right'
-      ? x.interpolate({ inputRange: [Math.max(0, maxX - 40), maxX], outputRange: [1, 0], extrapolate: 'clamp' })
-      : x.interpolate({ inputRange: [0, 28], outputRange: [0, 1], extrapolate: 'clamp' });
-    const bg = theme.bgDeep;
-    return (
-      <Animated.View pointerEvents="none" style={[styles.railFade, side === 'right' ? { right: 0 } : { left: 0 }, { opacity }]}>
-        <LinearGradient
-          colors={side === 'right' ? ['transparent', bg] : [bg, 'transparent']}
-          start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
-          style={StyleSheet.absoluteFill}
-        />
-      </Animated.View>
-    );
-  };
-
-  return (
-    <View style={styles.railHost}>
-      <Animated.ScrollView
-        ref={ref}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        onLayout={(e) => { viewW.current = e.nativeEvent.layout.width; }}
-        onContentSizeChange={measure}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x } } }], { useNativeDriver: true })}
-        scrollEventThrottle={16}
-        style={styles.catsScroll}
-        contentContainerStyle={styles.catsContent}
-      >
-        {children}
-      </Animated.ScrollView>
-      {fade('left')}
-      {fade('right')}
-    </View>
-  );
-}
-
-/* One scripture card — memoized so grids don't fully re-render on every
-   save/progress tick; spring press scale for a premium feel.
-
-   Card surfaces here use the OPAQUE theme.cardBg, never a translucent rgba black:
-   the spring-scale Animated.View promotes the card to a hardware layer, and Android
-   composites a translucent layer against white — which turned the cards white in dark mode. */
 const BookCard = React.memo(function BookCard({ item, title, subtitle, theme, hi, dim, saved, onOpen, onToggleSave }: {
   item: LibraryItem; title: string; subtitle: string; theme: Theme; hi: boolean; dim: string;
   saved: boolean; onOpen: (bookId: string) => void; onToggleSave: (id: string) => void;
 }) {
-  const sc = useRef(new Animated.Value(1)).current;
-  const pressIn = () => Animated.spring(sc, { toValue: 0.95, speed: 40, bounciness: 5, useNativeDriver: true }).start();
-  const pressOut = () => Animated.spring(sc, { toValue: 1, speed: 22, bounciness: 9, useNativeDriver: true }).start();
-  const ac = colorFor(theme, item.color);
+  const palette = libraryPalette(theme);
+  const cover = item.color === 'purple' ? ['#49334b', '#251d2c'] as const : ['#795529', '#322419'] as const;
   return (
-    <Animated.View style={[styles.vedaCardWrap, { transform: [{ scale: sc }] }]}>
-      {/* key={theme.name}: android_ripple + theme-driven bg needs a native remount on
-          theme switch (RN-Android ripple/background repaint bug) */}
+    <View style={styles.vedaCardWrap}>
       <Pressable
         key={theme.name}
         onPress={() => onOpen(item.bookId!)}
-        onPressIn={pressIn}
-        onPressOut={pressOut}
-        android_ripple={{ color: theme.ripple }}
-        style={[styles.vedaCard, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}
+        accessibilityRole="button"
+        android_ripple={libraryRipple}
+        style={[styles.vedaCard, { borderColor: palette.border, backgroundColor: palette.inset }]}
       >
-        <LinearGradient colors={[ac + 'cc', '#0c0c18']} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.8, y: 1 }} style={styles.vedaCover}>
+        <LinearGradient colors={cover} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.8, y: 1 }} style={styles.vedaCover}>
           {item.coverImage ? (
             <>
-              <Image source={{ uri: avatarUrl(item.coverImage) || undefined }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+              <Image source={{ uri: avatarUrl(item.coverImage) || undefined }} style={StyleSheet.absoluteFillObject} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
               <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFillObject} />
               <Text style={styles.vedaCoverName} numberOfLines={2}>{item.hindi}</Text>
             </>
           ) : (
             <>
-              <Text style={styles.vedaCoverOm}>ॐ</Text>
+              <FilterIcon name={item.bookId === 'mahabharat' ? 'lotus' : 'scroll'} color="#f5d99c" />
               <Text style={styles.vedaCoverName} numberOfLines={2}>{item.hindi}</Text>
             </>
           )}
         </LinearGradient>
-        <Text style={[styles.vedaName, { color: theme.isDark ? '#f0e8d0' : theme.text }]} numberOfLines={2}>{title}</Text>
+        <Text style={[styles.vedaName, hasHindi(title) && styles.hindi, { color: palette.ink }]} numberOfLines={2}>{title}</Text>
         <Text style={[styles.vedaSub, { color: dim }]}>{subtitle}</Text>
         <View style={[styles.readPill, { borderColor: theme.isDark ? 'rgba(220,180,80,0.4)' : theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : '#ffffff' }]}>
           <Text style={[styles.readPillText, { color: theme.goldText }]}>{hi ? 'पढ़ें' : 'READ'}</Text>
@@ -324,14 +195,9 @@ const BookCard = React.memo(function BookCard({ item, title, subtitle, theme, hi
           <BookmarkBtn active={saved} onPress={() => onToggleSave(item.id)} theme={theme} />
         </View>
       </Pressable>
-    </Animated.View>
+    </View>
   );
 });
-
-/* static gradient palettes (hoisted out of the mantra list render to avoid
-   re-allocating the arrays for every item on each re-render) */
-const MANTRA_TILE_DARK = ['rgba(230,194,119,0.18)', 'rgba(0,0,0,0.85)'] as const;
-const MANTRA_TILE_LIGHT = ['rgba(176,115,22,0.16)', 'rgba(255,250,240,0.9)'] as const;
 
 // Continue-listening seekbar + time labels — isolated so ONLY these tiny pieces re-render
 // on playback ticks (usePlayerTime), not the whole heavy Library screen.
@@ -346,19 +212,36 @@ function ContTime({ live, kind, color, right }: { live: boolean; kind: 'pos' | '
   return <Text style={[styles.timeText, { color, textAlign: right ? 'right' : 'left' }]}>{txt}</Text>;
 }
 
-export function LibraryScreen({ navigation }: any) {
+export function LibraryScreen({ navigation, route }: any) {
   const { theme } = useTheme();
+  const palette = libraryPalette(theme);
+  const { fontScale } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
   const player = usePlayer();
   const { saved, progress } = useLibraryStore();
   const [filter, setFilter] = useState<FilterKey>('all');
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollToCategory = useRef(false);
   const [query, setQuery] = useState('');
+  const [searchLimit, setSearchLimit] = useState(12);
   const [cmsBooks, setCmsBooks] = useState<ContentBook[]>([]);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
+  const [mediaError, setMediaError] = useState(false);
+  const [mediaLoading, setMediaLoading] = useState(true);
+  const [mediaRetry, retryMedia] = useState(0);
+  const lastMedia = useRef<{ lang: string; time: number } | null>(null);
   const [daily, setDaily] = useState<DailyShloka | null>(null);
   const lib = useScreen('library'); // admin-managed content
   const tr = useT();
   const { lang } = useLang();
   const hi = lang === 'hi';
+
+  useFocusEffect(useCallback(() => {
+    if (route?.params?.section !== 'saved') return;
+    setQuery('');
+    setFilter('saved');
+    navigation.setParams({ section: undefined });
+  }, [route?.params?.section, navigation]));
 
   const cmsLibraryItems = useMemo(() => cmsBooks.map(cmsToLibraryItem), [cmsBooks]);
 
@@ -383,21 +266,13 @@ export function LibraryScreen({ navigation }: any) {
     navigation.navigate('LibraryReader', { id: bookId });
   }, [navigation]);
   const handleToggleSave = useCallback((id: string) => { hSelect(); toggleSaved(id); }, []);
-  const mediaAsTrack = (media: MediaItem): Track => ({
-    id: media._id,
-    title: media.title,
-    sub: media.subtitle || media.artist || media.subCategory || '',
-    color: media.category === 'bhajan' ? 'rose' : media.subCategory === 'flute' ? 'green' : 'gold',
-    source: avatarUrl(media.audioUrl || '') || media.audioUrl || '',
-    loop: false, // commentary/bhajan/track ek baar chale, loop na ho
-  });
   // `section` = jis list se item khela gaya — wahi player ki queue banti hai, isi se
   // popup ke next/prev buttons chalte hai (bina queue ke wo kuch nahi karte).
   const openMedia = (media: MediaItem, section?: MediaItem[]) => {
     hTap();
     if (media.sourceType === 'audio' && media.audioUrl) {
-      const queue = (section || []).filter((m) => m.sourceType === 'audio' && m.audioUrl).map(mediaAsTrack);
-      player.play(mediaAsTrack(media), queue.length > 1 ? queue : undefined);
+      const queue = (section || []).filter((m) => m.sourceType === 'audio' && m.audioUrl).map(mediaTrack);
+      player.play(mediaTrack(media), queue);
       return;
     }
     navigation.navigate('MediaPlayer', { media });
@@ -411,7 +286,10 @@ export function LibraryScreen({ navigation }: any) {
   const playing = (id?: string) => isCurrent(id) && player.isPlaying;
 
 
-  const dim = theme.isDark ? '#b89a5b' : theme.textMuted;
+  const dim = palette.dim;
+  const { byCategory, discoverable } = useMemo(() => groupLibraryMedia(mediaItems), [mediaItems]);
+  const mediaById = useMemo(() => new Map(mediaItems.map((item) => [item._id, item])), [mediaItems]);
+  const savedIds = useMemo(() => new Set(saved), [saved]);
 
   /* localized title/subtitle for a scripture card (shared: grids + search + continue-reading) */
   const bookTitle = (b: LibraryItem) =>
@@ -419,7 +297,7 @@ export function LibraryScreen({ navigation }: any) {
       : b.bookId === 'ramayan' ? tr('ram.title', b.title)
       : b.bookId === 'ramcharitmanas' ? tr('rcm.title', b.title)
       : b.bookId === 'rigveda' ? tr('rig.title', b.title)
-      : b.title;
+      : hi && b.hindi ? b.hindi.replace(/\n/g, ' ') : b.title;
   const bookSub = (b: LibraryItem) =>
     b.bookId === 'gita' ? tr('gita.subtitle', '18 Chapters · 700 Verses')
       : b.bookId === 'ramayan' ? tr('ram.subtitle', 'Sanskrit & English · 7 Kanda')
@@ -445,11 +323,11 @@ export function LibraryScreen({ navigation }: any) {
   }, [searching, q, qRaw, cmsLibraryItems]);
   const searchMedia = useMemo<MediaItem[]>(() => {
     if (!searching) return [];
-    return mediaItems.filter((m) =>
+    return discoverable.filter((m) =>
       (m.title || '').toLowerCase().includes(q)
       || (m.subtitle || '').toLowerCase().includes(q)
       || (m.artist || '').toLowerCase().includes(q));
-  }, [searching, q, mediaItems]);
+  }, [searching, q, discoverable]);
 
   /* ── continue reading — deepest in-progress book (progress map has no timestamps) ── */
   const contRead = useMemo(() => {
@@ -464,136 +342,119 @@ export function LibraryScreen({ navigation }: any) {
   }, [progress, cmsLibraryItems]);
 
   useEffect(() => {
-    let on = true;
-    Promise.allSettled([getLibrary(), getMedia(), getDailyShloka()])
-      .then(([booksRes, mediaRes, dailyRes]) => {
-        if (!on) return;
-        if (booksRes.status === 'fulfilled') setCmsBooks(booksRes.value.books || []);
-        if (mediaRes.status === 'fulfilled') setMediaItems(mediaRes.value.media || []);
-        if (dailyRes.status === 'fulfilled') setDaily(dailyRes.value.shloka);
-      })
-      .catch(() => {});
-    return () => { on = false; };
+    let active = true;
+    void getLibrary().then(({ books }) => { if (active) setCmsBooks(books || []); }).catch(() => {});
+    void getDailyShloka().then(({ shloka }) => { if (active) setDaily(shloka); }).catch(() => {});
+    return () => { active = false; };
   }, [lang]);
 
-  // Yatharth Geeta (Gita audio commentary) — apna alag section + playlist (general music se alag)
-  const isGitaAudio = (m: MediaItem) => /^yatharth_geeta/.test(m.subCategory || '');
-  const gitaAudio = mediaItems.filter(isGitaAudio).sort((a, b) => (a.order || 0) - (b.order || 0));
-  const mediaToTrack = (m: MediaItem): Track => ({
-    id: m._id, title: m.title, sub: m.subtitle || m.artist || '',
-    color: 'gold', source: avatarUrl(m.audioUrl) || m.audioUrl || '', loop: false,
-  });
-  const gitaQueue = gitaAudio.map(mediaToTrack);
-  const playGita = (m: MediaItem) => { hTap(); player.play(mediaToTrack(m), gitaQueue); };
+  useFocusEffect(useCallback(() => {
+    if (lastMedia.current?.lang === lang && Date.now() - lastMedia.current.time < 60_000) return;
+    let active = true;
+    setMediaLoading(true);
+    setMediaError(false);
+    void getMedia({ limit: 500 }).then(({ media }) => {
+      if (!active) return;
+      setMediaItems(media || []);
+      lastMedia.current = { lang, time: Date.now() };
+    }).catch(() => {
+      if (active) setMediaError(true);
+    }).finally(() => {
+      if (active) setMediaLoading(false);
+    });
+    return () => { active = false; };
+  }, [lang, mediaRetry]));
 
-  // CONTINUE LISTENING → REAL Bhagavad Gita Chapter 2 audio (Yatharth Geeta) once loaded;
-  // falls back to the static placeholder until the media list arrives.
-  const gitaCh2 = gitaAudio.find((m) => /chapter\s*0*2\b/i.test(m.title || ''));
-  // demo fallback retired — continue-listening sirf REAL audio par (live ya Gita audio)
-  const contTrack: Track | null = gitaCh2 ? mediaToTrack(gitaCh2) : null;
-  const playContinue = () => { if (!contTrack) return; hTap(); player.play(contTrack, gitaCh2 ? gitaQueue : undefined); };
-  // The Continue card is a LIVE mini-player: reflect whatever is currently loaded in the
-  // player (so next/prev update the title, seekbar, time + play/pause icon in real time);
-  // fall back to the Gita placeholder when nothing has been played yet.
-  const activeTrack = player.track ?? contTrack;  // card tabhi render hota hai jab ye non-null ho
-  const liveActive = !!player.track;
-  const onContPlay = () => { hTap(); if (liveActive) player.toggle(); else playContinue(); };
-
-  // Ramayan audio (Audioboom playlist) — apni dedicated screen me, Library sections me nahi
-  const isRamayanAudio = (m: MediaItem) => m.subCategory === 'ramayan_audio';
-  const hide = (m: MediaItem) => isGitaAudio(m) || isRamayanAudio(m);
-  const mediaMantras = mediaItems.filter((item) => item.category === 'mantra' && !hide(item));
-  const mediaMusic = mediaItems.filter((item) => item.category === 'spiritual_music' && !hide(item));
-  const mediaBhajans = mediaItems.filter((item) => item.category === 'bhajan' && !hide(item));
-  const mediaAarti = mediaItems.filter((item) => (item.category as string) === 'aarti' && !hide(item));
-  const mediaMeditation = mediaItems.filter((item) => (item.category as string) === 'meditation' && !hide(item));
+  const activeTrack = player.track;
+  const liveActive = !!activeTrack;
+  const onContPlay = () => { hTap(); player.toggle(); };
+  const { mantra: mediaMantras, spiritual_music: mediaMusic, bhajan: mediaBhajans, aarti: mediaAarti, meditation: mediaMeditation } = byCategory;
 
   /* Saved list — static library items (books/mantras/music) + dynamic media
      (mantra/bhajan/audio) resolved by id, into one normalized render shape. */
   interface SavedEntry { id: string; title: string; subtitle: string; glyph?: LibraryItem['glyph']; scripture: boolean; playable: boolean; trackId?: string; open: () => void }
-  const savedEntries: SavedEntry[] = saved
+  const savedEntries: SavedEntry[] = (filter === 'saved' ? saved : [])
     .map((id): SavedEntry | null => {
       const s = itemById(id);
       if (s) return { id, title: s.title, subtitle: s.subtitle || '', glyph: s.glyph, scripture: s.type === 'scripture', playable: !!s.trackId, trackId: s.trackId, open: () => openItem(s) };
       const cms = cmsLibraryItems.find((x) => x.id === id);
       if (cms) return { id, title: cms.title, subtitle: cms.subtitle || '', glyph: cms.glyph, scripture: true, playable: false, open: () => openReader(cms.bookId!) };
-      const m = mediaItems.find((x) => x._id === id);
+      const m = mediaById.get(id);
       if (m) return {
         id, title: m.title,
         subtitle: [m.subtitle, m.artist, m.subCategory].filter(Boolean).join(' • '),
         glyph: (m.category === 'bhajan' ? 'star' : m.category === 'spiritual_music' ? 'mix' : 'om') as LibraryItem['glyph'],
-        scripture: false, playable: m.sourceType !== 'youtube', open: () => openMedia(m, mediaItems.filter((x) => x.category === m.category)),
+        scripture: false, playable: m.sourceType === 'audio', trackId: m._id,
+        open: () => openMedia(m, isGitaCommentary(m)
+          ? mediaItems.filter(isGitaCommentary)
+          : isBookChapterAudio(m)
+            ? mediaItems.filter((item) => item.subCategory === m.subCategory)
+            : byCategory[m.category]),
       };
       return null; // (purane demo-track saves ab resolve nahi hote)
     })
     .filter(Boolean) as SavedEntry[];
 
-  // staggered entrance — replays when the filter changes so new sections glide in
-  const enter = useRef(new Animated.Value(0)).current;
+  const enter = useRef(new Animated.Value(1)).current;
   useEffect(() => {
+    if (reduceMotion) return;
     enter.setValue(0);
-    Animated.timing(enter, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [filter, enter]);
-  const rise = (start: number) => ({
-    opacity: enter.interpolate({ inputRange: [start, Math.min(1, start + 0.45)], outputRange: [0, 1], extrapolate: 'clamp' }),
-    transform: [{ translateY: enter.interpolate({ inputRange: [start, Math.min(1, start + 0.45)], outputRange: [22, 0], extrapolate: 'clamp' }) }],
-  });
+    const animation = Animated.timing(enter, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false });
+    animation.start();
+    return () => animation.stop();
+  }, [enter, reduceMotion]);
+  const introStyle = reduceMotion ? undefined : { transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] };
 
-  // gentle breathing glow on the hero emblem (continuous)
-  const heroPulse = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.loop(Animated.sequence([
-      Animated.timing(heroPulse, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      Animated.timing(heroPulse, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-    ])).start();
-  }, [heroPulse]);
-  const omScale = heroPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
-  const renderMediaRows = (items: MediaItem[]) => (
-      <View style={{ gap: 12 }}>
-        {items.map((item) => {
-          const glyph = (item.category as string) === 'meditation' ? 'flute' : (item.category as string) === 'aarti' ? 'om' : item.category === 'bhajan' ? 'star' : item.subCategory === 'flute' ? 'flute' : item.subCategory === 'temple_bells' ? 'bells' : item.category === 'mantra' ? 'om' : 'mix';
-          const accent = (item.category as string) === 'meditation' ? theme.green : (item.category as string) === 'aarti' ? theme.red : item.category === 'bhajan' ? theme.red : item.subCategory === 'flute' ? theme.green : theme.goldText;
-          const sourceLabel = [item.sourceName || (item.sourceType === 'youtube' ? 'YouTube' : item.sourceType === 'audio' ? 'Audio' : item.sourceType === 'video' ? 'Video' : 'External'), item.durationText, item.licenseName].filter(Boolean).join(' - ');
-          return (
-            <Pressable
-              key={item._id}
-              onPress={() => openMedia(item, items)}
-              style={({ pressed }) => [styles.mantra, pressed && { backgroundColor: theme.isDark ? 'rgba(230,194,119,0.06)' : 'rgba(176,115,22,0.06)' }]}
-            >
-              <LinearGradient colors={theme.isDark ? MANTRA_TILE_DARK : MANTRA_TILE_LIGHT} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.mantraImg, { borderColor: theme.cardBorder }]}>
-                <ItemGlyph name={glyph as LibraryItem['glyph']} color={accent} />
-              </LinearGradient>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.mantraTitle, { color: theme.isDark ? '#fff' : theme.text }]} numberOfLines={1}>{item.title}</Text>
-                <Text style={[styles.itemSub, { color: theme.textMuted }]} numberOfLines={1}>
-                  {[item.subtitle, item.artist, item.subCategory].filter(Boolean).join(' • ')}
-                </Text>
-                <View style={styles.countRow}>
-                  <Text style={[styles.countText, { color: dim }]} numberOfLines={1}>{sourceLabel}</Text>
-                </View>
+  const renderMediaRows = (items: MediaItem[], shown = items.length) => (
+    <View style={styles.catalogRows}>
+      {items.slice(0, shown).map((item) => {
+        const glyph = item.category === 'meditation' || item.subCategory === 'flute' ? 'flute'
+          : item.category === 'aarti' || item.subCategory === 'temple_bells' ? 'bells'
+          : item.category === 'mantra' ? 'om' : item.category === 'bhajan' ? 'star' : 'mix';
+        const playable = item.sourceType === 'audio' && !!item.audioUrl;
+        const current = isCurrent(item._id);
+        const active = playing(item._id);
+        const subtitle = [item.artist || item.subtitle || item.sourceName, item.durationText].filter(Boolean).join(' · ');
+        return (
+          <View key={item._id} style={[styles.catalogRow, { backgroundColor: current ? palette.tile : palette.inset, borderColor: palette.border }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={item.title} onPress={() => openMedia(item, items)}
+              android_ripple={libraryRipple} style={styles.catalogMain}>
+              <PlayerCover uri={avatarUrl(item.thumbnailImage) || undefined} size={42} compact fallback={
+                <View style={[styles.catalogThumb, { backgroundColor: palette.tile }]}><ItemGlyph name={glyph} color={palette.gold} /></View>
+              } />
+              <View style={styles.rowCopy}>
+                <Text style={[styles.mantraTitle, hasHindi(item.title) && styles.hindi, { color: palette.ink }]} numberOfLines={2}>{item.title}</Text>
+                {!!subtitle && <Text style={[styles.itemSub, { color: palette.dim }]} numberOfLines={1}>{subtitle}</Text>}
               </View>
-              <BookmarkBtn active={saved.includes(item._id)} onPress={() => { hSelect(); toggleSaved(item._id); }} theme={theme} />
-              <View style={[styles.playDot, { borderColor: 'rgba(220,180,80,0.4)', backgroundColor: playing(item._id) ? theme.gold1 : (theme.isDark ? 'rgba(0,0,0,0.3)' : 'rgba(176,115,22,0.06)') }]}>
-                {item.sourceType === 'youtube' || item.sourceType === 'video'
-                  ? <Chevron color={theme.goldText} size={14} />
-                  : isCurrent(item._id) && player.loading
-                    ? <ActivityIndicator color={theme.goldText} size="small" />
-                    : playing(item._id)
-                      ? <PauseIcon color={theme.goldInk} size={14} />
-                      : <PlayIcon color={theme.goldText} size={13} />}
+              <View style={[styles.playDot, { backgroundColor: active ? libraryGold[1] : palette.tile, borderColor: palette.border }]}>
+                {!playable ? <Chevron color={palette.gold} size={14} /> : current && player.loading
+                  ? <ActivityIndicator color={palette.gold} size="small" />
+                  : active ? <PauseIcon color={libraryGoldInk} size={14} /> : <PlayIcon color={palette.gold} size={14} />}
               </View>
             </Pressable>
-          );
-        })}
-      </View>
+            <BookmarkBtn active={savedIds.has(item._id)} onPress={() => handleToggleSave(item._id)} theme={theme} />
+          </View>
+        );
+      })}
+    </View>
   );
 
-  const renderMediaSection = (label: string, items: MediaItem[]) => (
-    <LibCard theme={theme}>
-      <SectionHead label={label} theme={theme} count={items.length} />
-      {renderMediaRows(items)}
-    </LibCard>
-  );
+  const renderMediaSection = (label: string, items: MediaItem[], category: MediaCategory) => {
+    const shown = filter === 'all' ? OVERVIEW_TRACKS : CATEGORY_TRACKS;
+    return (
+      <LibCard theme={theme}>
+        <SectionHead label={label} theme={theme} count={items.length} />
+        {renderMediaRows(items, shown)}
+        {items.length > shown && (
+          <Pressable accessibilityRole="button" android_ripple={libraryRipple} style={[styles.seeAll, { borderColor: palette.border }]}
+            onPress={() => { hTap(); navigation.navigate('AudioPlaylist', { category, title: label, catalog: true }); }}>
+            <Text style={[styles.seeAllLabel, hi && styles.hindi, { color: palette.gold }]}>{hi ? 'सभी सुनें' : 'Browse all tracks'}</Text>
+            <Chevron color={palette.gold} size={16} />
+          </Pressable>
+        )}
+      </LibCard>
+    );
+  };
 
   // Grid of memoized BookCards (shared by category sections + search results)
   const renderBookCards = (books: LibraryItem[]) => (
@@ -607,7 +468,7 @@ export function LibraryScreen({ navigation }: any) {
           theme={theme}
           hi={hi}
           dim={dim}
-          saved={saved.includes(b.id)}
+          saved={savedIds.has(b.id)}
           onOpen={openReader}
           onToggleSave={handleToggleSave}
         />
@@ -616,13 +477,19 @@ export function LibraryScreen({ navigation }: any) {
   );
 
   // Book grid for one topic category (Vedas / Puranas / Gita & Epics / etc.)
-  const renderBookGrid = (label: string, hint: string, books: LibraryItem[]) => {
+  const renderBookGrid = (label: string, books: LibraryItem[], target?: FilterKey) => {
     if (!books.length) return null;
     return (
       <LibCard theme={theme}>
         <SectionHead label={label} theme={theme} count={books.length} />
-        {!!hint && <Text style={[styles.scriptHint, { color: theme.textMuted }]}>{hint}</Text>}
-        {renderBookCards(books)}
+        {renderBookCards(filter === 'all' && target ? books.slice(0, 4) : books)}
+        {filter === 'all' && !!target && books.length > 4 && (
+          <Pressable accessibilityRole="button" android_ripple={libraryRipple} style={[styles.seeAll, { borderColor: palette.border }]}
+            onPress={() => { hSelect(); scrollToCategory.current = true; setFilter(target); }}>
+            <Text style={[styles.seeAllLabel, hi && styles.hindi, { color: palette.gold }]}>{hi ? 'सभी ग्रंथ देखें' : 'Browse all books'}</Text>
+            <Chevron color={palette.gold} size={16} />
+          </Pressable>
+        )}
       </LibCard>
     );
   };
@@ -631,52 +498,56 @@ export function LibraryScreen({ navigation }: any) {
     <Screen
       header={<BrandHeader onMenu={openMenu} onBell={() => navigation.navigate('Notifications')} />}
       contentStyle={player.track ? { paddingBottom: 230 } : undefined}
+      scrollRef={scrollRef}
     >
-      {/* ── Hero ── */}
-      <Animated.View style={[styles.hero, rise(0)]}>
-        <Animated.Text style={[styles.omGlyph, { color: theme.gold1, transform: [{ scale: omScale }] }]}>ॐ</Animated.Text>
-        <View style={styles.bookWrap}><BookMark /></View>
-        <View style={styles.titleRow}>
-          <Sparkle color={dim} size={16} />
-          <GradientText style={styles.heroTitle}>{lib.t('heading', hi ? 'दिव्य पुस्तकालय' : 'DIVINE LIBRARY')}</GradientText>
-          <Sparkle color={dim} size={16} />
-        </View>
-        <Text style={[styles.heroSub, { color: theme.isDark ? '#d9d9d9' : theme.text }]}>{lib.t('subtitle', hi ? 'मंत्र, शास्त्र व वैदिक ज्ञान' : 'Mantras, Scriptures & Vedic Wisdom')}</Text>
-        <View style={styles.dotsRow}>
-          {['Listen', 'Read', 'Learn', 'Grow'].map((w, i) => (
-            <React.Fragment key={w}>
-              {i > 0 && <Text style={[styles.dotSep, { color: dim }]}>•</Text>}
-              <Text style={[styles.dotWord, { color: dim }]}>{w}</Text>
-            </React.Fragment>
-          ))}
-        </View>
+      <Animated.View style={[styles.hero, introStyle]}>
+        <LinearGradient colors={palette.hero} style={[styles.heroCard, { borderColor: palette.border }]}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+          <View style={styles.heroCopy}>
+            <Text accessibilityRole="header" style={[styles.heroTitle, hi && styles.hindi, { color: palette.ink }]}>
+              {lib.t('heading', hi ? 'दिव्य पुस्तकालय' : 'Divine Library')}
+            </Text>
+            <Text style={[styles.heroSub, { color: palette.dim }]}>
+              {lib.t('subtitle', hi ? 'मंत्र, शास्त्र व वैदिक ज्ञान' : 'Mantras, Scriptures & Vedic Wisdom')}
+            </Text>
+            <View style={[styles.heroRule, { backgroundColor: palette.gold }]} />
+          </View>
+          {fontScale < 1.5 && (
+            <View style={styles.heroArt} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <View style={[styles.artCircle, { borderColor: palette.border, backgroundColor: palette.tile }]} />
+              <Image source={KRISHNA_ART} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={styles.krishna} />
+              <View style={styles.heroSpark}><Sparkle size={14} color={palette.gold} /></View>
+            </View>
+          )}
+        </LinearGradient>
       </Animated.View>
 
       {/* ── Library-wide search ── */}
-      <Animated.View style={rise(0.05)}>
-        <View style={[styles.searchBar, { borderColor: theme.isDark ? 'rgba(220,180,80,0.35)' : theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(12,12,16,0.92)' : '#ffffff' }]}>
+      <View>
+        <View style={[styles.searchBar, { borderColor: palette.border, backgroundColor: palette.inset }]}>
           <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={theme.goldText} strokeWidth={1.8} strokeLinecap="round">
             <Circle cx={11} cy={11} r={7} /><Line x1={20.5} y1={20.5} x2={16} y2={16} />
           </Svg>
           <TextInput
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(value) => { setQuery(value); setSearchLimit(12); }}
+            accessibilityLabel={hi ? 'पुस्तकालय खोजें' : 'Search library'}
             placeholder={hi ? 'मंत्र, ग्रंथ, आरती खोजें…' : 'Search mantras, scriptures, aarti…'}
-            placeholderTextColor={theme.textMuted}
-            style={[styles.searchInput, { color: theme.text }]}
+            placeholderTextColor={palette.dim}
+            style={[styles.searchInput, { color: palette.ink }]}
             autoCorrect={false}
             autoCapitalize="none"
             returnKeyType="search"
           />
           {query.length > 0 && (
-            <Pressable onPress={() => { hSelect(); setQuery(''); }} hitSlop={10} style={[styles.searchClear, { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.15)' : 'rgba(176,115,22,0.10)' }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={hi ? 'खोज साफ़ करें' : 'Clear search'} onPress={() => { hSelect(); setQuery(''); }} style={[styles.searchClear, { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.15)' : 'rgba(176,115,22,0.10)' }]}>
               <Svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke={theme.goldText} strokeWidth={2.4} strokeLinecap="round">
                 <Line x1={5} y1={5} x2={19} y2={19} /><Line x1={19} y1={5} x2={5} y2={19} />
               </Svg>
             </Pressable>
           )}
         </View>
-      </Animated.View>
+      </View>
 
       {/* ── SEARCH RESULTS — replaces the normal sections while a query is active ── */}
       {searching && (
@@ -695,39 +566,45 @@ export function LibraryScreen({ navigation }: any) {
           ) : (
             <View style={{ gap: 16 }}>
               {searchBooks.length > 0 && renderBookCards(searchBooks)}
-              {searchMedia.length > 0 && renderMediaRows(searchMedia)}
+              {searchMedia.length > 0 && renderMediaRows(searchMedia, searchLimit)}
+              {searchMedia.length > searchLimit && (
+                <Pressable accessibilityRole="button" android_ripple={libraryRipple} style={[styles.seeAll, { borderColor: palette.border }]}
+                  onPress={() => setSearchLimit((limit) => limit + 12)}>
+                  <Text style={[styles.seeAllLabel, { color: palette.gold }]}>{hi ? 'और परिणाम देखें' : 'Show more results'}</Text>
+                  <Chevron color={palette.gold} size={16} />
+                </Pressable>
+              )}
             </View>
           )}
         </LibCard>
       )}
 
-      {/* ── Filter chips (topic categories — gold active state) ── */}
       {!searching && (
-      <Animated.View style={rise(0.08)}>
-      <CategoryRail theme={theme}>
-        {LIB_FILTERS.map((c) => (
-          <FilterChip
-            key={c.key}
-            active={c.key === filter}
-            label={tr(`lib.filter.${c.key}`, c.label)}
-            icon={c.icon}
-            theme={theme}
-            onPress={() => { hSelect(); setFilter(c.key); }}
-          />
-        ))}
-      </CategoryRail>
-      </Animated.View>
+        <View style={styles.categories}>
+          <SectionHead label={hi ? 'श्रेणियाँ' : 'Categories'} theme={theme} />
+          <View accessibilityRole="tablist" style={styles.catGrid}>
+            {LIB_FILTERS.map((c) => (
+              <FilterChip key={c.key} active={c.key === filter} label={tr('lib.filter.' + c.key, c.label)}
+                icon={c.icon} theme={theme} wide={fontScale >= 1.35}
+                onPress={() => { hSelect(); setFilter(c.key); }} />
+            ))}
+          </View>
+        </View>
       )}
 
       {/* ── 🌸 Shubh Avsar — occasion slider (below the filter slider; the highlight) ── */}
       {!searching && filter === 'all' && (
-        <Animated.View style={rise(0.12)}>
+        <View style={styles.occasion}>
           <ShubhAvsar onOpen={(id) => navigation.navigate('Occasion', { id })} />
-        </Animated.View>
+        </View>
       )}
 
       {!searching && (
-      <Animated.View style={rise(0.16)}>
+      <View key={filter} onLayout={({ nativeEvent }) => {
+        if (!scrollToCategory.current) return;
+        scrollToCategory.current = false;
+        scrollRef.current?.scrollTo({ y: nativeEvent.layout.y, animated: !reduceMotion });
+      }}>
       {/* ── SAVED (only when the Saved filter is active) ── */}
       {filter === 'saved' && (
         <LibCard theme={theme}>
@@ -800,13 +677,15 @@ export function LibraryScreen({ navigation }: any) {
       )}
 
       {/* ── CONTINUE LISTENING — only when there's REAL audio (playing, or Gita audio loaded); no demo ── */}
-      {filter === 'all' && (liveActive || !!gitaCh2) && (
+      {filter === 'all' && liveActive && (
         <LibCard theme={theme}>
           <SectionHead label={hi ? 'सुनना जारी रखें' : 'CONTINUE LISTENING'} theme={theme} />
           <Pressable style={styles.contRow} onPress={() => { if (liveActive) { hTap(); player.openSheet(); } }} disabled={!liveActive}>
-            <LinearGradient colors={['#243555', '#080f1e']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={[styles.contCover, { borderColor: theme.cardBorder }]}>
-              <Text style={{ color: theme.gold2, fontSize: 26, fontFamily: fonts.devanagari }}>ॐ</Text>
-            </LinearGradient>
+            <PlayerCover compact uri={player.artworkUrl} size={60} fallback={
+              <View style={[styles.contCover, { borderColor: palette.border, backgroundColor: palette.tile }]}>
+                <Text style={{ color: palette.gold, fontSize: 26, fontFamily: fonts.devanagari }}>ॐ</Text>
+              </View>
+            } />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[styles.contTitle, { color: theme.isDark ? '#fff' : theme.text }]} numberOfLines={1}>{activeTrack?.title}</Text>
               <Text style={[styles.itemSub, { color: theme.textMuted }]} numberOfLines={1}>{activeTrack?.sub}</Text>
@@ -860,126 +739,80 @@ export function LibraryScreen({ navigation }: any) {
         </LibCard>
       )}
 
-      {/* ── MANTRAS & CHANTS — CMS audio + mantra/stotra/chalisa books ── */}
-      {(filter === 'all' || filter === 'mantra') && mediaMantras.length > 0 && <Deferred delay={50}>{renderMediaSection(tr('lib.sec.mantra', 'MANTRAS & CHANTS'), mediaMantras)}</Deferred>}
-      {(filter === 'all' || filter === 'mantra') && <Deferred delay={100}>{renderBookGrid(tr('lib.sec.mantra', 'MANTRAS & CHANTS'), hi ? 'मंत्र, जाप, स्तोत्र व चालीसा — पढ़ें व जपें।' : 'Mantras, jaap, stotra & chalisa — read & chant.', booksByCat('mantra'))}</Deferred>}
+      {(filter === 'all' || filter === 'gita') && renderBookGrid(tr('lib.sec.gita', 'Gita, Ramayana & Epics'), booksByCat('gita'), 'gita')}
+      {(filter === 'all' || filter === 'mantra') && renderBookGrid(tr('lib.sec.mantra', 'Mantras & Chants'), booksByCat('mantra'), 'mantra')}
+      {(filter === 'all' || filter === 'aarti') && renderBookGrid(tr('lib.sec.aarti', 'Aarti & Devotion'), booksByCat('aarti'), 'aarti')}
 
-      {/* ── AARTI & DEVOTION — aarti book + CMS aarti/bhajan audio ── */}
-      {(filter === 'all' || filter === 'aarti') && <Deferred delay={150}>{renderBookGrid(tr('lib.sec.aarti', 'AARTI & DEVOTION'), hi ? 'सभी देवी-देवताओं की पूर्ण आरती।' : 'Full aarti of every deity.', booksByCat('aarti'))}</Deferred>}
-      {(filter === 'all' || filter === 'aarti') && mediaAarti.length > 0 && <Deferred delay={200}>{renderMediaSection(tr('lib.dynamicAarti', 'AARTI'), mediaAarti)}</Deferred>}
-      {(filter === 'all' || filter === 'aarti') && mediaBhajans.length > 0 && <Deferred delay={250}>{renderMediaSection(tr('lib.dynamicBhajans', 'BHAJANS'), mediaBhajans)}</Deferred>}
-      {(filter === 'all' || filter === 'meditation') && mediaMeditation.length > 0 && <Deferred delay={280}>{renderMediaSection(tr('lib.dynamicMeditation', hi ? 'ध्यान संगीत' : 'MEDITATION MUSIC'), mediaMeditation)}</Deferred>}
+      {(filter === 'all' || filter === 'mantra') && mediaMantras.length > 0 && renderMediaSection(hi ? 'मंत्र सुनें' : 'Listen to mantras', mediaMantras, 'mantra')}
+      {(filter === 'all' || filter === 'aarti') && mediaAarti.length > 0 && renderMediaSection(tr('lib.dynamicAarti', 'Aarti'), mediaAarti, 'aarti')}
+      {(filter === 'all' || filter === 'aarti') && mediaBhajans.length > 0 && renderMediaSection(tr('lib.dynamicBhajans', 'Bhajans'), mediaBhajans, 'bhajan')}
+      {(filter === 'all' || filter === 'meditation') && mediaMeditation.length > 0 && renderMediaSection(tr('lib.dynamicMeditation', 'Meditation music'), mediaMeditation, 'meditation')}
 
-      {/* ── THE VEDAS ── */}
-      {(filter === 'all' || filter === 'veda') && <Deferred delay={300}>{renderBookGrid(tr('lib.sec.veda', 'THE VEDAS'), hi ? 'ऋग्, यजुर्, साम, अथर्व व उपनिषद्।' : 'Rig, Yajur, Sama, Atharva & Upanishads.', booksByCat('veda'))}</Deferred>}
+      {(filter === 'all' || filter === 'veda') && renderBookGrid(tr('lib.sec.veda', 'The Vedas'), booksByCat('veda'), 'veda')}
+      {(filter === 'all' || filter === 'purana') && renderBookGrid(tr('lib.sec.purana', '18 Mahapuranas'), booksByCat('purana'), 'purana')}
+      {filter === 'all' && cmsLibraryItems.length > 0 && renderBookGrid(tr('lib.sec.books', 'Books & Learning'), cmsLibraryItems)}
 
-      {/* ── 18 MAHAPURANAS ── */}
-      {(filter === 'all' || filter === 'purana') && <Deferred delay={350}>{renderBookGrid(tr('lib.sec.purana', '18 MAHAPURANAS'), hi ? 'सभी 18 महापुराण — मंगलाचरण, खंड-सार व मंत्र।' : 'All 18 Mahapuranas — invocation, section summaries & mantras.', booksByCat('purana'))}</Deferred>}
+      {(filter === 'all' || filter === 'music') && mediaMusic.length > 0 &&
+        renderMediaSection(tr('lib.dynamicMusic', 'Spiritual music'), mediaMusic, 'spiritual_music')}
 
-      {/* ── GITA, RAMAYANA & EPICS ── */}
-      {(filter === 'all' || filter === 'gita') && <Deferred delay={400}>{renderBookGrid(tr('lib.sec.gita', 'GITA, RAMAYANA & EPICS'), hi ? 'श्रीमद्भगवद्गीता, रामायण, रामचरितमानस व महाभारत।' : 'Bhagavad Gita, Ramayana, Ramcharitmanas & Mahabharata.', booksByCat('gita'))}</Deferred>}
-
-      {filter === 'all' && cmsLibraryItems.length > 0 && (
-        <Deferred delay={450}>
-          {renderBookGrid(
-            tr('lib.sec.books', 'BOOKS & LEARNING'),
-            hi ? 'एडमिन द्वारा प्रकाशित पुस्तकें — तुरंत ऐप में उपलब्ध।' : 'Admin-published books — available instantly in the app.',
-            cmsLibraryItems,
-          )}
-        </Deferred>
-      )}
-
-      {/* ── BHAGAVAD GITA AUDIO — Yatharth Geeta playlist. It's AUDIO → lives in Music (NOT
-            Scriptures, which is books-only). Also on All. ── */}
-      {(filter === 'all' || filter === 'gita' || filter === 'music') && gitaAudio.length > 0 && (
-        <Deferred delay={450}>
+      {filter !== 'saved' && filter !== 'veda' && filter !== 'purana' && (mediaLoading || mediaError ||
+        (filter === 'music' && !mediaMusic.length) ||
+        (filter === 'meditation' && !mediaMeditation.length)) && (
         <LibCard theme={theme}>
-          <SectionHead label={tr('lib.gitaAudio', 'BHAGAVAD GITA AUDIO')} theme={theme} count={gitaAudio.length} />
-          <Text style={[styles.scriptHint, { color: theme.textMuted }]}>{tr('lib.gitaAudioHint', 'Yatharth Geeta · Swami Adgadanand · Hindi — tap to listen, auto-plays next.')}</Text>
-          <View style={{ gap: 12 }}>
-            {gitaAudio.map((m) => (
-              <Pressable
-                key={m._id}
-                onPress={() => playGita(m)}
-                style={({ pressed }) => [styles.mantra, (isCurrent(m._id) || pressed) && { backgroundColor: theme.isDark ? 'rgba(230,194,119,0.06)' : 'rgba(176,115,22,0.06)' }]}
-              >
-                <LinearGradient colors={theme.isDark ? MANTRA_TILE_DARK : MANTRA_TILE_LIGHT} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.mantraImg, { borderColor: theme.cardBorder }]}>
-                  <Text style={{ color: theme.goldText, fontSize: 18, fontFamily: fonts.devanagari }}>ॐ</Text>
-                </LinearGradient>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={[styles.mantraTitle, { color: theme.isDark ? '#fff' : theme.text }]} numberOfLines={1}>{m.title}</Text>
-                  <View style={styles.countRow}>
-                    <Text style={[styles.countText, { color: theme.textMuted }]} numberOfLines={1}>
-                      {[m.artist, m.durationText].filter(Boolean).join(' • ')}
-                    </Text>
-                  </View>
-                </View>
-                <BookmarkBtn active={saved.includes(m._id)} onPress={() => { hSelect(); toggleSaved(m._id); }} theme={theme} />
-                <View style={[styles.playDot, { borderColor: 'rgba(220,180,80,0.4)', backgroundColor: playing(m._id) ? theme.gold1 : (theme.isDark ? 'rgba(0,0,0,0.3)' : 'rgba(176,115,22,0.06)') }]}>
-                  {isCurrent(m._id) && player.loading
-                    ? <ActivityIndicator color={theme.goldText} size="small" />
-                    : playing(m._id)
-                      ? <PauseIcon color={theme.goldInk} size={14} />
-                      : <PlayIcon color={theme.goldText} size={13} />}
-                </View>
-              </Pressable>
-            ))}
-          </View>
-          {!!gitaAudio[0] && (gitaAudio[0].attribution || gitaAudio[0].licenseName) ? (
-            <Text style={[styles.rightsNote, { color: dim }]}>
-              {[gitaAudio[0].attribution, gitaAudio[0].licenseName].filter(Boolean).join(' · ')}
+          <View style={styles.empty} accessibilityLiveRegion="polite">
+            {mediaLoading && <ActivityIndicator color={palette.gold} />}
+            <Text style={[styles.emptyTitle, { color: palette.ink }]}>
+              {mediaLoading ? (hi ? 'ऑडियो लोड हो रहा है…' : 'Loading audio…') :
+                mediaError ? (hi ? 'ऑडियो लोड नहीं हो पाया' : 'Audio couldn’t load') :
+                  (hi ? 'अभी कोई ऑडियो उपलब्ध नहीं है' : 'No audio available yet')}
             </Text>
-          ) : null}
-        </LibCard>
-        </Deferred>
-      )}
-
-
-      {/* ── SPIRITUAL MUSIC — real admin-published audio only (demo drones removed) ── */}
-      {(filter === 'all' || filter === 'music') && mediaMusic.length > 0 && <Deferred delay={550}>{renderMediaSection(tr('lib.dynamicMusic', 'SPIRITUAL MUSIC'), mediaMusic)}</Deferred>}
-      {filter === 'music' && mediaMusic.length === 0 && gitaAudio.length === 0 && mediaBhajans.length === 0 && (
-        <LibCard theme={theme}>
-          <View style={styles.empty}>
-            <View style={[styles.emptyIc, { borderColor: theme.cardBorder }]}>
-              <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={theme.gold2} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18V5l12-2v13" /><Circle cx={6} cy={18} r={3} /><Circle cx={18} cy={16} r={3} /></Svg>
-            </View>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>{hi ? 'संगीत जल्द आ रहा है' : 'Music coming soon'}</Text>
-            <Text style={[styles.emptySub, { color: theme.textMuted }]}>{hi ? 'भजन, मंत्र व आध्यात्मिक संगीत जल्द ही यहाँ जोड़े जाएँगे।' : 'Bhajans, mantras & spiritual music will be added here soon.'}</Text>
+            {mediaError && (
+              <Pressable accessibilityRole="button" android_ripple={libraryRipple} style={styles.seeAll}
+                onPress={() => { lastMedia.current = null; retryMedia((count) => count + 1); }}>
+                <Text style={[styles.seeAllLabel, { color: palette.gold }]}>{hi ? 'फिर कोशिश करें' : 'Try again'}</Text>
+              </Pressable>
+            )}
           </View>
         </LibCard>
       )}
-      </Animated.View>
+      </View>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', marginTop: 16, marginBottom: 22 },
-  omGlyph: { fontFamily: fonts.devanagari, fontSize: 34, lineHeight: 38, marginBottom: -14 },
-  bookWrap: { },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
-  heroTitle: { fontFamily: fonts.cinzel, fontSize: 23, letterSpacing: 2.2, fontWeight: '700', lineHeight: 27 },
-  heroSub: { fontFamily: fonts.inter, fontSize: 13.5, marginTop: 7, textAlign: 'center' },
-  dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 9 },
-  dotWord: { fontFamily: fonts.inter, fontSize: 12 },
-  dotSep: { fontSize: 7 },
+  hero: { marginTop: 8, marginBottom: 12 },
+  heroCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 24, minHeight: 143, overflow: 'hidden' },
+  heroCopy: { flex: 1, minWidth: 0, paddingVertical: 18, paddingLeft: 16, paddingRight: 6 },
+  heroTitle: { fontFamily: fonts.playfairBold, fontSize: 27 },
+  hindi: { fontFamily: fonts.devanagariBold, letterSpacing: 0, textTransform: 'none' },
+  heroSub: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 19, marginTop: 6 },
+  heroRule: { marginTop: 12, width: 29, height: 2, borderRadius: 1 },
+  heroArt: { width: 116, height: 128, marginRight: 6, alignItems: 'center', justifyContent: 'center' },
+  artCircle: { width: 93, height: 93, borderRadius: 47, borderWidth: 1, position: 'absolute' },
+  krishna: { width: 137, height: 137 },
+  heroSpark: { position: 'absolute', right: 3, top: 16 },
+  categories: { marginTop: 3, marginBottom: 17 },
+  catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  catCard: { minWidth: 0, minHeight: 72, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4, paddingVertical: 6, overflow: 'hidden' },
+  catThird: { flexBasis: '31%', flexGrow: 1 },
+  catWide: { flexBasis: '47%', flexGrow: 1 },
+  catGlyph: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  catLabel: { fontFamily: fonts.interSemi, fontSize: 11.5, textAlign: 'center' },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 15, paddingHorizontal: 12, minHeight: 50, marginBottom: 14 },
+  searchInput: { flex: 1, minWidth: 0, fontFamily: fonts.inter, fontSize: 13.5, paddingVertical: 9 },
+  searchClear: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  occasion: { marginBottom: 6 },
+  catalogRows: { gap: 7 },
+  catalogRow: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingRight: 5, borderRadius: 13, borderWidth: 1, overflow: 'hidden' },
+  catalogMain: { flex: 1, minWidth: 0, minHeight: 59, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6 },
+  catalogThumb: { width: 42, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  rowCopy: { flex: 1, minWidth: 0 },
+  seeAll: { minHeight: 46, marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 6, paddingHorizontal: 3 },
+  seeAllLabel: { fontFamily: fonts.interSemi, fontSize: 13, flexShrink: 1 },
 
-  // The host bleeds to the screen edges so the fades sit on the true edge, not inside the gutter.
-  railHost: { marginHorizontal: -18, marginBottom: 20 },
-  catsScroll: {},
-  // paddingRight < paddingLeft so the rail runs past the edge and a chip is always
-  // caught mid-way — the "peek" that tells you the row keeps going.
-  catsContent: { gap: 12, paddingLeft: 18, paddingRight: 40, paddingVertical: 4 },
-  railFade: { position: 'absolute', top: 0, bottom: 0, width: 34 },
-  catCard: { width: 78, height: 86, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 6, overflow: 'hidden' },
-  catLabel: { fontFamily: fonts.interSemi, fontSize: 9, letterSpacing: 0.4, textAlign: 'center', lineHeight: 12, textTransform: 'uppercase' },
-
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, height: 48, marginBottom: 16 },
-  searchInput: { flex: 1, fontFamily: fonts.inter, fontSize: 13.5, paddingVertical: 0, height: '100%' },
-  searchClear: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-
-  countChip: { minWidth: 24, height: 20, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
+  countChip: { minWidth: 24, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
   countChipText: { fontFamily: fonts.interSemi, fontSize: 10, letterSpacing: 0.2 },
 
   crRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -990,9 +823,9 @@ const styles = StyleSheet.create({
   crFill: { height: '100%', borderRadius: 2 },
   crPct: { fontFamily: fonts.interSemi, fontSize: 10, marginTop: 5 },
 
-  secCard: { borderRadius: 18, borderWidth: 1, padding: 18, marginBottom: 20, overflow: 'hidden' },
-  secHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  secLabel: { fontFamily: fonts.interSemi, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
+  secCard: { borderRadius: 20, borderWidth: 1, padding: 13, marginBottom: 14, overflow: 'hidden' },
+  secHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 },
+  secLabel: { fontFamily: fonts.playfairBold, fontSize: 17, flexShrink: 1 },
 
   empty: { alignItems: 'center', paddingVertical: 18, gap: 10 },
   emptyIc: { width: 54, height: 54, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
@@ -1036,7 +869,7 @@ const styles = StyleSheet.create({
 
   vedaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   vedaCardWrap: { width: '47%', flexGrow: 1 },
-  vedaCard: { width: '100%', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1 },
+  vedaCard: { width: '100%', flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 8, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
   vedaCover: { width: 68, height: 92, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   vedaCoverOm: { color: '#fff7d6', fontSize: 18, fontFamily: fonts.devanagari, lineHeight: 22 },
   vedaCoverName: { color: '#fff7d6', fontSize: 10.5, fontFamily: fonts.devanagari, lineHeight: 14, textAlign: 'center' },
@@ -1045,9 +878,8 @@ const styles = StyleSheet.create({
   vedaName: { fontFamily: fonts.interSemi, fontSize: 14, marginTop: 12, textAlign: 'center', alignSelf: 'stretch' },
   vedaSub: { fontFamily: fonts.inter, fontSize: 10.5, letterSpacing: 0.2, marginTop: 2, textAlign: 'center', alignSelf: 'stretch', lineHeight: 15 },
   scriptHint: { fontFamily: fonts.inter, fontSize: 11.5, lineHeight: 16, marginBottom: 12, marginTop: -4 },
-  rightsNote: { fontFamily: fonts.inter, fontSize: 10.5, lineHeight: 15, marginTop: 12, fontStyle: 'italic' },
   readPill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginTop: 10 },
   readPillText: { fontFamily: fonts.interSemi, fontSize: 10.5, letterSpacing: 1 },
   saveBtnAbs: { position: 'absolute', top: 8, right: 8 },
-  saveBtn: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  saveBtn: { width: 34, height: 34, borderRadius: 11, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });

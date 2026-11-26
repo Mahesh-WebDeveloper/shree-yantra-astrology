@@ -53,7 +53,7 @@ export function GoldButton({ label, onPress, variant = 'primary', style, icon, t
           styles.base,
           compact && styles.baseCompact,
           {
-            backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : '#ffffff',
+            backgroundColor: theme.cardBg2,
             borderColor: theme.cardBorder,
             borderWidth: 1,
             opacity: pressed ? 0.94 : 1,

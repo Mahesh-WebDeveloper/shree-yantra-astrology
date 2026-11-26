@@ -80,6 +80,7 @@ router.post('/auth/login', authCtrl.login);
 router.post('/auth/request-otp', authCtrl.requestOtp);
 router.post('/auth/verify-otp', authCtrl.verifyOtp);
 router.post('/auth/google', authCtrl.google);
+router.get('/auth/session', requireAuth, (_req, res) => res.json({ active: true }));
 router.get('/auth/me', requireAuth, authCtrl.me);
 router.post('/auth/set-password', requireAuth, authCtrl.setPassword);
 

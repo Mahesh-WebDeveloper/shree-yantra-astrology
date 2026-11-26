@@ -19,6 +19,15 @@ export type User = {
   interests: string[]
   profile: Record<string, unknown>
   plan: Plan
+  access?: { active: boolean; source: 'none' | 'manual' | 'trial' | 'paid'; expiresAt?: string | null }
+  manualPremium?: {
+    enabled: boolean
+    active: boolean
+    expiresAt?: string | null
+    note?: string
+    grantedAt?: string | null
+    revokedAt?: string | null
+  } | null
   role: Role
   blocked: boolean
   createdAt: string
@@ -156,7 +165,7 @@ export type FaqItem = {
   published: boolean
 }
 
-export type MediaCategory = 'mantra' | 'spiritual_music' | 'bhajan'
+export type MediaCategory = 'mantra' | 'spiritual_music' | 'bhajan' | 'aarti' | 'meditation'
 export type MediaSourceType = 'audio' | 'youtube' | 'external' | 'video'
 
 export type MediaItem = {

@@ -1,381 +1,503 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, LayoutAnimation, Platform, UIManager, Switch, Alert } from 'react-native';
-import Svg, { Path, Polygon, Polyline, Circle, Rect, Line } from 'react-native-svg';
-import { Swipeable } from 'react-native-gesture-handler';
-import { LinearGradient } from 'expo-linear-gradient';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { useTheme } from '../theme/ThemeProvider';
-import { fonts, radii } from '../theme/tokens';
+import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { FadeIn, FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path } from 'react-native-svg';
 import { Page } from '../components/Page';
-import { hTap, hSelect, hSuccess } from '../lib/haptics';
-import {
-  getNotifications, markNotificationRead, markAllNotificationsRead,
-  deleteNotification, clearAllNotifications, AppNotification,
-} from '../lib/api';
+import { Chevron } from '../components/icons/CommonIcons';
+import { SunArt } from '../components/icons/WelcomeArt';
+import { useLang } from '../i18n/LanguageProvider';
 import { getDailyReminder, setDailyReminder } from '../lib/notifications';
-import { setUnread, bumpUnread } from '../lib/notificationStore';
-import { useT, useLang } from '../i18n/LanguageProvider';
+import { bumpUnread, getUnread, setUnread } from '../lib/notificationStore';
+import { hSelect, hSuccess, hTap } from '../lib/haptics';
+import {
+  clearAllNotifications, deleteNotification, getNotifications, markAllNotificationsRead, markNotificationRead,
+  type AppNotification,
+} from '../lib/api';
+import { useTheme } from '../theme/ThemeProvider';
+import { fonts } from '../theme/tokens';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
+const PALETTES = {
+  dark: {
+    hero: ['#34271c', '#211915', '#18141a'], card: '#181513', unread: '#241b14', controls: '#161311',
+    line: '#57412c', unreadLine: '#836035', gold: '#f5cd83', text: '#fff0db', muted: '#d1bea6',
+    goldTint: '#3c2c1a', plumTint: '#302538', plum: '#e2c7ed', quietTint: '#2b241f', switchOff: '#685746',
+    danger: '#f2b9a5', dangerPanel: '#572b29', ripple: 'rgba(245,205,131,0.17)',
+  },
+  light: {
+    hero: ['#ffedc9', '#fff7e6', '#f3e9f1'], card: '#fffaf1', unread: '#fff0d5', controls: '#f9f1e6',
+    line: '#d8c3a6', unreadLine: '#c0914b', gold: '#764511', text: '#2f2219', muted: '#64503f',
+    goldTint: '#f8e2b8', plumTint: '#eee4f2', plum: '#644675', quietTint: '#efe6da', switchOff: '#ad9275',
+    danger: '#8a352a', dangerPanel: '#f6dbd2', ripple: 'rgba(118,69,17,0.16)',
+  },
+} as const;
+type Palette = typeof PALETTES[keyof typeof PALETTES];
+const ACTIVE = ['#fce6af', '#edc179'] as const;
+const ACTIVE_INK = '#38250f';
+const ENTER = FadeInDown.duration(360).reduceMotion(ReduceMotion.System);
+const CONTENT_IN = FadeIn.duration(185).reduceMotion(ReduceMotion.System);
+const REFLOW = LinearTransition.duration(195).reduceMotion(ReduceMotion.System);
+const REMINDER_HOUR = 6;
+
+const COPY = {
+  en: {
+    title: 'Notifications', all: 'All', predictions: 'Predictions', offers: 'Offers', account: 'Account',
+    reminder: 'Daily Rashifal reminder', morning: 'Every morning at 6:00 AM',
+    on: 'On', off: 'Off', reminderError: 'Check notification permissions in Settings, then try again.',
+    today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier', now: 'Just now', min: 'min',
+    new: 'New', unreadOne: 'unread', unread: 'unread', caughtUp: 'All caught up', markAll: 'Mark all read',
+    open: 'Open', more: 'Read more', less: 'Show less',
+    delete: 'Delete notification', clear: 'Clear all', clearTitle: 'Clear all notifications?',
+    clearMessage: 'This will remove every notification from your inbox.', cancel: 'Cancel',
+    empty: 'No notifications yet', emptyFilter: 'No notifications in this category',
+    loading: 'Loading notifications…', loadError: 'Couldn’t load notifications.', retry: 'Try again',
+    saveError: 'Couldn’t update notifications. Try again.',
+  },
+  hi: {
+    title: 'सूचनाएँ', all: 'सभी', predictions: 'राशिफल', offers: 'ऑफ़र', account: 'खाता',
+    reminder: 'रोज़ का राशिफल रिमाइंडर', morning: 'हर सुबह 6 बजे',
+    on: 'चालू', off: 'बंद', reminderError: 'सेटिंग में सूचनाओं की अनुमति जाँचें और फिर कोशिश करें।',
+    today: 'आज', yesterday: 'कल', earlier: 'पहले', now: 'अभी', min: 'मिनट',
+    new: 'नई', unreadOne: 'नई सूचना', unread: 'नई सूचनाएँ', caughtUp: 'सभी सूचनाएँ पढ़ लीं', markAll: 'सभी पढ़ी हुई करें',
+    open: 'खोलें', more: 'पूरा पढ़ें', less: 'कम दिखाएँ',
+    delete: 'सूचना हटाएँ', clear: 'सभी हटाएँ', clearTitle: 'सभी सूचनाएँ हटाएँ?',
+    clearMessage: 'आपकी सूची से सभी सूचनाएँ हट जाएँगी।', cancel: 'रद्द करें',
+    empty: 'अभी कोई सूचना नहीं है', emptyFilter: 'इस श्रेणी में कोई सूचना नहीं है',
+    loading: 'सूचनाएँ आ रही हैं…', loadError: 'सूचनाएँ लोड नहीं हो सकीं।', retry: 'फिर कोशिश करें',
+    saveError: 'सूचनाएँ अपडेट नहीं हो सकीं। फिर कोशिश करें।',
+  },
+};
+type Copy = typeof COPY.en;
+type Category = 'predictions' | 'offers' | 'account';
+type Filter = 'all' | Category;
+const FILTERS: Filter[] = ['all', 'predictions', 'offers', 'account'];
+type Day = 'today' | 'yesterday' | 'earlier';
+const DAYS: Day[] = ['today', 'yesterday', 'earlier'];
+const GLYPHS = {
+  all: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.3 4a2 2 0 0 1-3.4 0',
+  predictions: 'M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z',
+  offers: 'M3 8h18v4H3zm2 4v9h14v-9M12 8v13m0-13H8a2.5 2.5 0 1 1 2.2-3.5L12 8Zm0 0h4a2.5 2.5 0 1 0-2.2-3.5L12 8Z',
+  account: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2',
+  trash: 'M4 6h16M9 6V4h6v2m3 0-1 14H7L6 6m4 4v6m4-6v6',
+  check: 'm3 12 4 4 8-9m-3 9 9-9',
+  sun: 'M2 18h20M6 16a6 6 0 1 1 12 0M12 2v2m-8 2 2 2m14-2-2 2',
+} as const;
+function Glyph({ name, color, size = 20 }: { name: keyof typeof GLYPHS; color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessible={false}>
+      <Path d={GLYPHS[name]} stroke={color} strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+const DATE_FORMAT = {
+  en: new Intl.DateTimeFormat('en-IN', { month: 'short', day: 'numeric' }),
+  hi: new Intl.DateTimeFormat('hi-IN', { month: 'short', day: 'numeric' }),
+};
+const TIMES = {
+  en: new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' }),
+  hi: new Intl.DateTimeFormat('hi-IN', { hour: 'numeric', minute: '2-digit' }),
+};
+const categoryFor = (type: string): Category => type === 'account' ? 'account' : type === 'promo' ? 'offers' : 'predictions';
+const routeFor = (type: string) => type === 'account' ? 'ManageSubscription' : type === 'prediction' ? 'DailyPrediction' : undefined;
+
+function dateLabel(value: string, now: Date, lang: keyof typeof COPY): { day: Day; time: string } {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return { day: 'earlier', time: '' };
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const day = date.toDateString() === now.toDateString() ? 'today' : date.toDateString() === yesterday.toDateString() ? 'yesterday' : 'earlier';
+  const minutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60000));
+  const time = day === 'today' && minutes < 60
+    ? (minutes < 1 ? COPY[lang].now : minutes + ' ' + COPY[lang].min)
+    : day === 'earlier' ? DATE_FORMAT[lang].format(date) : TIMES[lang].format(date);
+  return { day, time };
 }
 
-const sw = (c: string) => ({ width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none' as const, stroke: c, strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const });
-
-// category = one of the tabs; icon = the glyph shown per row
-type Cat = 'predictions' | 'offers' | 'account';
-type Icon = 'star' | 'crown' | 'clock' | 'chart' | 'chat' | 'bell';
-
-interface Note { id: string; cat: Cat; icon: Icon; title: string; msg: string; ts: string; unread: boolean; go?: string; }
-
-const ICONS: Record<Icon, (c: string) => React.ReactNode> = {
-  star: (c) => <Svg {...sw(c)}><Polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></Svg>,
-  crown: (c) => <Svg {...sw(c)}><Path d="M2 8l4 6 5-7 5 7 4-4-2 12H4z" /></Svg>,
-  clock: (c) => <Svg {...sw(c)}><Circle cx={12} cy={12} r={10} /><Polyline points="12 6 12 12 16 14" /></Svg>,
-  chart: (c) => <Svg {...sw(c)}><Line x1={3} y1={21} x2={21} y2={21} /><Rect x={5} y={11} width={3.4} height={8} /><Rect x={10.3} y={7} width={3.4} height={12} /><Rect x={15.6} y={3.5} width={3.4} height={15.5} /></Svg>,
-  chat: (c) => <Svg {...sw(c)}><Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></Svg>,
-  bell: (c) => <Svg {...sw(c)}><Path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><Path d="M13.73 21a2 2 0 0 1-3.46 0" /></Svg>,
-};
-
-const TrashIcon = ({ c, size = 15 }: { c: string; size?: number }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-    <Polyline points="3 6 5 6 21 6" /><Path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-  </Svg>
-);
-
-const TABS: { key: 'all' | Cat; label: string }[] = [
-  { key: 'all', label: 'ALL' },
-  { key: 'predictions', label: 'PREDICTIONS' },
-  { key: 'offers', label: 'OFFERS' },
-  { key: 'account', label: 'ACCOUNT' },
-];
-
-const easeNext = () => LayoutAnimation.configureNext(LayoutAnimation.create(220, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
-
-// backend notification type → category / icon / deep-link screen
-const ncat = (t: string): Cat => (t === 'account' ? 'account' : t === 'promo' ? 'offers' : 'predictions');
-const nicon = (t: string): Icon => (t === 'account' ? 'crown' : t === 'promo' ? 'star' : 'bell');
-const ngo = (t: string): string | undefined => (t === 'account' ? 'ManageSubscription' : t === 'prediction' ? 'DailyPrediction' : undefined);
-
-const relDay = (iso: string) => {
-  const d = new Date(iso); const now = new Date();
-  const sd = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((sd(now) - sd(d)) / 86400000);
-  return diff <= 0 ? 'TODAY' : diff === 1 ? 'YESTERDAY' : 'EARLIER';
-};
-const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const relTime = (iso: string) => {
-  const d = new Date(iso); const mins = Math.floor((Date.now() - d.getTime()) / 60000);
-  if (mins < 1) return 'now';
-  if (mins < 60) return `${mins} min`;
-  if (mins < 1440) return `${Math.floor(mins / 60)} hr`;
-  return `${d.getDate()} ${MONS[d.getMonth()]}`;
-};
-
-// Local daily "आज का राशिफल" reminder — scheduled on the device (works offline, no server).
-const REMINDER_HOUR = 6; // 6:00 AM
-function DailyReminderCard() {
-  const { theme } = useTheme();
-  const { lang } = useLang();
-  const hi = lang === 'hi';
+function DailyReminderCard({ palette, dark, words, hi }: { palette: Palette; dark: boolean; words: Copy; hi: boolean }) {
   const [on, setOn] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-  React.useEffect(() => {
-    getDailyReminder().then((r) => {
-      setOn(r.on);
-      if (r.on && r.hour !== REMINDER_HOUR) setDailyReminder(true, REMINDER_HOUR, 0); // migrate old 8 AM → 6 AM
-    });
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const saved = await getDailyReminder();
+        if (!active) return;
+        const migrate = saved.on && (saved.hour !== REMINDER_HOUR || saved.minute !== 0);
+        const enabled = migrate ? await setDailyReminder(true, REMINDER_HOUR, 0) : saved.on;
+        if (active) { setOn(enabled); setFailed(migrate && !enabled); }
+      } catch {
+        if (active) setFailed(true);
+      } finally {
+        if (active) setBusy(false);
+      }
+    })();
+    return () => { active = false; };
   }, []);
 
   const toggle = async (next: boolean) => {
     if (busy) return;
     hSelect();
     setBusy(true);
-    setOn(next); // optimistic
-    const ok = await setDailyReminder(next, REMINDER_HOUR, 0);
-    if (ok && next) hSuccess();
-    if (!ok && next) {
-      setOn(false); // permission denied
-      Alert.alert(
-        hi ? 'सूचना की अनुमति चाहिए' : 'Notifications permission needed',
-        hi ? 'रिमाइंडर पाने के लिए Settings में इस ऐप की सूचनाएँ चालू करें।' : 'Enable notifications for this app in Settings to receive the reminder.'
-      );
+    setFailed(false);
+    try {
+      const saved = await setDailyReminder(next, REMINDER_HOUR, 0);
+      if (saved) { setOn(next); if (next) hSuccess(); }
+      else setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   return (
-    <Pressable onPress={() => toggle(!on)} style={[styles.reminderCard, { borderColor: on ? theme.gold3 : theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.06)' : 'rgba(255,247,224,0.9)' }]}>
-      <View style={styles.reminderRow}>
-        <View style={[styles.reminderIcon, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.12)' : '#fff' }]}>
-          <Text style={styles.reminderEmoji}>🌅</Text>
+    <Animated.View entering={ENTER}>
+      <LinearGradient colors={palette.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={[styles.hero, { borderColor: palette.line }]}>
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.sunArt}>
+          <SunArt size={158} dark={dark} />
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.reminderTitle, { color: theme.text }]}>{hi ? 'रोज़ का राशिफल रिमाइंडर' : 'Daily Rashifal Reminder'}</Text>
-          <Text style={[styles.reminderSub, { color: on ? theme.gold2 : theme.textMuted }]}>
-            {on
-              ? (hi ? '✓ हर सुबह 6:00 बजे राशिफल की सूचना मिलेगी' : '✓ You’ll be notified every day at 6:00 AM')
-              : (hi ? 'हर सुबह 6:00 बजे अपना राशिफल पाएँ' : 'Get your rashifal every morning at 6:00 AM')}
-          </Text>
-        </View>
-        <View style={styles.reminderRight}>
-          <View style={[styles.timePill, { borderColor: on ? theme.gold3 : theme.cardBorder, backgroundColor: on ? (theme.isDark ? 'rgba(233,184,80,0.14)' : 'rgba(233,184,80,0.14)') : 'transparent' }]}>
-            <Text style={[styles.timePillTxt, { color: on ? theme.gold1 : theme.textMuted }]}>6:00 AM</Text>
+        <View style={styles.reminderRow}>
+          <View style={styles.grow}>
+            <View style={[styles.timeTag, { backgroundColor: palette.goldTint }]}>
+              <Glyph name="sun" size={17} color={palette.gold} />
+              <Text style={[styles.small, hi && styles.hindi, { color: palette.gold }]}>{words.morning}</Text>
+            </View>
+            <Text accessibilityRole="header" style={[styles.reminderTitle, hi && styles.hindiBold, { color: palette.text }]}>
+              {words.reminder}
+            </Text>
           </View>
-          <Switch value={on} onValueChange={toggle} trackColor={{ true: theme.gold1, false: theme.cardBorder }} thumbColor="#fff" />
+          <View style={[styles.reminderControl, { backgroundColor: palette.card, borderColor: palette.line }]}>
+            <Switch accessibilityLabel={words.reminder} value={on} disabled={busy} onValueChange={(next) => void toggle(next)}
+              trackColor={{ true: '#c58e46', false: palette.switchOff }} thumbColor={on ? '#ffe7b3' : '#fff7ec'} />
+            <Text accessible={false} style={[styles.small, hi && styles.hindi, { color: on ? palette.gold : palette.muted }]}>
+              {busy ? '…' : on ? words.on : words.off}
+            </Text>
+          </View>
         </View>
-      </View>
-    </Pressable>
+        {failed && <Text accessibilityRole="alert" style={[styles.small, { color: palette.danger }]}>{words.reminderError}</Text>}
+      </LinearGradient>
+    </Animated.View>
+  );
+}
+
+function NotificationRow({ note, group, time, expanded, busy, palette, words, hi, onOpen, onExpand, onDelete }: {
+  note: AppNotification; group: Category; time: string; expanded: boolean; busy: boolean; palette: Palette; words: Copy; hi: boolean;
+  onOpen: () => void; onExpand: () => void; onDelete: () => void;
+}) {
+  const unread = !note.read;
+  const linked = !!routeFor(note.type);
+  const long = (note.body?.length || 0) > 90 || note.body?.includes('\n');
+  const tint = group === 'account' ? palette.plumTint : group === 'offers' ? palette.goldTint : palette.quietTint;
+  const accent = group === 'account' ? palette.plum : palette.gold;
+  return (
+    <Animated.View layout={REFLOW}>
+      <ReanimatedSwipeable enabled={!busy} friction={1.8} rightThreshold={44} overshootRight={false}
+        onSwipeableOpen={onDelete} renderRightActions={() => (
+          <View style={[styles.swipeDel, { backgroundColor: palette.dangerPanel }]}>
+            <Glyph name="trash" size={20} color={palette.danger} />
+          </View>
+        )}>
+        <View style={[styles.row, {
+          borderColor: unread ? palette.unreadLine : palette.line,
+          backgroundColor: unread ? palette.unread : palette.card,
+        }]}>
+          {unread && <View style={[styles.unreadRail, { backgroundColor: palette.gold }]} />}
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={[note.title, unread && words.new, time, note.body].filter(Boolean).join('. ')}
+            onPress={onOpen} android_ripple={{ color: palette.ripple }} style={styles.rowMain}>
+            <View style={[styles.rowIcon, { backgroundColor: tint }]}><Glyph name={group} color={accent} /></View>
+            <View style={styles.grow}>
+              <View style={styles.meta}>
+                {!!time && <Text style={[styles.small, { color: palette.muted }]}>{time}</Text>}
+                {unread && <View style={styles.newLabel}>
+                  <View style={[styles.dot, { backgroundColor: palette.gold }]} />
+                  <Text style={[styles.small, hi && styles.hindi, { color: palette.gold }]}>{words.new}</Text>
+                </View>}
+              </View>
+              <Text style={[styles.rowTitle, hi && styles.hindiBold, { color: palette.text }]}>{note.title}</Text>
+              <Text numberOfLines={long && !expanded ? 2 : undefined} style={[styles.message, { color: palette.muted }]}>{note.body}</Text>
+            </View>
+          </Pressable>
+          <View style={[styles.rowActions, { borderColor: palette.line }]}>
+            {long ? (
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={onExpand} android_ripple={{ color: palette.ripple }}
+                style={styles.rowAction}>
+                <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{expanded ? words.less : words.more}</Text>
+                <Chevron dir={expanded ? 'up' : 'down'} color={palette.gold} size={14} />
+              </Pressable>
+            ) : linked && (
+              <Pressable accessibilityRole="button" accessibilityLabel={words.open + ' ' + note.title} onPress={onOpen}
+                android_ripple={{ color: palette.ripple }} style={styles.rowAction}>
+                <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.open}</Text>
+                <Chevron dir="right" color={palette.gold} size={14} />
+              </Pressable>
+            )}
+            <Pressable accessibilityRole="button" accessibilityLabel={words.delete + ' ' + note.title} disabled={busy}
+              onPress={onDelete} android_ripple={{ color: palette.ripple }} style={styles.rowDelete}>
+              <Glyph name="trash" color={palette.muted} size={17} />
+            </Pressable>
+          </View>
+        </View>
+      </ReanimatedSwipeable>
+    </Animated.View>
   );
 }
 
 export function NotificationsScreen({ navigation }: any) {
   const { theme } = useTheme();
-  const t = useT();
   const { lang } = useLang();
   const hi = lang === 'hi';
-  const [tab, setTab] = useState<'all' | Cat>('all');
-  const [live, setLive] = useState<AppNotification[] | null>(null);
-  const [read, setRead] = useState<Set<string>>(new Set());     // local optimistic read
-  const [gone, setGone] = useState<Set<string>>(new Set());     // local optimistic delete
-  const [expanded, setExpanded] = useState<Set<string>>(new Set()); // long-body read-more
+  const language = hi ? 'hi' : 'en';
+  const words = COPY[language];
+  const palette = PALETTES[theme.name];
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 355 || fontScale > 1.25;
+  const [filter, setFilter] = useState<Filter>('all');
+  const [notes, setNotes] = useState<AppNotification[] | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [loadError, setLoadError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const mutation = useRef(false);
+  const loadId = useRef(0);
 
-  const load = useCallback(() => {
-    getNotifications().then((r) => {
-      setLive(r.notifications || []);
-      setUnread(r.unreadCount || 0);
-    }).catch(() => { setLive([]); });
+  const load = useCallback(async () => {
+    if (mutation.current) return;
+    const id = ++loadId.current;
+    setLoadError(false);
+    try {
+      const result = await getNotifications();
+      if (id === loadId.current) {
+        setNotes(result.notifications || []);
+        setUnread(result.unreadCount || 0);
+      }
+    } catch {
+      if (id === loadId.current) setLoadError(true);
+    }
   }, []);
+  useFocusEffect(useCallback(() => {
+    void load();
+    return () => { loadId.current++; };
+  }, [load, language]));
 
-  // refresh every time the screen gains focus (keeps the list + badge live)
-  useFocusEffect(useCallback(() => { load(); }, [load]));
-
-  const isReadN = (n: AppNotification) => read.has(n._id) || !!n.read;
-
-  // live data → date-grouped sections, minus locally-deleted, filtered by tab
   const sections = useMemo(() => {
-    const list = (live || []).filter((n) => !gone.has(n._id));
-    const groups: Record<string, Note[]> = { TODAY: [], YESTERDAY: [], EARLIER: [] };
-    list.forEach((n) => {
-      const ts = n.sentAt || n.createdAt;
-      const note: Note = { id: n._id, cat: ncat(n.type), icon: nicon(n.type), title: n.title, msg: n.body, ts: relTime(ts), unread: !isReadN(n), go: ngo(n.type) };
-      if (tab === 'all' || note.cat === tab) groups[relDay(ts)].push(note);
-    });
-    return ['TODAY', 'YESTERDAY', 'EARLIER'].map((day) => ({ day, items: groups[day] })).filter((s) => s.items.length);
-  }, [live, read, gone, tab]);
+    const now = new Date();
+    const groups = { today: [], yesterday: [], earlier: [] } as Record<Day, { note: AppNotification; group: Category; time: string }[]>;
+    for (const note of notes || []) {
+      const group = categoryFor(note.type);
+      if (filter !== 'all' && filter !== group) continue;
+      const { day, time } = dateLabel(note.sentAt || note.createdAt, now, language);
+      groups[day].push({ note, group, time });
+    }
+    return DAYS.map((day) => ({ day, items: groups[day] })).filter((section) => section.items.length > 0);
+  }, [notes, filter, language]);
 
-  const totalUnread = useMemo(() => (live || []).filter((n) => !gone.has(n._id) && !isReadN(n)).length, [live, read, gone]);
-  const anyItems = useMemo(() => (live || []).some((n) => !gone.has(n._id)), [live, gone]);
+  const unread = (notes || []).reduce((count, note) => count + Number(!note.read), 0);
 
-  const selectTab = (k: 'all' | Cat) => { if (k === tab) return; hSelect(); easeNext(); setTab(k); };
-
-  const markReadLocal = (n: Note) => {
-    if (n.unread) { setRead((r) => new Set(r).add(n.id)); bumpUnread(-1); markNotificationRead(n.id).catch(() => {}); }
+  const update = async (next: AppNotification[], delta: number | 'clear', send: () => Promise<number | undefined>) => {
+    if (!notes || mutation.current) return;
+    mutation.current = true;
+    loadId.current++;
+    setBusy(true);
+    setSaveError(false);
+    setNotes(next);
+    const unreadBefore = getUnread();
+    if (delta === 'clear') setUnread(0); else bumpUnread(delta);
+    try {
+      const count = await send();
+      if (typeof count === 'number') setUnread(count);
+    } catch {
+      setNotes(notes);
+      if (delta === 'clear') bumpUnread(unreadBefore); else bumpUnread(-delta);
+      setSaveError(true);
+    } finally {
+      mutation.current = false;
+      setBusy(false);
+    }
   };
 
-  const openNote = (n: Note) => {
+  const read = (note: AppNotification) => {
+    if (!note.read && notes) {
+      void update(notes.map((n) => n._id === note._id ? { ...n, read: true } : n), -1, async () => {
+        await markNotificationRead(note._id);
+        return undefined;
+      });
+    }
+  };
+  const open = (note: AppNotification) => {
     hTap();
-    if (n.unread) easeNext();
-    markReadLocal(n);
-    if (n.go) requestAnimationFrame(() => navigation.navigate(n.go as never));
+    read(note);
+    const route = routeFor(note.type);
+    if (route) requestAnimationFrame(() => navigation.navigate(route));
   };
-
-  const toggleExpand = (n: Note) => {
+  const toggleExpand = (note: AppNotification) => {
     hSelect();
-    easeNext();
-    setExpanded((e) => { const s = new Set(e); s.has(n.id) ? s.delete(n.id) : s.add(n.id); return s; });
-    markReadLocal(n); // reading the full text counts as read
+    setExpanded((before) => {
+      const after = new Set(before);
+      if (after.has(note._id)) after.delete(note._id); else after.add(note._id);
+      return after;
+    });
+    read(note);
   };
-
-  const markAll = () => {
-    if (!totalUnread) return;
-    hSuccess();
-    easeNext();
-    setRead(new Set((live || []).map((n) => n._id)));
-    setUnread(0);
-    markAllNotificationsRead().catch(() => {});
-  };
-
-  const deleteOne = (n: Note) => {
+  const deleteOne = (note: AppNotification) => {
+    if (!notes || mutation.current) return;
     hTap();
-    easeNext();
-    setGone((g) => new Set(g).add(n.id));
-    if (n.unread) bumpUnread(-1);
-    deleteNotification(n.id).then((r) => { if (typeof r.unreadCount === 'number') setUnread(r.unreadCount); }).catch(() => {});
+    void update(notes.filter((n) => n._id !== note._id), note.read ? 0 : -1, async () => (await deleteNotification(note._id)).unreadCount);
   };
-
+  const markAll = () => {
+    if (!notes || !unread || mutation.current) return;
+    hSuccess();
+    void update(notes.map((n) => ({ ...n, read: true })), 'clear', async () => (await markAllNotificationsRead()).unreadCount);
+  };
   const clearAll = () => {
-    if (!anyItems) return;
-    Alert.alert(
-      t('notif.clearTitle', 'Clear all notifications?'),
-      t('notif.clearMsg', 'This removes all your notifications. This cannot be undone.'),
-      [
-        { text: t('common.cancel', 'Cancel'), style: 'cancel' },
-        {
-          text: t('notif.clearAll', 'Clear all'),
-          style: 'destructive',
-          onPress: () => {
-            hSuccess();
-            easeNext();
-            setGone(new Set((live || []).map((n) => n._id)));
-            setUnread(0);
-            clearAllNotifications().catch(() => {});
-          },
-        },
-      ]
-    );
+    if (!notes?.length || mutation.current) return;
+    Alert.alert(words.clearTitle, words.clearMessage, [
+      { text: words.cancel, style: 'cancel' },
+      { text: words.clear, style: 'destructive', onPress: () => {
+        hTap();
+        void update([], 'clear', async () => (await clearAllNotifications()).unreadCount);
+      } },
+    ]);
   };
-
-  const dim = theme.isDark ? '#b89a5b' : theme.textMuted;
 
   return (
-    <Page
-      title={hi ? 'सूचनाएँ' : 'Notifications'}
-      onBack={() => { hTap(); navigation.goBack(); }}
-      right={anyItems ? (
-        <Pressable onPress={clearAll} hitSlop={10}>
-          <TrashIcon c={theme.gold1} size={19} />
-        </Pressable>
-      ) : undefined}
-    >
-      <DailyReminderCard />
+    <Page title={words.title} onBack={() => navigation.goBack()} contentStyle={styles.page}>
+      <DailyReminderCard palette={palette} dark={theme.isDark} words={words} hi={hi} />
 
-      <View style={styles.tabs}>
-        {TABS.map((tb) => {
-          const active = tb.key === tab;
-          return active ? (
-            <Pressable key={tb.key} onPress={() => selectTab(tb.key)} style={styles.tabWrap}>
-              <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.tab}>
-                <Text style={[styles.tabText, { color: theme.buttonInk }]}>{tb.label}</Text>
-              </LinearGradient>
-            </Pressable>
-          ) : (
-            <Pressable key={tb.key} onPress={() => selectTab(tb.key)} style={({ pressed }) => [styles.tabWrap, styles.tab, { borderWidth: 1, borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : '#fffdf7' }, pressed && { transform: [{ scale: 0.96 }] }]}>
-              <Text style={[styles.tabText, { color: theme.goldText }]}>{tb.label}</Text>
+      <View accessibilityRole="tablist"
+        style={[styles.filters, compact && styles.filtersWrap, { borderColor: palette.line, backgroundColor: palette.controls }]}>
+        {FILTERS.map((key) => {
+          const selected = key === filter;
+          const color = selected ? ACTIVE_INK : palette.muted;
+          return (
+            <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }}
+              onPress={() => { if (!selected) { hSelect(); setFilter(key); } }}
+              android_ripple={{ color: palette.ripple, foreground: true }}
+              style={[styles.filter, compact && styles.filterHalf, selected && { backgroundColor: ACTIVE[1] }]}>
+              {selected && <LinearGradient colors={ACTIVE} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+              <View style={styles.filterContent}>
+                <Glyph name={key} color={color} size={17} />
+                <Text style={[styles.filterText, hi && styles.hindi, { color }]}>{words[key]}</Text>
+              </View>
             </Pressable>
           );
         })}
       </View>
 
-      {/* unread count + mark all */}
-      <View style={styles.headRow}>
-        <Text style={[styles.countText, { color: dim }]}>
-          {totalUnread > 0 ? `${totalUnread} ${t('notif.unread', 'unread')}` : t('notif.allCaught', 'You’re all caught up')}
-        </Text>
-        {totalUnread > 0 && (
-          <Pressable onPress={markAll} hitSlop={6} style={({ pressed }) => [styles.markAll, pressed && { opacity: 0.6 }]}>
-            <Text style={[styles.markText, { color: theme.gold2 }]}>{t('notif.markAll', 'MARK ALL AS READ')}</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {sections.length === 0 ? (
-        <View style={styles.empty}>
-          <View style={[styles.emptyIcon, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.06)' : '#ffffff' }]}>
-            <Svg width={34} height={34} viewBox="0 0 24 24" fill="none" stroke={theme.gold2} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><Path d="M13.7 21a2 2 0 0 1-3.4 0" />
-            </Svg>
+      {notes?.length ? (
+        <View style={styles.toolbar}>
+          <View style={styles.unreadCount}>
+            {!!unread && <View style={[styles.dot, { backgroundColor: palette.gold }]} />}
+            <Text accessibilityLiveRegion="polite" style={[styles.count, hi && styles.hindi, { color: palette.text }]}>
+              {unread ? unread + ' ' + (unread === 1 ? words.unreadOne : words.unread) : words.caughtUp}
+            </Text>
           </View>
-          <Text style={[styles.emptyText, { color: theme.textSoft }]}>
-            {live === null ? t('notif.loading', 'Loading…') : t('notif.none', 'No notifications yet')}
-          </Text>
+          <View style={styles.bulkActions}>
+            {!!unread && <Pressable accessibilityRole="button" disabled={busy} onPress={markAll}
+              android_ripple={{ color: palette.ripple }} style={[styles.bulkButton, { backgroundColor: palette.goldTint }]}>
+              <Glyph name="check" color={palette.gold} size={16} />
+              <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.markAll}</Text>
+            </Pressable>}
+            <Pressable accessibilityRole="button" accessibilityLabel={words.clear} disabled={busy} onPress={clearAll}
+              android_ripple={{ color: palette.ripple }} style={[styles.clearButton, { borderColor: palette.line }]}>
+              <Glyph name="trash" size={18} color={palette.muted} />
+            </Pressable>
+          </View>
         </View>
-      ) : (
-        sections.map((s) => (
-          <View key={s.day}>
-            <Text style={[styles.day, { color: theme.gold2 }]}>{t(`notif.${s.day.toLowerCase()}`, s.day)}</Text>
-            <View style={{ gap: 10 }}>
-              {s.items.map((n) => {
-                const isLong = n.msg.length > 90;
-                const isOpen = expanded.has(n.id);
-                return (
-                  <Swipeable
-                    key={n.id}
-                    friction={1.8}
-                    rightThreshold={44}
-                    overshootRight={false}
-                    onSwipeableOpen={() => deleteOne(n)}
-                    renderRightActions={() => (
-                      <View style={styles.swipeDel}>
-                        <TrashIcon c="#fff" size={18} />
-                        <Text style={styles.swipeDelTxt}>{t('common.delete', 'Delete')}</Text>
-                      </View>
-                    )}
-                  >
-                    <Pressable
-                      onPress={() => openNote(n)}
-                      style={({ pressed }) => [
-                        styles.row,
-                        {
-                          backgroundColor: n.unread ? (theme.isDark ? 'rgba(20,14,4,0.98)' : 'rgba(255,250,238,1)') : theme.cardBg,
-                          borderColor: n.unread ? theme.gold3 : theme.cardBorder,
-                          opacity: n.unread ? 1 : 0.74,
-                        },
-                        pressed && { borderColor: theme.gold2 },
-                      ]}
-                    >
-                      <View style={[styles.icon, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.12)' : '#ffffff' }]}>
-                        {ICONS[n.icon](theme.gold1)}
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.title, { color: theme.text }]}>{n.title}</Text>
-                        <Text style={[styles.msg, { color: theme.textSoft }]} numberOfLines={isOpen ? undefined : 2}>{n.msg}</Text>
-                        {isLong && (
-                          <Pressable onPress={() => toggleExpand(n)} hitSlop={8} style={styles.readMoreWrap}>
-                            <Text style={[styles.readMore, { color: theme.gold2 }]}>
-                              {isOpen ? t('notif.less', 'Show less ⌃') : t('notif.more', 'Read more ⌄')}
-                            </Text>
-                          </Pressable>
-                        )}
-                        <Text style={[styles.time, { color: theme.textMuted }]}>{n.ts}</Text>
-                      </View>
-                      {n.unread && <View style={[styles.dot, { backgroundColor: theme.gold1, shadowColor: theme.gold1 }]} />}
-                    </Pressable>
-                  </Swipeable>
-                );
-              })}
+      ) : null}
+      {saveError && <Text accessibilityRole="alert" style={[styles.alert, { backgroundColor: palette.dangerPanel, color: palette.danger }]}>{words.saveError}</Text>}
+      {loadError && (
+        <View style={[styles.loadError, { borderColor: palette.line, backgroundColor: palette.card }]}>
+          <Text accessibilityRole="alert" style={[styles.message, styles.grow, { color: palette.text }]}>{words.loadError}</Text>
+          <Pressable accessibilityRole="button" onPress={() => void load()} style={[styles.bulkButton, { backgroundColor: palette.goldTint }]}>
+            <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.retry}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {sections.length ? (
+        <Animated.View key={filter} entering={CONTENT_IN} style={styles.sections}>
+          {sections.map((section) => (
+            <Animated.View key={section.day} layout={REFLOW} style={styles.group}>
+              <View style={styles.groupLabel}>
+                <Text accessibilityRole="header" style={[styles.day, hi && styles.hindi, { color: palette.muted }]}>{words[section.day]}</Text>
+                <View style={[styles.separator, { backgroundColor: palette.line }]} />
+              </View>
+              {section.items.map(({ note, group, time }) => (
+                <NotificationRow key={note._id} note={note} group={group} time={time} expanded={expanded.has(note._id)}
+                  busy={busy} palette={palette} words={words} hi={hi}
+                  onOpen={() => open(note)} onExpand={() => toggleExpand(note)} onDelete={() => deleteOne(note)} />
+              ))}
+            </Animated.View>
+          ))}
+        </Animated.View>
+      ) : !loadError && (
+        <Animated.View key={notes === null ? 'loading' : filter} entering={CONTENT_IN}
+          style={[styles.empty, { borderColor: palette.line, backgroundColor: palette.card }]}>
+          {notes === null ? <ActivityIndicator color={palette.gold} /> : (
+            <View style={[styles.emptyIcon, { backgroundColor: palette.goldTint }]}>
+              <Glyph name={filter} size={25} color={palette.gold} />
             </View>
-          </View>
-        ))
+          )}
+          <Text accessibilityLiveRegion="polite" style={[styles.emptyText, hi && styles.hindi, { color: palette.text }]}>
+            {notes === null ? words.loading : filter === 'all' ? words.empty : words.emptyFilter}
+          </Text>
+        </Animated.View>
       )}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  reminderCard: { borderWidth: 1, borderRadius: 16, marginBottom: 12, overflow: 'hidden' },
-  reminderRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  reminderIcon: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  reminderEmoji: { fontSize: 22 },
-  reminderTitle: { fontFamily: fonts.interBold, fontSize: 14 },
-  reminderSub: { fontFamily: fonts.inter, fontSize: 11.5, lineHeight: 16, marginTop: 3 },
-  reminderRight: { alignItems: 'center', gap: 7 },
-  timePill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
-  timePillTxt: { fontFamily: fonts.interBold, fontSize: 10.5, letterSpacing: 0.3 },
-  tabs: { flexDirection: 'row', gap: 6, marginBottom: 6 },
-  tabWrap: { flex: 1, borderRadius: radii.pill },
-  tab: { paddingVertical: 9, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontFamily: fonts.cinzelSemi, fontSize: 9, letterSpacing: 0.6 },
-
-  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  countText: { fontFamily: fonts.interMed, fontSize: 11.5, letterSpacing: 0.2 },
-  markAll: { paddingVertical: 6, paddingHorizontal: 2 },
-  markText: { fontFamily: fonts.interSemi, fontSize: 11, letterSpacing: 0.8 },
-
-  day: { fontFamily: fonts.cinzelSemi, fontSize: 11, letterSpacing: 2, marginTop: 14, marginBottom: 8 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: radii.lg, borderWidth: 1 },
-  icon: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: fonts.playfair, fontSize: 14.5 },
-  msg: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 18, marginTop: 3 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 4, marginLeft: 4, shadowOpacity: 0.9, shadowRadius: 5, shadowOffset: { width: 0, height: 0 }, elevation: 3 },
-  readMoreWrap: { marginTop: 5, alignSelf: 'flex-start' },
-  readMore: { fontFamily: fonts.interSemi, fontSize: 11.5, letterSpacing: 0.3 },
-  time: { fontFamily: fonts.inter, fontSize: 10, letterSpacing: 0.8, marginTop: 6 },
-  swipeDel: { backgroundColor: '#c0392b', justifyContent: 'center', alignItems: 'center', width: 82, borderRadius: radii.lg, gap: 3 },
-  swipeDelTxt: { color: '#fff', fontFamily: fonts.interSemi, fontSize: 11, letterSpacing: 0.4 },
-
-  empty: { alignItems: 'center', paddingVertical: 60 },
-  emptyIcon: { width: 72, height: 72, borderRadius: 36, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  emptyText: { fontFamily: fonts.inter, fontSize: 13.5 },
+  page: { paddingTop: 14, gap: 12 },
+  grow: { flex: 1, minWidth: 0 },
+  hindi: { fontFamily: fonts.devanagari },
+  hindiBold: { fontFamily: fonts.devanagariBold },
+  hero: { borderWidth: 1, borderRadius: 23, overflow: 'hidden', paddingHorizontal: 15, paddingVertical: 16, gap: 9 },
+  sunArt: { position: 'absolute', right: -22, top: -36, opacity: 0.24 },
+  reminderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  timeTag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5 },
+  reminderTitle: { fontFamily: fonts.playfairBold, fontSize: 22, marginTop: 8 },
+  reminderControl: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center', borderWidth: 1, borderRadius: 15, paddingHorizontal: 6, paddingVertical: 5, minHeight: 63 },
+  small: { fontFamily: fonts.interSemi, fontSize: 11.5, flexShrink: 1 },
+  filters: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, borderWidth: 1 },
+  filtersWrap: { flexWrap: 'wrap' },
+  filter: { flex: 1, minHeight: 49, borderRadius: 12, overflow: 'hidden' },
+  filterHalf: { flexBasis: '46%' },
+  filterContent: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, padding: 4 },
+  filterText: { fontFamily: fonts.interSemi, fontSize: 11, textAlign: 'center' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  unreadCount: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
+  count: { fontFamily: fonts.interSemi, fontSize: 14, flexShrink: 1 },
+  bulkActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  bulkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, paddingHorizontal: 9, borderRadius: 12, overflow: 'hidden' },
+  clearButton: { width: 44, minHeight: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  sections: { gap: 17 },
+  group: { gap: 8 },
+  groupLabel: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  day: { fontFamily: fonts.interSemi, fontSize: 13 },
+  separator: { flex: 1, height: StyleSheet.hairlineWidth },
+  row: { borderWidth: 1, borderRadius: 17, overflow: 'hidden' },
+  unreadRail: { position: 'absolute', left: 0, top: 15, width: 3, height: 23, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
+  rowMain: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, paddingTop: 12, paddingBottom: 9, gap: 10 },
+  rowIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 9, rowGap: 3 },
+  newLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  rowTitle: { fontFamily: fonts.playfairBold, fontSize: 17, marginTop: 3 },
+  message: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 20, marginTop: 2 },
+  rowActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth },
+  rowAction: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 12 },
+  rowDelete: { marginLeft: 'auto', minHeight: 44, minWidth: 46, alignItems: 'center', justifyContent: 'center' },
+  actionText: { fontFamily: fonts.interSemi, fontSize: 12 },
+  swipeDel: { width: 76, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
+  empty: { minHeight: 155, padding: 18, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  emptyIcon: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  emptyText: { fontFamily: fonts.interSemi, fontSize: 14, textAlign: 'center' },
+  loadError: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 15, borderWidth: 1, padding: 8 },
+  alert: { fontFamily: fonts.interMed, fontSize: 13, borderRadius: 12, padding: 9 },
 });

@@ -33,7 +33,7 @@ export function resolveApiBase(): string {
   }
   const envUrl = import.meta.env.VITE_API_URL as string | undefined
   if (envUrl) return envUrl.replace(/\/$/, '')
-  return 'http://168.144.185.66:4000'
+  return 'https://api.shreeyantraastrology.com'
 }
 
 /** Resolved at request time so Netlify cannot bake http://… into the bundle at build. */
@@ -1473,7 +1473,7 @@ export const getRigvedaExplanation = (mandala: number, sukta: number, verse: num
     mandala,
     sukta,
     verse,
-    lang: apiLang,
+    lang: apiLang, 
   })
 
 // ── Generic Veda / Purana / Chalisa ──
@@ -1523,7 +1523,7 @@ export const getVedaExplanation = (veda: string, book: number, section: number, 
     veda,
     book,
     section,
-    verse,
+    verse,  
     lang: apiLang,
   })
 

@@ -5,7 +5,8 @@ const paymentSubscriptionSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true, index: true },
     provider: { type: String, enum: ['razorpay'], default: 'razorpay', required: true },
     providerSubscriptionId: { type: String, unique: true, sparse: true, index: true },
-    providerPlanId: { type: String, required: true },
+    providerOrderId: { type: String, sparse: true, index: true },
+    providerPlanId: { type: String, default: 'plan_trial_order' },
     status: {
       type: String,
       enum: ['created', 'authenticated', 'active', 'pending', 'halted', 'cancelled', 'completed', 'expired'],

@@ -59,3 +59,8 @@ mobile/google-services.json
 # Firebase Admin service-account key (secret — never commit)
 firebase-service-account.json
 backend/firebase-service-account.json
+
+# Local deployment packages, production credentials, and Python caches
+/deploy/env.production
+/deploy/*.tar
+__pycache__/

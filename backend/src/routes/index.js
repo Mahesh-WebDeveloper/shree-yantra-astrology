@@ -10,7 +10,7 @@ const { createDasha } = require('../controllers/dasha.controller');
 const { createYoga } = require('../controllers/yoga.controller');
 const { createChoghadiya } = require('../controllers/choghadiya.controller');
 const { createSunrise } = require('../controllers/sunrise.controller');
-const { createPanchang, listPanchangFestivals, searchPanchangFestivalDates, getPanchangFestivalDetail, listObservanceCatalog } = require('../controllers/panchang.controller');
+const { createPanchang, listPanchangFestivals, searchPanchangFestivalDates, getPanchangFestivalDetail, listObservanceCatalog, getUpcomingEclipses } = require('../controllers/panchang.controller');
 const muhuratCtrl = require('../controllers/muhurat.controller');
 const { createMatch } = require('../controllers/match.controller');
 const { createGochar } = require('../controllers/gochar.controller');
@@ -22,6 +22,7 @@ const { createBrihatKundli } = require('../controllers/brihatKundli.controller')
 const numerologyCtrl = require('../controllers/numerology.controller');
 const horoscopeCtrl = require('../controllers/horoscope.controller');
 const aiCtrl = require('../controllers/ai.controller');
+const palmCtrl = require('../controllers/palmReading.controller');
 const authCtrl = require('../controllers/auth.controller');
 const profileCtrl = require('../controllers/profile.controller');
 const adminCtrl = require('../controllers/admin.controller');
@@ -102,6 +103,8 @@ if (env.payments.enabled) {
 router.use(COSTLY_ROUTES, aiLimiter);
 
 router.get('/health', health);
+router.get('/ai/palm-reading/status', requireAuth, palmCtrl.status);
+router.post('/ai/palm-reading', requireAuth, palmCtrl.userLimiter, palmCtrl.capacity, palmCtrl.read);
 
 // dashboard toggle (free <-> paid + auth methods)
 router.get('/settings', getSettings);
@@ -119,6 +122,7 @@ router.post('/auth/resend-otp', otpSendLimiter, authCtrl.resendOtp);
 router.post('/auth/verify-otp', otpVerifyLimiter, authCtrl.verifyOtp);
 router.post('/auth/msg91-widget/verify', otpVerifyLimiter, authCtrl.verifyMsg91Widget);
 router.post('/auth/google', authCtrl.google);
+router.get('/auth/session', requireAuth, (_req, res) => res.json({ active: true }));
 router.get('/auth/me', requireAuth, authCtrl.me);
 router.post('/auth/logout', requireAuth, authCtrl.logout);
 router.post('/auth/set-password', requireAuth, authCtrl.setPassword);
@@ -131,7 +135,11 @@ const paymentLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many payment attempts. Please wait before trying again.' },
 });
-router.get('/payments/config', requireAuth, paymentCtrl.config);
+router.get('/payments/config', paymentCtrl.config);
+// These aliases also used to accept a client-selected amount or user ID.
+router.post('/create-order', requireAuth, paymentLimiter, (req, res) =>
+  res.status(410).json({ error: 'Use subscription checkout in the updated app.', code: 'UPDATE_CHECKOUT' }));
+router.post('/verify-payment', requireAuth, paymentLimiter, paymentCtrl.verifyPayment);
 router.post('/payments/subscriptions', requireAuth, paymentLimiter, paymentCtrl.createSubscription);
 router.post('/payments/subscriptions/verify', requireAuth, paymentLimiter, paymentCtrl.verify);
 router.get('/payments/subscription', requireAuth, paymentCtrl.status);
@@ -298,6 +306,7 @@ router.post('/yoga', createYoga);
 router.post('/choghadiya', createChoghadiya);
 router.post('/sunrise', createSunrise);
 router.post('/panchang', createPanchang);
+router.post('/panchang/eclipses', getUpcomingEclipses);
 router.get('/panchang/observances', listObservanceCatalog); // catalog only (no dates) — the app searches this locally
 router.post('/panchang/festivals', listPanchangFestivals);
 router.post('/panchang/festival-search', searchPanchangFestivalDates);
@@ -323,6 +332,7 @@ router.post('/vastu/ask', vastuCtrl.ask);
 
 // AI (Gemini) — VedAstro data + user info se rashifal/insights generate
 router.post('/ai/daily-prediction', aiCtrl.dailyPrediction);
+router.post('/ai/personal-rashifal', requireAuth, aiCtrl.personalRashifal);
 router.post('/ai/period-prediction', aiCtrl.periodPrediction);
 router.post('/ai/sign-rashifal', aiCtrl.signRashifal);
 router.post('/baby-names', aiCtrl.babyNames);

@@ -1,0 +1,1 @@
+import{m as e}from"./endpoints-DEl4s3TB.js";var t=e(`chevron-down`,[[`path`,{d:`m6 9 6 6 6-6`,key:`qrunsl`}]]);export{t};

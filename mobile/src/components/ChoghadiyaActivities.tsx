@@ -1,8 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path, Circle, Rect, Polygon, Polyline, Line } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
+import { choghadiyaPalette } from '../theme/choghadiya';
 import { useT, useLang } from '../i18n/LanguageProvider';
 import { aActivity, aPeriod } from '../i18n/astro';
 
@@ -82,7 +84,7 @@ const ACTIVITIES = [
   { id: 'social', title: 'Social Media Posting', tag: 'CHAR', color: 'purple' },
   { id: 'interview', title: 'Interview / Meeting', tag: 'SHUBH', color: 'green' },
   { id: 'worship', title: 'Worship / Prayer', tag: 'AMRIT', color: 'gold' },
-];
+] as const;
 
 export const ChoghadiyaActivities = React.memo(function ChoghadiyaActivities({
   activeChoghadiya,
@@ -95,82 +97,46 @@ export const ChoghadiyaActivities = React.memo(function ChoghadiyaActivities({
   const t = useT();
   const { lang } = useLang();
   const activeUp = (activeChoghadiya || '').toUpperCase();
-
-  const getColor = (c: string) => {
-    switch (c) {
-      case 'green': return '#32cd32';
-      case 'purple': return '#bd5cff';
-      case 'gold': return theme.goldText;
-      case 'blue': return '#4499ff';
-      default: return theme.goldText;
-    }
-  };
-  /* web: radial-gradient(circle, rgba(c,0.2), transparent) + 1px border rgba(c,0.2)
-     → approximated with a soft solid fill + slightly stronger border */
-  const getFill = (c: string) => {
-    switch (c) {
-      case 'green': return 'rgba(50,205,50,0.10)';
-      case 'purple': return 'rgba(189,92,255,0.10)';
-      case 'gold': return 'rgba(238,203,122,0.10)';
-      case 'blue': return 'rgba(68,153,255,0.10)';
-      default: return 'rgba(238,203,122,0.10)';
-    }
-  };
-  const getBorder = (c: string) => {
-    switch (c) {
-      case 'green': return 'rgba(50,205,50,0.38)';
-      case 'purple': return 'rgba(189,92,255,0.38)';
-      case 'gold': return 'rgba(238,203,122,0.42)';
-      case 'blue': return 'rgba(68,153,255,0.36)';
-      default: return 'rgba(238,203,122,0.42)';
-    }
-  };
-
-  const goldDim = theme.goldDim;
-  const cardBorder = theme.isDark ? 'rgba(238,203,122,0.30)' : theme.cardBorder;
+  const palette = choghadiyaPalette(theme);
+  const labelFont = lang === 'hi' ? fonts.devanagariBold : fonts.interSemi;
 
   return (
-    <View style={styles.container}>
-      {/* web .cg-section-header — left-aligned clock icon + dim-gold uppercase */}
+    <View>
       <View style={styles.headRow}>
-        <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={goldDim} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <View style={[styles.headingIcon, { backgroundColor: palette.gold + '19', borderColor: palette.line }]}><Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={palette.gold} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <Circle cx={12} cy={12} r={10} />
           <Path d="M12 8v4l3 3" />
-        </Svg>
-        <Text style={[styles.headText, { color: goldDim }]}>{t('cg.activities', 'WHICH CHOGHADIYA IS BEST FOR WHICH ACTIVITY?')}</Text>
+        </Svg></View>
+        <Text accessibilityRole="header" style={[styles.headText, { color: palette.text, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.cinzelSemi }]}>{t('cg.activities', 'WHICH CHOGHADIYA IS BEST FOR WHICH ACTIVITY?')}</Text>
       </View>
       <View style={styles.grid}>
         {ACTIVITIES.map((act) => {
-          const color = getColor(act.color);
+          const color = palette[act.color];
           // tag "LABH / AMRIT" → ["LABH","AMRIT"]; live if the active period matches
           const names = act.tag.split('/').map((s) => s.trim());
           const isNow = !!activeUp && names.includes(activeUp);
           return (
-            <View
+            <LinearGradient
               key={act.id}
+              colors={isNow ? palette.action : [palette.tile, palette.panel]}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
               style={[
                 styles.card,
                 {
-                  // same background for all; active card highlights with BORDER only (no colored glow / inner fill)
-                  backgroundColor: theme.isDark ? '#000000' : '#ffffff',
-                  borderColor: isNow ? color : cardBorder,
-                  borderWidth: isNow ? 1.5 : 1,
+                  backgroundColor: palette.tile,
+                  borderColor: isNow ? palette.gold : palette.line,
                 },
               ]}
             >
-              {isNow && (
-                <View style={[styles.nowBadge, { backgroundColor: color }]}>
-                  <Text style={styles.nowBadgeText}>{t('cg.now', 'NOW')}</Text>
-                </View>
-              )}
-              <View style={[styles.icon, { borderColor: getBorder(act.color), backgroundColor: getFill(act.color) }]}>
-                {ICONS[act.id as keyof typeof ICONS](color)}
+              <View style={styles.cardTop}>
+                <View style={[styles.icon, { borderColor: color + '70', backgroundColor: palette.tint[act.color] }]}>{ICONS[act.id](color)}</View>
+                {isNow && <Text style={[styles.nowBadge, { color, backgroundColor: palette.tile, fontFamily: labelFont }]}>{t('cg.now', 'NOW')}</Text>}
               </View>
-              <Text style={[styles.title, { color: theme.isDark ? '#dddddd' : theme.text }]}>{aActivity(act.id, lang, act.title)}</Text>
-              <Text style={[styles.tag, { color: act.color === 'gold' ? theme.goldText : color }]}>
+              <Text style={[styles.title, { color: palette.text, fontFamily: labelFont }]}>{aActivity(act.id, lang, act.title)}</Text>
+              <Text style={[styles.tag, { color, fontFamily: labelFont }]}>
                 {lang === 'hi' ? act.tag.split('/').map((s) => aPeriod(s.trim(), lang)).join(' / ') : act.tag}
               </Text>
-            </View>
+            </LinearGradient>
           );
         })}
       </View>
@@ -179,41 +145,21 @@ export const ChoghadiyaActivities = React.memo(function ChoghadiyaActivities({
 });
 
 const styles = StyleSheet.create({
-  container: {},
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-  headText: { flex: 1, fontFamily: fonts.interMed, fontSize: 12.5, letterSpacing: 0.8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 24 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 9 },
+  headingIcon: { width: 33, height: 33, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  headText: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 22 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
   card: {
-    width: '48%',
+    flexBasis: '45%',
     flexGrow: 1,
     borderRadius: 15,
     borderWidth: 1,
-    padding: 16,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    padding: 9,
+    gap: 4,
   },
-  icon: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  title: { fontFamily: fonts.interSemi, fontSize: 11, textAlign: 'center', marginBottom: 6, minHeight: 30 },
-  tag: { fontFamily: fonts.interBold, fontSize: 10, letterSpacing: 0.5 },
-  /* live highlight — current active choghadiya ke matching activities */
-  cardNow: {
-    borderWidth: 1.5,
-    shadowOpacity: 0.55,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 8,
-  },
-  nowBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  nowBadgeText: { fontFamily: fonts.interBold, fontSize: 8, letterSpacing: 0.8, color: '#0a0a0a' },
+  cardTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 3 },
+  icon: { width: 36, height: 36, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 13, lineHeight: 19 },
+  tag: { fontSize: 11, lineHeight: 16 },
+  nowBadge: { flexShrink: 1, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 7, overflow: 'hidden', fontSize: 10, lineHeight: 15 },
 });

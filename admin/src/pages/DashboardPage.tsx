@@ -6,7 +6,10 @@ import { ErrorState, LoadingPanel } from '@/components/DataState'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { useObservabilityOverview, useStats, useSubscriptionOverview } from '@/api/queries'
+import { endpoints } from '@/api/endpoints'
 import { inr } from '@/lib/utils'
+import { exportDashboardReport } from '@/lib/reportBuilders'
+import { ExportPdfButton } from '@/components/ExportPdfButton'
 
 function StatCard({ label, value, icon: Icon, tone }: { label: string; value: number | string; icon: typeof Users; tone: string }) {
   return (
@@ -34,9 +37,22 @@ export default function DashboardPage() {
     { name: 'Premium', value: stats.data.premiumUsers, fill: 'hsl(var(--accent))' },
   ]
 
+  const exportSummary = async () => {
+    const [freshStats, subsOverview, obsOverview] = await Promise.all([
+      endpoints.stats(),
+      endpoints.subscriptionOverview().catch(() => undefined),
+      endpoints.observabilityOverview().catch(() => undefined),
+    ])
+    exportDashboardReport({ stats: freshStats, subs: subsOverview, obs: obsOverview })
+  }
+
   return (
     <div className="grid gap-6">
-      <PageHeader title="Dashboard" description="Unified ops view — users, revenue, server health, and errors." />
+      <PageHeader
+        title="Dashboard"
+        description="Unified ops view — users, revenue, server health, and errors."
+        action={<ExportPdfButton label="Export summary PDF" generate={exportSummary} />}
+      />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total users" value={stats.data.totalUsers} icon={Users} tone="size-5 text-primary" />

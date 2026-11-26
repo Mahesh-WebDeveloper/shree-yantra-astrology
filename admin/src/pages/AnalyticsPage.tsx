@@ -5,6 +5,9 @@ import { ErrorState, LoadingPanel } from '@/components/DataState'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { useAnalytics } from '@/api/queries'
+import { endpoints } from '@/api/endpoints'
+import { exportAnalyticsReport } from '@/lib/reportBuilders'
+import { ExportPdfButton } from '@/components/ExportPdfButton'
 
 function StatCard({ label, value, sub, icon: Icon, tone }: { label: string; value: number; sub?: string; icon: typeof Users; tone: string }) {
   return (
@@ -52,7 +55,11 @@ export default function AnalyticsPage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Analytics" description="App usage, active users, location & devices (IP-based, privacy friendly)." />
+      <PageHeader
+        title="Analytics"
+        description="App usage, active users, location & devices (IP-based, privacy friendly)."
+        action={<ExportPdfButton label="Export PDF" generate={async () => exportAnalyticsReport(await endpoints.analytics())} />}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Active users today" value={d.activeUsers.today} sub={`${d.activeUsers.last7Days} in 7 days`} icon={Users} tone="size-5 text-primary" />

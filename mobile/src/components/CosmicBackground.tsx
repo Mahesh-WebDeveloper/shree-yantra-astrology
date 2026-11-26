@@ -10,9 +10,9 @@ const STARS = [
 ] as const;
 
 // React.memo: this is rendered on EVERY screen. Without it, any parent re-render (loading
-// state, scroll, AI updates) re-builds the whole SVG. It has no props, so it now only
-// re-renders when the theme itself changes — big win for page/theme switching smoothness.
-export const CosmicBackground = React.memo(function CosmicBackground() {
+// state, scroll, AI updates) re-builds the whole SVG. It only re-renders when
+// the theme or backdrop option changes.
+export const CosmicBackground = React.memo(function CosmicBackground({ transparent = false }: { transparent?: boolean }) {
   const { theme } = useTheme();
   if (!theme.isDark) {
     return (
@@ -27,7 +27,7 @@ export const CosmicBackground = React.memo(function CosmicBackground() {
             <Stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <Rect width="390" height="844" fill="#ffffff" />
+        {!transparent && <Rect width="390" height="844" fill={theme.bgDeep} />}
         <Rect width="390" height="844" fill="url(#lg1)" />
         <Rect width="390" height="844" fill="url(#lg2)" />
       </Svg>
@@ -52,7 +52,7 @@ export const CosmicBackground = React.memo(function CosmicBackground() {
           <Stop offset="100%" stopColor="#000000" stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Rect width="390" height="844" fill="#000000" />
+      {!transparent && <Rect width="390" height="844" fill={theme.bgDeep} />}
       <Rect width="390" height="844" fill="url(#g1)" />
       <Rect width="390" height="844" fill="url(#g2)" />
       <Rect width="390" height="844" fill="url(#g3)" />

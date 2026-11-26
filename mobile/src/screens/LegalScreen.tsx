@@ -22,6 +22,13 @@ interface Sec { h: { en: string; hi: string }; b: { en: string; hi: string } }
 
 const PRIVACY: Sec[] = [
   {
+    h: { en: 'Palm photo analysis (optional)', hi: 'हथेली की तस्वीर का विश्लेषण (वैकल्पिक)' },
+    b: {
+      en: 'Adults aged 18 or older can consent to analysis of a photo of their own palm. We remove photo metadata and send a resized copy to the provider named on the consent screen. The configured provider is OpenAI with response storage disabled, or Google Gemini through a billing-enabled Cloud project. The provider’s API terms and security retention policies apply. Our app server does not save the photo or reading to files or databases. Technical request records may retain account ID, time, route and error code. Cancel requests that processing stop. Data already sent cannot be recalled. Start over clears the photo preview and result. Your original photo stays on your device, along with any photo-picker cache managed by the operating system. The reading offers traditional reflection based on visible lines.',
+      hi: '18 वर्ष या उससे अधिक उम्र के उपयोगकर्ता अपनी हथेली की तस्वीर के विश्लेषण के लिए सहमति दे सकते हैं। हम तस्वीर का मेटाडेटा हटाकर उसका छोटा संस्करण सहमति स्क्रीन पर बताए गए प्रदाता को भेजते हैं। यह प्रदाता OpenAI हो सकता है, जहाँ प्रतिक्रिया संग्रहण बंद है, या सक्रिय बिलिंग वाले Cloud प्रोजेक्ट पर Google Gemini हो सकता है। प्रदाता की API शर्तें और सुरक्षा के लिए डेटा रखने की नीतियाँ लागू होती हैं। हमारा सर्वर तस्वीर या अध्ययन को फ़ाइल या डेटाबेस में नहीं सहेजता। तकनीकी रिकॉर्ड में खाता पहचान, समय, मार्ग और त्रुटि कोड रह सकते हैं। रद्द करने से प्रक्रिया रोकने का अनुरोध जाता है। पहले भेजा गया डेटा वापस नहीं लिया जा सकता। फिर से शुरू करने पर स्क्रीन की तस्वीर और परिणाम हटते हैं। मूल तस्वीर और सिस्टम के फ़ोटो पिकर का अस्थायी कैश डिवाइस पर रहता है। परिणाम दिखाई देने वाली रेखाओं पर आधारित पारंपरिक चिंतन है।',
+    },
+  },
+  {
     h: { en: '1. What this policy covers', hi: '1. यह नीति किस बारे में है' },
     b: {
       en: 'Shree Yantra ("the app", "we") is a Vedic astrology and spiritual companion app. This policy explains what information we collect when you use the app, why we collect it, who it is shared with, and the choices you have. By creating an account you agree to this policy.',

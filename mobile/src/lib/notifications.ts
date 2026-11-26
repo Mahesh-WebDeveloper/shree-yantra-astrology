@@ -12,21 +12,28 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
+import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { registerPushToken } from './api';
+
+const isExpoGo =
+  Constants.appOwnership === 'expo' ||
+  (Constants as any).executionEnvironment === 'storeClient';
 
 const DAILY_KEY = 'sy.dailyReminder';
 const DAILY_ID = 'daily-rashifal';
 
 // how a notification shows while the app is in the FOREGROUND
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+} catch (_) {}
 
 // Branded temple-bell sound, bundled at android/app/src/main/res/raw/bell.wav
 export const BELL_SOUND = 'bell.wav';
@@ -44,7 +51,7 @@ const CHANNELS: { id: string; name: string; importance: number }[] = [
 ];
 
 export async function ensureAndroidChannel() {
-  if (Platform.OS !== 'android') return;
+  if (Platform.OS !== 'android' || isExpoGo) return;
   for (const c of CHANNELS) {
     await Notifications.setNotificationChannelAsync(c.id, {
       name: c.name,
@@ -58,6 +65,7 @@ export async function ensureAndroidChannel() {
 
 export async function requestPermission(): Promise<boolean> {
   try {
+    if (isExpoGo) return false;
     const { status } = await Notifications.getPermissionsAsync();
     if (status === 'granted') return true;
     const req = await Notifications.requestPermissionsAsync();
@@ -68,7 +76,7 @@ export async function requestPermission(): Promise<boolean> {
 /** Fetch the native FCM device token and register it with the backend (server sends via FCM). */
 export async function registerForPush(): Promise<string | null> {
   try {
-    if (!Device.isDevice) return null; // emulators can't get a real push token
+    if (isExpoGo || !Device.isDevice) return null; // Expo Go SDK 53+ does not support remote push tokens
     await ensureAndroidChannel();
     if (!(await requestPermission())) return null;
     const res = await Notifications.getDevicePushTokenAsync(); // native FCM token on Android
@@ -76,7 +84,7 @@ export async function registerForPush(): Promise<string | null> {
     if (token) await registerPushToken(token).catch(() => {});
     return token;
   } catch {
-    return null; // FCM not ready yet → skip; local notifications still work
+    return null; // FCM not ready yet or Expo Go → skip; local notifications still work
   }
 }
 
@@ -91,35 +99,54 @@ export async function getDailyReminder(): Promise<DailyReminder> {
 
 /** Turn the daily "आज का राशिफल" reminder on/off at a chosen time (local, offline). */
 export async function setDailyReminder(on: boolean, hour = 8, minute = 0): Promise<boolean> {
+  if (!isExpoGo) {
+    try {
+      if (on) {
+        await ensureAndroidChannel();
+        if (!(await requestPermission())) return false;
+        await Notifications.scheduleNotificationAsync({
+          identifier: DAILY_ID,
+          content: {
+            title: '🌅 आज का राशिफल तैयार है',
+            body: 'आपका आज का व्यक्तिगत राशिफल देखें — शुभ रंग, अंक और समय के साथ।',
+            sound: BELL_SOUND,
+            data: { screen: 'DailyPrediction' },
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: 'sy_daily' },
+        });
+      } else {
+        await Notifications.cancelScheduledNotificationAsync(DAILY_ID);
+      }
+    } catch {
+      return false;
+    }
+  }
   await AsyncStorage.setItem(DAILY_KEY, JSON.stringify({ on, hour, minute })).catch(() => {});
-  await Notifications.cancelScheduledNotificationAsync(DAILY_ID).catch(() => {});
-  if (!on) return true;
-  await ensureAndroidChannel();
-  if (!(await requestPermission())) return false;
-  await Notifications.scheduleNotificationAsync({
-    identifier: DAILY_ID,
-    content: {
-      title: '🌅 आज का राशिफल तैयार है',
-      body: 'आपका आज का व्यक्तिगत राशिफल देखें — शुभ रंग, अंक और समय के साथ।',
-      sound: BELL_SOUND,
-      data: { screen: 'DailyPrediction' },
-    },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: 'sy_daily' },
-  });
   return true;
 }
 
 /** Fires when a push ARRIVES while the app is open (foreground). Returns an unsubscribe fn. */
 export function addReceivedListener(onReceived: () => void) {
-  const sub = Notifications.addNotificationReceivedListener(() => onReceived());
-  return () => sub.remove();
+  try {
+    if (isExpoGo) return () => {};
+    const sub = Notifications.addNotificationReceivedListener(() => onReceived());
+    return () => sub?.remove?.();
+  } catch {
+    return () => {};
+  }
 }
 
 /** Deep-link when the user TAPS a notification. Returns an unsubscribe fn. */
 export function addTapListener(onScreen: (screen: string, params?: any) => void) {
-  const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
-    const data = resp.notification.request.content.data as any;
-    if (data?.screen) onScreen(data.screen, data.params);
-  });
-  return () => sub.remove();
+  try {
+    if (isExpoGo) return () => {};
+    const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
+      const data = resp?.notification?.request?.content?.data as any;
+      if (data?.screen) onScreen(data.screen, data.params);
+    });
+    return () => sub?.remove?.();
+  } catch {
+    return () => {};
+  }
 }
+

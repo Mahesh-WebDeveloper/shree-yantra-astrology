@@ -1,3 +1,4 @@
+import { BrandLogo } from '../components/BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated, Easing, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -5,11 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, G } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
 import { useLang } from '../i18n/LanguageProvider';
-import { fonts } from '../theme/tokens';
+import { fonts, type Theme } from '../theme/tokens';
 import { CosmicBackground } from '../components/CosmicBackground';
+import { onboardingGold, onboardingHeading, onboardingInk, onboardingPalette } from '../theme/onboarding';
 import { GradientText } from '../components/GradientText';
 import { GoldButton } from '../components/GoldButton';
-import { ShreeYantraLogo } from '../components/icons/WelcomeArt';
 import { hTap, hSelect } from '../lib/haptics';
 
 type Choice = 'hi' | 'en';
@@ -22,7 +23,7 @@ const LANGS: { code: Choice; glyph: string; title: string; native: string; line:
 ];
 
 // A glowing gold mandala medallion with the language's script glyph in the centre.
-function ScriptMedallion({ glyph, active, theme }: { glyph: string; active: boolean; theme: any }) {
+function ScriptMedallion({ glyph, active, theme }: { glyph: string; active: boolean; theme: Theme }) {
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 16000, easing: Easing.linear, useNativeDriver: true }));
@@ -30,7 +31,8 @@ function ScriptMedallion({ glyph, active, theme }: { glyph: string; active: bool
     return () => a.stop();
   }, [spin]);
   const rot = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const gold = theme.gold1 || '#e9b850';
+  const palette = onboardingPalette(theme);
+  const gold = palette.gold;
   return (
     <View style={styles.medallion}>
       <Animated.View style={{ position: 'absolute', transform: [{ rotate: rot }] }}>
@@ -45,35 +47,36 @@ function ScriptMedallion({ glyph, active, theme }: { glyph: string; active: bool
         </Svg>
       </Animated.View>
       <LinearGradient
-        colors={active ? ['#fce8a8', '#e9b850', '#a8770f'] : (theme.isDark ? ['#241a35', '#0c0818'] : ['#fff5dd', '#f0dcab'])}
+        colors={active ? onboardingGold : palette.hero}
         start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }}
         style={[styles.medallionInner, { borderColor: active ? '#fff0c0' : theme.cardBorder }]}
       >
-        <Text style={[styles.glyph, { color: active ? '#2a1800' : theme.gold1 }]}>{glyph}</Text>
+        <Text style={[styles.glyph, { color: active ? onboardingInk : palette.gold }]}>{glyph}</Text>
       </LinearGradient>
     </View>
   );
 }
 
-function LangCard({ item, active, onPress, theme, anim }: { item: (typeof LANGS)[number]; active: boolean; onPress: () => void; theme: any; anim: Animated.Value }) {
+function LangCard({ item, active, onPress, theme, anim }: { item: (typeof LANGS)[number]; active: boolean; onPress: () => void; theme: Theme; anim: Animated.Value }) {
+  const palette = onboardingPalette(theme);
   const { glyph, title, native, line } = item;
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [26, 0] });
-  const border = active ? (['#fce8a8', '#e9b850', '#a17613', '#f6d27a'] as const) : ([theme.cardBorder, theme.cardBorder] as const);
+  const border = active ? onboardingGold : ([palette.line, palette.line] as const);
   return (
     <Animated.View style={{ opacity: anim, transform: [{ translateY }] }}>
-      <Pressable onPress={() => { hSelect(); onPress(); }} style={({ pressed }) => [pressed && { transform: [{ scale: 0.98 }] }]}>
+      <Pressable accessibilityRole="radio" accessibilityLabel={title} accessibilityState={{ checked: active }} onPress={() => { hSelect(); onPress(); }} style={({ pressed }) => [pressed && { transform: [{ scale: 0.98 }] }]}>
         <LinearGradient colors={border} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cardRing, active && styles.cardRingActive]}>
           <LinearGradient
             colors={active
-              ? (theme.isDark ? ['rgba(58,40,12,0.96)', 'rgba(20,12,4,0.98)'] : ['#fff9ec', '#fdeecb'])
-              : (theme.isDark ? ['rgba(20,18,30,0.9)', 'rgba(8,7,16,0.94)'] : ['#fffdf7', '#fbf3df'])}
+              ? [palette.tile, palette.panel]
+              : [palette.plumTile, palette.panel]}
             style={styles.card}
           >
             <ScriptMedallion glyph={glyph} active={active} theme={theme} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.cardTitle, { color: active ? theme.gold1 : theme.text }]}>{title}</Text>
+              <Text style={[styles.cardTitle, { color: active ? palette.gold : palette.text }]}>{title}</Text>
               <Text style={[styles.cardNative, { color: theme.gold2 }]}>{native}</Text>
-              <Text style={[styles.cardLine, { color: theme.textMuted }]}>{line}</Text>
+              <Text style={[styles.cardLine, { color: palette.muted }]}>{line}</Text>
             </View>
             <View style={[styles.check, { borderColor: active ? theme.gold1 : theme.cardBorder, backgroundColor: active ? theme.gold1 : 'transparent' }]}>
               {active && (
@@ -89,6 +92,7 @@ function LangCard({ item, active, onPress, theme, anim }: { item: (typeof LANGS)
 
 export function LanguageSelectScreen({ navigation, route }: any) {
   const { theme } = useTheme();
+  const palette = onboardingPalette(theme);
   const { lang, setLang } = useLang();
   const insets = useSafeAreaInsets();
   const [choice, setChoice] = useState<Choice>(lang === 'hi' ? 'hi' : 'en');
@@ -122,14 +126,14 @@ export function LanguageSelectScreen({ navigation, route }: any) {
   };
 
   return (
-    <View style={[styles.fill, { backgroundColor: theme.bgDeep }]}>
-      <CosmicBackground />
+    <LinearGradient colors={palette.page} style={styles.fill}>
+      <CosmicBackground transparent />
       <Animated.View style={[styles.content, { opacity: fade, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 22 }]}>
         <View style={styles.header}>
-          <ShreeYantraLogo size={64} dark={theme.isDark} />
-          <GradientText style={styles.h1}>{choice === 'hi' ? 'अपनी भाषा चुनें' : 'Choose Your Language'}</GradientText>
+          <BrandLogo size={72} />
+          <GradientText colors={onboardingHeading(theme)} style={styles.h1}>{choice === 'hi' ? 'अपनी भाषा चुनें' : 'Choose Your Language'}</GradientText>
           <Text style={[styles.h1Hi, { color: theme.gold2 }]}>{choice === 'hi' ? 'Choose Your Language' : 'अपनी भाषा चुनें'}</Text>
-          <Text style={[styles.sub, { color: theme.textMuted }]}>
+          <Text style={[styles.sub, { color: palette.muted }]}>
             You can change this anytime in Settings · इसे आप कभी भी सेटिंग्स में बदल सकते हैं
           </Text>
         </View>
@@ -155,7 +159,7 @@ export function LanguageSelectScreen({ navigation, route }: any) {
           />
         </View>
       </Animated.View>
-    </View>
+    </LinearGradient>
   );
 }
 

@@ -23,12 +23,59 @@ const PLANETS = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn',
 const SIGN_ORDER = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 const SIGN_INDEX = SIGN_ORDER.reduce((acc, sign, i) => { acc[sign] = i; return acc; }, {});
 
+function unreliablePlanets(planets = []) {
+  const unreliable = new Set();
+  const byLongitude = new Map();
+  const longitudeByName = new Map();
+
+  for (const name of PLANETS) {
+    const planet = planets.find((entry) => entry?.planet === name);
+    const value = planet?.nirayanaLongitude;
+    const longitude = value == null || value === '' ? NaN : Number(value);
+    if (!planet || planet.error || !Object.hasOwn(SIGN_INDEX, planet.sign)
+      || !Number.isFinite(longitude) || longitude < 0 || longitude >= 360) {
+      unreliable.add(name);
+      continue;
+    }
+    longitudeByName.set(name, longitude);
+    const names = byLongitude.get(longitude) || [];
+    names.push(name);
+    byLongitude.set(longitude, names);
+  }
+
+  // The provider has returned the exact same longitude for different planets.
+  // Planets may share a rashi, so check longitudes rather than counting signs.
+  for (const names of byLongitude.values()) {
+    if (names.length > 1) names.forEach((name) => unreliable.add(name));
+  }
+
+  const rahu = longitudeByName.get('Rahu');
+  const ketu = longitudeByName.get('Ketu');
+  // Recompute the nodes together if either is unavailable or the axis is invalid.
+  if (unreliable.has('Rahu') || unreliable.has('Ketu')
+    || Math.abs(Math.abs(rahu - ketu) - 180) > 0.05) {
+    unreliable.add('Rahu');
+    unreliable.add('Ketu');
+  }
+  return unreliable;
+}
+
+function isUsableKundli(data) {
+  return Array.isArray(data?.planets) && Object.hasOwn(SIGN_INDEX, data.ascendant)
+    && unreliablePlanets(data.planets).size === 0;
+}
+
+function houseFromSigns(sign, ascSignIdx) {
+  const signIdx = SIGN_INDEX[sign];
+  return ascSignIdx != null && signIdx != null
+    ? `House${((signIdx - ascSignIdx + 12) % 12) + 1}`
+    : null;
+}
+
 // Local-ephemeris planet object in VedAstro's shape — FALLBACK jab VedAstro flaky ho.
-// (sign/longitude/nakshatra/retro local; house ascendant se; navamsa D9; combust Sun-sep se.)
+// (sign/longitude/nakshatra/retro local; navamsa D9; combust Sun-sep se.)
 const COMBUST_ORB = { Moon: 12, Mars: 17, Mercury: 14, Jupiter: 11, Venus: 10, Saturn: 15 };
-function buildLocalPlanet(lp, ascSignIdx, sunLon) {
-  const signIdx = SIGN_INDEX[lp.sign];
-  const house = (ascSignIdx != null && signIdx != null) ? ((signIdx - ascSignIdx + 12) % 12) + 1 : null;
+function buildLocalPlanet(lp, sunLon) {
   let isCombust = false;
   const orb = COMBUST_ORB[lp.planet];
   if (orb && sunLon != null) {
@@ -41,7 +88,6 @@ function buildLocalPlanet(lp, ascSignIdx, sunLon) {
     degreeInSign: eph.dms(lp.nirayanaLongitude % 30),
     nirayanaLongitude: lp.nirayanaLongitude,
     nakshatra: { Name: lp.nakshatra, Pada: lp.pada },
-    house: house != null ? `House${house}` : null,
     navamsaSign: eph.navamsaSign(lp.nirayanaLongitude),
     isRetrograde: lp.isRetrograde,
     isCombust,
@@ -199,7 +245,7 @@ async function getKundli(input) {
 
   // 1) Cache check (kundli kabhi nahi badalti → forever cache)
   const cached = await Kundli.findOne({ cacheKey });
-  if (cached) return { cached: true, ...cached.toObject() };
+  if (isUsableKundli(cached?.data)) return { cached: true, ...cached.toObject() };
 
   // StdTime: "HH:MM DD/MM/YYYY +TZ"  (dob ke dash ko slash me badlo)
   const stdTime = `${tob} ${dob.replace(/-/g, '/')} ${tz}`;
@@ -261,22 +307,28 @@ async function getKundli(input) {
   const [bd, bm, by] = dob.split('-').map(Number);
   const [bh, bmin] = tob.split(':').map(Number);
   const birthDate = new Date(Date.UTC(by, bm - 1, bd, bh, bmin, 0) - tzMin * 60000);
+  const unreliable = unreliablePlanets(planets);
   let ascSource = 'vedastro';
-  if (!ascendant) {
+  if (!Object.hasOwn(SIGN_INDEX, ascendant) || unreliable.size === PLANETS.length) {
     const la = eph.localAscendant(birthDate, lat, lng);
     ascendant = la.sign; ascendantDegreeInSign = la.degreeInSign; ascendantLongitude = la.longitude;
     ascSource = 'local';
   }
   const ascSignIdx = ascendant != null ? SIGN_INDEX[ascendant] : null;
-  if (planets.some((p) => !p.sign || p.error)) {
-    const sunP = planets.find((p) => p.planet === 'Sun' && p.nirayanaLongitude != null);
+  if (unreliable.size) {
+    const sunP = !unreliable.has('Sun') && planets.find((p) => p.planet === 'Sun');
     const sunLon = sunP ? Number(sunP.nirayanaLongitude) : ((eph.localPlanet('Sun', birthDate) || {}).nirayanaLongitude);
     planets = planets.map((p) => {
-      if (p.sign && !p.error) return p;
+      if (!unreliable.has(p.planet)) return p;
       const lp = eph.localPlanet(p.planet, birthDate);
-      return lp ? buildLocalPlanet(lp, ascSignIdx, sunLon) : p;
+      return lp ? buildLocalPlanet(lp, sunLon) : p;
     });
   }
+  // Use the same ascendant to determine sign-based houses for all planets.
+  planets = planets.map((p) => ({
+    ...p,
+    house: houseFromSigns(p.sign, ascSignIdx),
+  }));
   const usedLocal = ascSource === 'local' || planets.some((p) => p.source === 'local');
 
   const moon = planets.find((p) => p.planet === 'Moon');
@@ -327,9 +379,9 @@ async function getKundli(input) {
   // 3) Cache rules: sab planet signs hone chahiye AUR koi local fallback use na hua ho.
   //    (local-fallback chart accurate hai par authoritative nahi — isliye persist nahi
   //    karte; agli request par VedAstro healthy hone par asli chart ban jaayega.)
-  const ok = planets.every((p) => p.sign && !p.error);
+  const ok = isUsableKundli(data);
   if (!ok) {
-    return { cached: false, saved: false, note: 'Some planet positions failed — result not cached.', input, data };
+    return { cached: false, saved: false, note: 'Some planet positions could not be validated — result not cached.', input, data };
   }
   if (usedLocal) {
     return { cached: false, saved: false, source: 'local-fallback', note: 'Computed via local ephemeris fallback — not cached.', input, data };
@@ -338,12 +390,23 @@ async function getKundli(input) {
   // Promise.all) dono create tak pahunch jaate hai → E11000. Race haarne wala cached doc
   // utha le — data wahi hai, sirf pehle wala jeet gaya.
   try {
+    if (cached) {
+      const repaired = await Kundli.findOneAndUpdate(
+        { _id: cached._id, updatedAt: cached.updatedAt },
+        { $set: { data } },
+        { new: true }
+      );
+      return repaired
+        ? { cached: false, saved: true, ...repaired.toObject() }
+        : { cached: false, data };
+    }
     const saved = await Kundli.create({ cacheKey, input, data });
     return { cached: false, saved: true, ...saved.toObject() };
   } catch (e) {
     if (e && e.code === 11000) {
       const winner = await Kundli.findOne({ cacheKey });
-      if (winner) return { cached: true, ...winner.toObject() };
+      if (isUsableKundli(winner?.data)) return { cached: true, ...winner.toObject() };
+      return { cached: false, data };
     }
     throw e;
   }
@@ -914,7 +977,7 @@ async function getPanchang(input) {
   const isSelectedToday = civilKey(dateObj) === nowParts.key;
 
   const detailMode = `${includeTransitions ? 'end' : 'noend'}|${includeMoonTimes ? 'moon' : 'nomoon'}`;
-  const cacheKey = `${dstr}|${lat},${lng}|${ayan}|${detailMode}`;
+  const cacheKey = `${dstr}|${lat},${lng}|${tz}|${ayan}|${monthSystem}|${detailMode}`;
   if (!isSelectedToday) {
     const cHit = PANCHANG_CACHE.get(cacheKey);
     if (cHit) return cHit;
@@ -1047,6 +1110,10 @@ async function getPanchang(input) {
     bhadra: !!(elements && elements.karana && elements.karana.isBhadra),
     panchak,
     observances,
+    dayChoghadiya: Array.from({ length: 8 }, (_, i) => ({
+      ...CHOG_CYCLE[(DAY_FIRST_IDX[wd] + i) % 7],
+      start: minToHM(srMin + i * seg), end: minToHM(srMin + (i + 1) * seg),
+    })),
     auspicious,
     inauspicious: [
       kaal(RAHU_PART, 'Rahu Kaal', 'Avoid important new work'),
@@ -1161,4 +1228,4 @@ async function getGochar(input) {
   return { date: dstr, ayanamsa: ayan, natalMoonSign, natalAsc, sadeSati, transits };
 }
 
-module.exports = { getKundli, getDasha, getYoga, getChoghadiya, getSunTimes, getPanchang, getGochar, vedastroPost, vedastroHealthy, tripVedastro, clearVedastroCooldown };
+module.exports = { computePanchangElements, getKundli, getDasha, getYoga, getChoghadiya, getSunTimes, getPanchang, getGochar, vedastroPost, vedastroHealthy, tripVedastro, clearVedastroCooldown };

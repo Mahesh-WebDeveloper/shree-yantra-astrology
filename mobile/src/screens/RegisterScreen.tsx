@@ -1,3 +1,4 @@
+import { BrandLogo } from '../components/BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated, Easing } from 'react-native';
 import { KeyboardAwareScroll } from '../components/KeyboardAwareScroll';
@@ -6,16 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts, radii } from '../theme/tokens';
+import { onboardingGold, onboardingHeading, onboardingInk, onboardingPalette } from '../theme/onboarding';
 import { GradientText } from '../components/GradientText';
 import { GoldButton } from '../components/GoldButton';
 import { TextField } from '../components/TextField';
 import { CosmicBackground } from '../components/CosmicBackground';
-import { OmGlyph } from '../components/icons/OmGlyph';
 import { UserLine, MailIcon, LockIcon } from '../components/icons/ProfileIcons';
 import { hSelect, hError, hSuccess, hTap } from '../lib/haptics';
 import { useT, useLang } from '../i18n/LanguageProvider';
 import { registerUser } from '../lib/api';
-import { saveAuth } from '../lib/auth';
+import { routeAfterSignIn, saveAuth } from '../lib/auth';
 import { useDialog } from '../components/DialogProvider';
 
 const sw = (color: string) => ({
@@ -42,32 +43,19 @@ const INTERESTS = [
 
 const STEP_LABELS = [{ en: 'Your Details', hi: 'आपका विवरण' }, { en: 'Interests', hi: 'रुचियाँ' }];
 
-/* gold OM medallion (brand mark) */
-function Medallion({ theme }: { theme: Theme }) {
-  return (
-    <View style={styles.medWrap}>
-      <View style={[styles.medGlow, { shadowColor: theme.gold1 }]} />
-      <LinearGradient colors={['#fce8a8', '#e9b850', '#c9962e']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.medRing}>
-        <View style={[styles.medInner, { backgroundColor: theme.isDark ? '#0a0a14' : '#fffdf7' }]}>
-          <OmGlyph size={32} />
-        </View>
-      </LinearGradient>
-    </View>
-  );
-}
 
 /* connected two-step indicator (dot — animated line — dot) */
 function Stepper({ step, theme, fill, hi }: { step: number; theme: Theme; fill: Animated.AnimatedInterpolation<string>; hi: boolean }) {
   const Dot = ({ n }: { n: number }) => {
     const on = n <= step;
     return on ? (
-      <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[styles.dot, styles.dotActive]}>
+      <LinearGradient colors={onboardingGold} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[styles.dot, styles.dotActive]}>
         {step > n
-          ? <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={theme.buttonInk} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 6L9 17l-5-5" /></Svg>
-          : <Text style={[styles.dotText, { color: theme.buttonInk }]}>{n}</Text>}
+          ? <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={onboardingInk} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 6L9 17l-5-5" /></Svg>
+          : <Text style={[styles.dotText, { color: onboardingInk }]}>{n}</Text>}
       </LinearGradient>
     ) : (
-      <View style={[styles.dot, { borderWidth: 1, borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.7)' : '#fffdf7' }]}>
+      <View style={[styles.dot, { borderWidth: 1, borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
         <Text style={[styles.dotText, { color: theme.goldText }]}>{n}</Text>
       </View>
     );
@@ -78,7 +66,7 @@ function Stepper({ step, theme, fill, hi }: { step: number; theme: Theme; fill: 
         <Dot n={1} />
         <View style={[styles.connector, { backgroundColor: theme.isDark ? 'rgba(201,150,46,0.2)' : 'rgba(176,115,22,0.18)' }]}>
           <Animated.View style={[styles.connectorFill, { width: fill }]}>
-            <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={onboardingGold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
           </Animated.View>
         </View>
         <Dot n={2} />
@@ -93,10 +81,11 @@ function Stepper({ step, theme, fill, hi }: { step: number; theme: Theme; fill: 
 }
 
 function Panel({ theme, children }: { theme: Theme; children: React.ReactNode }) {
-  const gold = theme.gold1;
+  const palette = onboardingPalette(theme);
+  const gold = palette.gold;
   const corner = (pos: any) => <View style={[styles.fpCorner, { borderColor: gold }, pos]} />;
   return (
-    <View style={[styles.formPanel, { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.015)' : 'rgba(255,253,247,0.6)' }]}>
+    <View style={[styles.formPanel, { borderColor: palette.line, backgroundColor: palette.panel }]}>
       {corner({ top: -1, left: -1, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 16 })}
       {corner({ top: -1, right: -1, borderTopWidth: 2, borderRightWidth: 2, borderTopRightRadius: 16 })}
       {corner({ bottom: -1, left: -1, borderBottomWidth: 2, borderLeftWidth: 2, borderBottomLeftRadius: 16 })}
@@ -108,6 +97,7 @@ function Panel({ theme, children }: { theme: Theme; children: React.ReactNode })
 
 export function RegisterScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const palette = onboardingPalette(theme);
   const t = useT();
   const { lang } = useLang();
   const hi = lang === 'hi';
@@ -171,7 +161,7 @@ export function RegisterScreen({ navigation }: any) {
       });
       await saveAuth(token, user);
       hSuccess();
-      navigation.navigate('BirthDetails');
+      navigation.replace(routeAfterSignIn(user));
     } catch (e: any) {
       hError();
       dialog(hi ? 'पंजीकरण विफल' : 'Registration failed', e?.message || (hi ? 'कुछ गड़बड़ हो गई — कृपया पुनः प्रयास करें।' : 'Something went wrong — please try again.'), [{ text: hi ? 'ठीक है' : 'OK' }]);
@@ -189,18 +179,18 @@ export function RegisterScreen({ navigation }: any) {
   const fillWidth = fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
   return (
-    <LinearGradient colors={theme.bgGradient} style={[styles.fill, { backgroundColor: theme.bgDeep }]}>
-      <CosmicBackground />
+    <LinearGradient colors={palette.page} style={[styles.fill, { backgroundColor: theme.bgDeep }]}>
+      <CosmicBackground transparent />
       <View style={[styles.shell, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }]}>
         {/* top bar */}
         <View style={styles.top}>
-          <Pressable onPress={prev} style={[styles.iconBtn, { borderColor: theme.isDark ? 'rgba(201,150,46,0.4)' : 'rgba(176,115,22,0.35)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : '#fffdf7' }]} hitSlop={8}>
+          <Pressable onPress={prev} style={[styles.iconBtn, { borderColor: theme.isDark ? 'rgba(201,150,46,0.4)' : 'rgba(176,115,22,0.35)', backgroundColor: theme.cardBg2 }]} hitSlop={8}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={theme.gold1} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M19 12H5M12 19l-7-7 7-7" /></Svg>
           </Pressable>
           <View style={styles.titleWrap}>
-            <GradientText style={styles.title}>{t('reg.title', 'CREATE DIVINE PROFILE')}</GradientText>
+            <GradientText colors={onboardingHeading(theme)} style={styles.title}>{t('reg.title', 'CREATE DIVINE PROFILE')}</GradientText>
           </View>
-          <Pressable onPress={() => navigation.navigate('SignIn')} style={[styles.iconBtn, { borderColor: theme.isDark ? 'rgba(201,150,46,0.4)' : 'rgba(176,115,22,0.35)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : '#fffdf7' }]} hitSlop={8}>
+          <Pressable onPress={() => navigation.navigate('SignIn')} style={[styles.iconBtn, { borderColor: theme.isDark ? 'rgba(201,150,46,0.4)' : 'rgba(176,115,22,0.35)', backgroundColor: theme.cardBg2 }]} hitSlop={8}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={theme.gold1} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><Polyline points="16 17 21 12 16 7" /><Line x1={21} y1={12} x2={9} y2={12} />
             </Svg>
@@ -209,7 +199,7 @@ export function RegisterScreen({ navigation }: any) {
 
         {/* brand medallion */}
         <Animated.View style={introStyle}>
-          <Medallion theme={theme} />
+          <BrandLogo size={72} />
         </Animated.View>
 
         <View style={styles.titleOrn}>
@@ -255,8 +245,8 @@ export function RegisterScreen({ navigation }: any) {
                             styles.tile,
                             {
                               backgroundColor: on
-                                ? (theme.isDark ? 'rgba(233,184,80,0.10)' : 'rgba(176,115,22,0.07)')
-                                : (theme.isDark ? 'rgba(255,255,255,0.02)' : '#ffffff'),
+                                ? palette.tile
+                                : palette.field,
                               borderColor: on ? theme.gold1 : (theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)'),
                               borderWidth: on ? 1.5 : 1,
                             },
@@ -272,8 +262,8 @@ export function RegisterScreen({ navigation }: any) {
                             <Text style={[styles.tileSub, { color: theme.textMuted }]}>{hi ? it.subHi : it.sub}</Text>
                           </View>
                           {on ? (
-                            <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.tileCheckOn}>
-                              <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={theme.buttonInk} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 6L9 17l-5-5" /></Svg>
+                            <LinearGradient colors={onboardingGold} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.tileCheckOn}>
+                              <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={onboardingInk} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 6L9 17l-5-5" /></Svg>
                             </LinearGradient>
                           ) : (
                             <View style={[styles.tileCheckOff, { borderColor: theme.isDark ? 'rgba(201,150,46,0.45)' : 'rgba(176,115,22,0.3)' }]} />
@@ -310,10 +300,6 @@ const styles = StyleSheet.create({
   titleWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   title: { textAlign: 'center', fontFamily: fonts.cinzel, fontSize: 14, letterSpacing: 2.2 },
 
-  medWrap: { alignSelf: 'center', marginTop: 8, marginBottom: 4, alignItems: 'center', justifyContent: 'center' },
-  medGlow: { position: 'absolute', width: 70, height: 70, borderRadius: 35, shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 8 },
-  medRing: { width: 62, height: 62, borderRadius: 31, padding: 2, alignItems: 'center', justifyContent: 'center' },
-  medInner: { width: '100%', height: '100%', borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 
   titleOrn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8, marginBottom: 2 },
   ornLine: { width: 38, height: 1 },

@@ -31,7 +31,7 @@ export function RamcharitmanasScreen({ navigation }: any) {
   return (
     <Page title={t('rcm.title', 'Ramcharitmanas')} onBack={() => { hTap(); navigation.goBack(); }}>
       <View style={styles.hero}>
-        <View style={[styles.omCircle, { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.5)' : '#ffffff' }]}>
+        <View style={[styles.omCircle, { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
           <OmGlyph size={40} />
         </View>
         <GradientText style={styles.heroTitle}>{t('rcm.title', 'Ramcharitmanas')}</GradientText>
@@ -49,7 +49,7 @@ export function RamcharitmanasScreen({ navigation }: any) {
             onPress={() => { hTap(); navigation.navigate('RamcharitmanasKanda', { kanda: k.kandaOrder, name: k.kandaHindi }); }}
             style={({ pressed }) => [
               styles.card,
-              { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf7' },
+              { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.cardBg },
               pressed && { transform: [{ scale: 0.99 }], borderColor: theme.gold2 },
             ]}
           >

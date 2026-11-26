@@ -32,6 +32,7 @@ module.exports = async function requireAuth(req, res, next) {
     req.user = user;
     next();
   } catch (err) {
-    return res.status(401).json({ error: 'Session expire ho gaya — dobara login karein' });
+    if (!['TokenExpiredError', 'JsonWebTokenError', 'NotBeforeError'].includes(err.name)) return next(err);
+    return res.status(401).json({ code: 'AUTH_INVALID', error: 'Session expire ho gaya — dobara login karein' });
   }
 };

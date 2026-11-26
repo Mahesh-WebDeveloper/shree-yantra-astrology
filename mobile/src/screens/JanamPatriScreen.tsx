@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useMemo, useState } from 'react';
+import { View, Text, StyleSheet, Modal, Pressable, ActivityIndicator } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { Directory, File, Paths } from 'expo-file-system';
 import { Page } from '../components/Page';
 import { GradientText } from '../components/GradientText';
 import { GoldButton } from '../components/GoldButton';
@@ -13,13 +16,11 @@ import { UserLine, CalendarIcon, ClockIcon } from '../components/icons/ProfileIc
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts, radii } from '../theme/tokens';
 import { hTap, hSelect, hSuccess, hError } from '../lib/haptics';
-import { useAutoScroll } from '../lib/useAutoScroll';
 import { useT, useLang } from '../i18n/LanguageProvider';
-import { aSign } from '../i18n/astro';
 import { useDialog } from '../components/DialogProvider';
 import { getVedicReading, getNameSuggestions, getKundli, getLifeTimeline, getRemedies, getGochar, getVargaCharts, getTransitForecast, VedicReadingResponse, NameSuggestionsResponse, KundliResponse, LifeTimelineResponse, RemediesResponse, GocharResponse, VargaResponse, TransitForecastResponse, LocationSuggestion, resolveLocation } from '../lib/api';
 import { buildJanamPatriHtml } from '../lib/janamPatriPdf';
-import { VedicChart, ChartStyle } from '../components/VedicChart';
+import type { ChartStyle } from '../components/VedicChart';
 
 const pad = (n: number) => (n < 10 ? '0' : '') + n;
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -36,7 +37,7 @@ function chartStyleLabel(style: ChartStyle, lang: 'en' | 'hi') {
 
 function PickerRow({ icon, label, value, onPress, theme }: any) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.pf, { backgroundColor: theme.isDark ? 'rgba(0,0,0,0.55)' : '#fffdf7', borderColor: pressed ? theme.gold1 : theme.cardBorder }]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.pf, { backgroundColor: theme.cardBg2, borderColor: pressed ? theme.gold1 : theme.cardBorder }]}>
       <View style={styles.pfIcon}>{icon}</View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.pfLabel, { color: theme.goldText }]}>{label}</Text>
@@ -45,12 +46,6 @@ function PickerRow({ icon, label, value, onPress, theme }: any) {
     </Pressable>
   );
 }
-function Chip({ label, value, theme }: any) {
-  if (!value) return null;
-  return (<View style={[styles.chip, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' }]}>
-    <Text style={[styles.chipLbl, { color: theme.textMuted }]}>{label}</Text><Text style={[styles.chipVal, { color: theme.text }]}>{value}</Text></View>);
-}
-
 function ChartStyleSelector({ value, onChange, theme, lang }: { value: ChartStyle; onChange: (s: ChartStyle) => void; theme: Theme; lang: 'en' | 'hi' }) {
   return (
     <View style={styles.styleBlock}>
@@ -61,7 +56,7 @@ function ChartStyleSelector({ value, onChange, theme, lang }: { value: ChartStyl
           const label = chartStyleLabel(style, lang).replace(lang === 'hi' ? ' भारतीय' : ' Indian', '');
           return (
             <Pressable key={style} onPress={() => { hSelect(); onChange(style); }} style={{ flex: 1 }}>
-              <View style={[styles.stylePill, on ? { backgroundColor: theme.gold1 } : { borderWidth: 1, borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.03)' : '#fffdf7' }]}>
+              <View style={[styles.stylePill, on ? { backgroundColor: theme.gold1 } : { borderWidth: 1, borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
                 <Text style={[styles.styleTxt, { color: on ? theme.goldInk : theme.gold2 }]} numberOfLines={1}>{label}</Text>
               </View>
             </Pressable>
@@ -98,10 +93,11 @@ export function JanamPatriScreen({ navigation }: any) {
   const { lang } = useLang();
   const t = useT();
   const dialog = useDialog();
-  const { scrollRef, onResultsLayout, scrollToResults } = useAutoScroll();
   const [name, setName] = useState('');
   const [gender, setGender] = useState<typeof GENDERS[number]>('Male');
   const [dob, setDob] = useState<Date | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [person, setPerson] = useState<{name:string; gender:string; dob:string; tob:string; place:string; timezone:string} | null>(null);
   const [tob, setTob] = useState('');
   const [place, setPlace] = useState('');
   const [birthLocation, setBirthLocation] = useState<LocationSuggestion | null>(null);
@@ -121,20 +117,22 @@ export function JanamPatriScreen({ navigation }: any) {
   const [varga, setVarga] = useState<VargaResponse | null>(null);
   const [transitForecast, setTransitForecast] = useState<TransitForecastResponse | null>(null);
 
-  const L = (o?: { en: string; hi: string } | null) => (o ? (lang === 'hi' ? o.hi : o.en) : '');
 
   const generate = async () => {
     if (!dob || !tob.trim() || !place.trim()) { hError(); dialog(lang === 'hi' ? 'विवरण अधूरा' : 'Details incomplete', lang === 'hi' ? 'जन्म तिथि, समय व स्थान भरें।' : 'Fill date, time & place of birth.'); return; }
     if (busy) return;
     setBusy(true); setReading(null); setNames(null); setKundli(null); setTimeline(null); setRemedies(null); setGochar(null); setVarga(null); setTransitForecast(null);
     try {
-      const resolved = birthLocation || await resolveLocation({ query: place.trim(), lang }).then((r) => r.item).catch(() => null);
+      const resolved = birthLocation || await resolveLocation({ query: place.trim(), country: 'in', lang }).then((r) => r.item).catch(() => null);
       const finalPlace = resolved?.description || place.trim();
-      const coords = resolved?.lat != null && resolved?.lng != null ? { lat: resolved.lat, lng: resolved.lng } : {};
+      if (!resolved || !Number.isFinite(resolved.lat) || !Number.isFinite(resolved.lng)) throw new Error(lang === 'hi' ? 'सूची से सही जन्म स्थान चुनकर फिर प्रयास करें।' : 'Choose a matching birthplace and try again.');
+      const coords = { lat: resolved.lat!, lng: resolved.lng! };
       if (resolved?.description && resolved.description !== place) setPlace(resolved.description);
       const birth = { dob: toDDMM(dob), tob: to24h(tob), tz: '+05:30', place: finalPlace, ...coords };
       // pehle kundli (cache warm) — taaki baaki endpoints isi cached chart se chalein (rate-limit safe)
       const k = await getKundli(birth);
+      if (!k?.data?.planets?.length) throw new Error(lang === 'hi' ? 'ग्रहों की गणना उपलब्ध नहीं हुई। फिर प्रयास करें।' : 'Planetary positions are unavailable. Please retry.');
+      setPerson({name:name.trim(), gender, dob:fmtDob(dob), tob, place:finalPlace, timezone:birth.tz});
       setKundli(k);
       const [rd, nm, tl, rm, gc, vg, tf] = await Promise.all([
         getVedicReading(birth).catch(() => null),
@@ -148,20 +146,19 @@ export function JanamPatriScreen({ navigation }: any) {
       setReading(rd); setNames(nm); setTimeline(tl); setRemedies(rm); setGochar(gc); setVarga(vg);
       setTransitForecast(tf);
       hSuccess();
-      scrollToResults();
+      setPreview(true);
     } catch (e: any) {
       hError(); dialog(lang === 'hi' ? 'त्रुटि' : 'Error', e?.message || (lang === 'hi' ? 'फिर प्रयास करें।' : 'Please try again.'));
     } finally { setBusy(false); }
   };
 
+  const html = useMemo(() => person && kundli ? buildJanamPatriHtml({
+    person: {...person, lang, chartStyle}, kundli, reading, names, timeline, remedies, gochar, varga, transitForecast,
+  }) : '', [person, lang, chartStyle, kundli, reading, names, timeline, remedies, gochar, varga, transitForecast]);
   const exportPdf = async () => {
-    if (exporting || (!kundli && !reading)) return;
+    if (exporting || !html || !person) return;
     setExporting(true);
     try {
-      const html = buildJanamPatriHtml({
-        person: { name: name.trim(), gender, dob: dob ? fmtDob(dob) : '', tob, place: place.trim(), lang, chartStyle },
-        kundli, reading, names, timeline, remedies, gochar, varga, transitForecast,
-      });
       const { uri } = await Print.printToFileAsync({
         html,
         width: 595,
@@ -169,24 +166,26 @@ export function JanamPatriScreen({ navigation }: any) {
         margins: { top: 36, right: 32, bottom: 40, left: 32 },
         textZoom: 100,
       });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Janam Patri', UTI: 'com.adobe.pdf' });
+      if (await Sharing.isAvailableAsync()) {
+        const temporaryPdf = new File(uri);
+        const exportFolder = new Directory(Paths.cache, 'janam-patri', temporaryPdf.name.replace(/\.pdf$/i, ''));
+        exportFolder.create({ intermediates: true });
+        const safeName = Array.from(person.name.trim().normalize('NFC'))
+          .slice(0, 48).join('').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+        const filename = ['Shree-Yantra', 'Janam-Patri-Naamkaran', safeName].filter(Boolean).join('-');
+        const namedPdf = new File(exportFolder, `${filename}.pdf`);
+        temporaryPdf.move(namedPdf);
+        await Sharing.shareAsync(namedPdf.uri, { mimeType: 'application/pdf', dialogTitle: 'Janam Patri', UTI: 'com.adobe.pdf' });
+      }
     } catch (e: any) {
       hError(); dialog('PDF', e?.message || 'PDF export failed');
     } finally { setExporting(false); }
   };
 
-  const j = reading?.janma;
-  const bp = reading?.birthPanchang;
-  const nm = reading?.naamakshar || names?.naamakshar;
-  const cand = names?.candidate;
-  const asc = reading?.ascendant || kundli?.data?.ascendant || null;
-  const moonSign = reading?.moonSign || kundli?.data?.moonSign || null;
-  const hasReport = !!(kundli || reading);
-
   return (
-    <Page title={t('patri.title', 'Janam Patri')} onBack={() => { hTap(); navigation.goBack(); }} scrollRef={scrollRef}>
+    <Page title={t('patri.title', 'Janam Patri')} onBack={() => { hTap(); navigation.goBack(); }}>
       {/* ── input ── */}
-      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
         <View style={styles.intro}>
           <GradientText style={styles.introTitle}>{t('patri.heading', lang === 'hi' ? 'जन्म पत्रिका बनाएँ' : 'Create Janam Patri')}</GradientText>
           <Text style={[styles.introSub, { color: theme.textMuted }]}>{lang === 'hi' ? 'बच्चे/किसी के भी जन्म विवरण से पूरी कुंडली, शुभ नाम व PDF' : "Full kundli, lucky names & PDF from anyone's birth details"}</Text>
@@ -223,156 +222,18 @@ export function JanamPatriScreen({ navigation }: any) {
         {busy && <ActivityIndicator color={theme.gold1} style={{ marginTop: 14 }} />}
       </View>
 
-      {/* ── report ── */}
-      {hasReport && !busy && (
-        <View style={{ gap: 14, marginTop: 14 }} onLayout={onResultsLayout}>
-          <View style={styles.center}>
-            <Text style={[styles.om, { color: theme.gold2 }]}>॥ श्री गणेशाय नमः ॥</Text>
-            <GradientText style={styles.repName}>{name.trim() || (lang === 'hi' ? 'जन्म पत्रिका' : 'Janam Patri')}</GradientText>
-            <View style={[styles.omRule, { backgroundColor: theme.gold2 }]} />
-            <Text style={[styles.repSub, { color: theme.textMuted }]}>
-              {asc ? `${lang === 'hi' ? 'लग्न' : 'Lagna'} ${aSign(asc, lang)}` : ''}{moonSign ? ` · ${lang === 'hi' ? 'चंद्र' : 'Moon'} ${aSign(moonSign, lang)}` : ''}
-            </Text>
-          </View>
-
-          {/* Birth chart with N/S/E toggle */}
-          {!!(kundli?.data?.planets || []).length && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-              <Text style={[styles.h, { color: theme.gold1, textAlign: 'center' }]}>{lang === 'hi' ? 'जन्मांग चक्र' : 'Birth Chart'}</Text>
-              <ChartStyleSelector value={chartStyle} onChange={setChartStyle} theme={theme} lang={lang} />
-              <View style={{ marginTop: 12, alignItems: 'center' }}>
-                <VedicChart planets={kundli!.data.planets} ascendant={kundli!.data.ascendant} style={chartStyle} lang={lang} size={300} />
-              </View>
-              <Text style={[styles.chartHint, { color: theme.textMuted }]}>{lang === 'hi' ? 'Lahiri अयनांश · ' : 'Lahiri ayanamsa · '}{chartStyleLabel(chartStyle, lang)}</Text>
-            </View>
-          )}
-
-          {/* Naamkaran — headline */}
-          <View style={[styles.card, { borderColor: theme.gold2 + '66', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.08)' : 'rgba(244,195,74,0.12)' }]}>
-            <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'नामकरण — शुभ नाम' : 'Naamkaran — Lucky Names'}</Text>
-            {!!nm && <View style={styles.namRow}><GradientText style={styles.namSyl}>{nm.syllable}</GradientText><Text style={[styles.namNote, { color: theme.textSoft }]}>{lang === 'hi' ? 'नाम इस अक्षर से रखें' : 'Names should begin with this'} · {nm.nakshatra} {lang === 'hi' ? 'चरण' : 'pada'} {nm.pada}</Text></View>}
-            {!!names?.rashiNote && <Text style={[styles.rashiNote, { color: theme.textMuted }]}>{names.rashiNote}</Text>}
-            {/* candidate check */}
-            {!!cand && (
-              <View style={[styles.candBox, { borderColor: cand.suitable ? '#3ec77a88' : '#e06a5a88', backgroundColor: (cand.suitable ? '#3ec77a' : '#e06a5a') + '14' }]}>
-                <Text style={[styles.candTxt, { color: cand.suitable ? '#3ec77a' : '#e06a5a' }]}>
-                  {cand.suitable ? '✓' : '✗'} "{lang === 'hi' ? (cand.nameHi || cand.name) : cand.name}" — {lang === 'hi' ? (cand.reasonHi || cand.reason) : cand.reason}
-                </Text>
-                {!cand.suitable && !!(cand.alternativesIfNo || []).length && <Text style={[styles.candAlt, { color: theme.textSoft }]}>{lang === 'hi' ? 'मिलते-जुलते' : 'Close'}: {cand.alternativesIfNo!.join(', ')}</Text>}
-              </View>
-            )}
-            <View style={styles.nameWrap}>
-              {(names?.names || []).map((n, i) => (
-                <View key={i} style={[styles.nameChip, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.25)' : '#fffdf7' }]}>
-                  <Text style={[styles.nameTxt, { color: theme.text }]}>{lang === 'hi' ? (n.nameHi || n.name) : n.name}</Text>
-                  <Text style={[styles.nameMean, { color: theme.textMuted }]} numberOfLines={1}>{lang === 'hi' ? (n.meaningHi || n.meaning) : n.meaning}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          {/* Birth panchang + janma quick */}
-          {!!bp && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-              <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'जन्म पंचांग व विवरण' : 'Birth Panchang & Details'}</Text>
-              <View style={styles.chipRow}>
-                <Chip label={lang === 'hi' ? 'तिथि' : 'Tithi'} value={`${lang === 'hi' ? bp.tithi.hi : bp.tithi.name}`} theme={theme} />
-                <Chip label={lang === 'hi' ? 'नक्षत्र' : 'Nakshatra'} value={`${lang === 'hi' ? bp.nakshatra.hi : bp.nakshatra.name} ${bp.nakshatra.pada}`} theme={theme} />
-                <Chip label={lang === 'hi' ? 'योग' : 'Yoga'} value={lang === 'hi' ? bp.yoga.hi : bp.yoga.name} theme={theme} />
-                <Chip label={lang === 'hi' ? 'करण' : 'Karana'} value={lang === 'hi' ? bp.karana.hi : bp.karana.name} theme={theme} />
-                {!!j && <Chip label={lang === 'hi' ? 'गण' : 'Gana'} value={L(j.gana)} theme={theme} />}
-                {!!j && <Chip label={lang === 'hi' ? 'योनि' : 'Yoni'} value={L(j.yoni)} theme={theme} />}
-                {!!j && <Chip label={lang === 'hi' ? 'नाड़ी' : 'Nadi'} value={L(j.nadi)} theme={theme} />}
-              </View>
-              {j?.gandmool?.present && <Text style={[styles.flag, { color: '#e0a92e' }]}>⚠ {lang === 'hi' ? 'गण्डमूल' : 'Gandmool'}: {j.gandmool.nakshatra}</Text>}
-            </View>
-          )}
-
-          {/* Divisional charts (16) — compact */}
-          {!!(varga?.data?.charts || []).length && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-              <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'विभाजन चक्र (16 वर्ग)' : 'Divisional Charts (16 Varga)'}</Text>
-              <View style={styles.chipRow}>
-                {varga!.data.charts.map((c) => <Chip key={c.code} label={c.code} value={c.ascendantSign ? aSign(c.ascendantSign, lang) : (c.name || '')} theme={theme} />)}
-              </View>
-            </View>
-          )}
-
-          {/* Vedic Phaladesh */}
-          {!!(reading?.predictions || []).length && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-              <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'वैदिक फलादेश' : 'Vedic Phaladesh'}</Text>
-              {reading!.predictions.slice(0, 8).map((pr) => (
-                <Text key={pr.key} style={[styles.predLine, { color: theme.textSoft }]}><Text style={{ color: theme.text, fontFamily: fonts.interSemi }}>{L(pr.title)}: </Text>{L(pr.text)}</Text>
-              ))}
-            </View>
-          )}
-
-          {/* Jeevan Dasha */}
-          {!!timeline?.balance && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-              <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'जीवन दशा-काल (विंशोत्तरी)' : 'Life Dasha (Vimshottari)'}</Text>
-              <Text style={[styles.predLine, { color: theme.textSoft }]}>{lang === 'hi' ? 'जन्म दशा' : 'Birth dasha'}: {timeline.balance.lord} ({timeline.balance.bhuktaYears} {lang === 'hi' ? 'वर्ष भुक्त' : 'yr spent'}, {timeline.balance.bhogyaYears} {lang === 'hi' ? 'वर्ष भोग्य' : 'yr left'})</Text>
-              {timeline.periods.filter((pp) => !pp.past).slice(0, 6).map((pp, i) => (
-                <View key={i}>
-                  <Text style={[styles.predLine, { color: pp.current ? theme.gold1 : theme.textSoft }]}>{pp.lord} · {lang === 'hi' ? 'आयु' : 'age'} {Math.round(pp.fromAge)}–{Math.round(pp.toAge)}{pp.current ? (lang === 'hi' ? ' • अभी' : ' • now') : ''}</Text>
-                  {!!pp.phala?.effect && <Text style={[styles.predSubLine, { color: theme.textMuted }]}>{pp.phala.effect}</Text>}
-                </View>
-              ))}
-            </View>
-          )}
-
-          {/* Gochar */}
-          {!!gochar && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-              <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'वर्तमान गोचर' : 'Current Gochar'}</Text>
-              <Text style={[styles.predLine, { color: gochar.sadeSati?.active ? '#e06a5a' : gochar.sadeSati?.dhaiya ? '#e0a92e' : '#3ec77a' }]}>
-                {lang === 'hi' ? 'शनि साढ़े साती' : 'Sade Sati'}: {gochar.sadeSati?.active ? (lang === 'hi' ? (gochar.sadeSati.phaseHi || 'सक्रिय') : (gochar.sadeSati.phase || 'Active')) : gochar.sadeSati?.dhaiya ? (lang === 'hi' ? 'ढैय्या' : 'Dhaiya') : (lang === 'hi' ? 'नहीं' : 'No')}
-              </Text>
-              {(gochar.transits || []).filter((tr) => ['Saturn', 'Jupiter', 'Rahu'].includes(tr.planet)).map((tr, i) => (
-                <Text key={i} style={[styles.predLine, { color: theme.textSoft }]}>{tr.planet}: {tr.sign} ({lang === 'hi' ? 'चंद्र से' : 'from Moon'} {tr.houseFromMoon})</Text>
-              ))}
-            </View>
-          )}
-
-          {/* Year-by-year Gochar */}
-          {!!(transitForecast?.years || []).length && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-              <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'साल-दर-साल गोचर' : 'Year-by-Year Gochar'}</Text>
-              {!!transitForecast?.summary && <Text style={[styles.predLine, { color: theme.textSoft }]}>{transitForecast.summary}</Text>}
-              {transitForecast!.years.slice(0, 6).map((yr) => (
-                <Text key={yr.year} style={[styles.predLine, { color: yr.current ? theme.gold1 : theme.textSoft }]}>
-                  <Text style={{ color: yr.current ? theme.gold1 : theme.text, fontFamily: fonts.interSemi }}>{yr.year}{yr.current ? (lang === 'hi' ? ' · वर्तमान' : ' · current') : ''}: </Text>
-                  {lang === 'hi' ? 'शनि' : 'Saturn'} {lang === 'hi' ? (yr.shani.signHi || yr.shani.sign || '-') : (yr.shani.sign || '-')}
-                  {yr.shani.houseFromMoon ? ` (${lang === 'hi' ? 'चंद्र से' : 'from Moon'} ${yr.shani.houseFromMoon})` : ''}
-                  {' · '}
-                  {lang === 'hi' ? 'गुरु' : 'Jupiter'} {lang === 'hi' ? (yr.guru.signHi || yr.guru.sign || '-') : (yr.guru.sign || '-')}
-                  {yr.guru.houseFromMoon ? ` (${lang === 'hi' ? 'चंद्र से' : 'from Moon'} ${yr.guru.houseFromMoon})` : ''}
-                </Text>
-              ))}
-            </View>
-          )}
-
-          {/* Upay */}
-          {!!remedies?.remedies && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
-              <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'उपाय' : 'Remedies'}</Text>
-              {!!remedies.remedies.lifeGem && <Text style={[styles.predLine, { color: theme.textSoft }]}><Text style={{ color: theme.text, fontFamily: fonts.interSemi }}>{lang === 'hi' ? 'भाग्य रत्न' : 'Life Gem'}: </Text>{lang === 'hi' ? (remedies.remedies.lifeGem.gemstoneHi || remedies.remedies.lifeGem.gemstone) : remedies.remedies.lifeGem.gemstone} ({remedies.remedies.lifeGem.planet})</Text>}
-              {(remedies.remedies.doshaRemedies || []).filter((dr) => dr.present).slice(0, 3).map((dr, i) => (
-                <Text key={i} style={[styles.predLine, { color: theme.textSoft }]}>• {lang === 'hi' ? (dr.nameHi || dr.name) : dr.name}: {lang === 'hi' ? (dr.mantraHi || dr.mantra || '') : (dr.mantra || '')}</Text>
-              ))}
-            </View>
-          )}
-
-          {/* PDF export */}
-          <GoldButton label={exporting ? (lang === 'hi' ? 'PDF बन रही है…' : 'Exporting PDF…') : t('patri.pdf', lang === 'hi' ? '📄 पूरी जन्म पत्रिका PDF' : '📄 Export Full Janam Patri PDF')} onPress={exportPdf} />
-          <Text style={[styles.trust, { color: theme.textMuted }]}>{lang === 'hi' ? 'PDF me: लग्न, सभी ग्रह (अंश सहित), पंचांग, गण-योनि-नाड़ी, दशा, फलादेश व शुभ नाम।' : 'PDF includes: lagna, all planets (with degrees), panchang, gana-yoni-nadi, dasha, readings & names.'}</Text>
-          <View style={{ height: 8 }} />
-        </View>
-      )}
-
       <GoldDatePicker visible={showDate} initialDate={dob || new Date()} maximumDate={new Date()} onConfirm={(d) => { setDob(d); setShowDate(false); hSelect(); }} onCancel={() => setShowDate(false)} lang={lang} />
       <GoldTimePicker visible={showTime} value={tob || '08:00'} onConfirm={(tm) => { setTob(tm); setShowTime(false); hSelect(); }} onCancel={() => setShowTime(false)} lang={lang} />
+      <Modal visible={preview} animationType="slide" onRequestClose={()=>setPreview(false)}>
+        <SafeAreaView style={{flex:1,backgroundColor:theme.bgDeep}}>
+          <View style={{flexDirection:'row',justifyContent:'space-between',padding:12}}>
+            <GoldButton compact variant="ghost" label={lang==='hi'?'वापस':'Back'} onPress={()=>setPreview(false)} />
+            <GoldButton compact label={lang==='hi'?'PDF साझा करें':'Share PDF'} onPress={exportPdf} />
+          </View>
+          {preview && <WebView originWhitelist={['*']} source={{html}} javaScriptEnabled={false} allowFileAccess={false}
+            onShouldStartLoadWithRequest={req=>req.url==='about:blank' || req.url.startsWith('data:text/html')} />}
+        </SafeAreaView>
+      </Modal>
     </Page>
   );
 }
@@ -391,32 +252,6 @@ const styles = StyleSheet.create({
   pfLabel: { fontFamily: fonts.interSemi, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
   pfValue: { fontFamily: fonts.inter, fontSize: 14.5, marginTop: 2 },
 
-  center: { alignItems: 'center' },
-  om: { fontFamily: fonts.cinzelSemi, fontSize: 12, letterSpacing: 1, marginBottom: 4 },
-  omRule: { width: 60, height: 1.5, borderRadius: 1, marginTop: 6, marginBottom: 8, opacity: 0.7 },
-  repName: { fontFamily: fonts.cinzel, fontSize: 22, letterSpacing: 0.5 },
-  repSub: { fontFamily: fonts.inter, fontSize: 12.5, marginTop: 5 },
-  h: { fontFamily: fonts.cinzelSemi, fontSize: 13.5, letterSpacing: 0.5, marginBottom: 4 },
-
-  namRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 },
-  namSyl: { fontFamily: fonts.cinzelXBold, fontSize: 34 },
-  namNote: { flex: 1, fontFamily: fonts.inter, fontSize: 12, lineHeight: 17 },
-  rashiNote: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 17, marginTop: 8 },
-  candBox: { borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 11 },
-  candTxt: { fontFamily: fonts.interSemi, fontSize: 13, lineHeight: 19 },
-  candAlt: { fontFamily: fonts.inter, fontSize: 12, marginTop: 4 },
-  nameWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  nameChip: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 7, minWidth: '46%', flexGrow: 1 },
-  nameTxt: { fontFamily: fonts.cinzelSemi, fontSize: 15 },
-  nameMean: { fontFamily: fonts.inter, fontSize: 11, marginTop: 2 },
-
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  chip: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 6, alignItems: 'center', minWidth: 78 },
-  chipLbl: { fontFamily: fonts.interSemi, fontSize: 9.5, letterSpacing: 0.8, textTransform: 'uppercase' },
-  chipVal: { fontFamily: fonts.cinzelSemi, fontSize: 12.5, marginTop: 2 },
-  flag: { fontFamily: fonts.inter, fontSize: 12, marginTop: 10 },
-  predLine: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 20, marginTop: 7 },
-  predSubLine: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 17, marginTop: 2 },
   styleBlock: { marginTop: 2 },
   styleLabel: { fontFamily: fonts.interSemi, fontSize: 9.5, letterSpacing: 1.4, textAlign: 'center', marginTop: 10 },
   styleRow: { flexDirection: 'row', gap: 7, marginTop: 8 },

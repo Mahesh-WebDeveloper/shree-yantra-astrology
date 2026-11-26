@@ -1,12 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { useSharedValue, withSpring, withTiming, runOnJS, SharedValue } from 'react-native-reanimated';
+import { cancelAnimation, useDerivedValue, useSharedValue, withSpring, runOnJS, runOnUI, type SharedValue } from 'react-native-reanimated';
 import { createAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import { Track } from '../data/library';
 import { track as trackEvent } from '../lib/analytics';
+import { useScreen } from '../context/AppConfigProvider';
+import { avatarUrl } from '../lib/api';
 
 // shared spring for the player sheet open/close + interactive drag
-export const SHEET_SPRING = { damping: 26, stiffness: 240, mass: 0.8 } as const;
+const SHEET_SPRING = { damping: 32, stiffness: 330, mass: 0.85, overshootClamping: true } as const;
 
 interface PlayerCtx {
   track: Track | null;
@@ -18,18 +20,20 @@ interface PlayerCtx {
   seekFraction: (f: number) => void;
   next: () => void;
   prev: () => void;
+  canStep: boolean;
   stop: () => void;
   /** remote audio buffering (show a spinner instead of play icon) */
   loading: boolean;
   /** full-screen player visibility */
   expanded: boolean;
-  setExpanded: (v: boolean) => void;
-  /** shared sheet offset (px from open): 0 = full open, screenH = closed.
-   *  Driven interactively by the mini-bar drag and the full-player drag. */
-  sheetY: SharedValue<number>;
-  /** screen height (the closed offset) */
-  screenH: number;
-  /** animate the full player open / closed */
+  showSheet: () => void;
+  sheetProgress: SharedValue<number>;
+  sheetTravel: Readonly<SharedValue<number>>;
+  settleSheet: (open: boolean, velocity?: number) => void;
+  setDockHeight: (height: number) => void;
+  setDockBottom: (bottom: number) => void;
+  setSheetHeight: (height: number) => void;
+  artworkUrl?: string;
   openSheet: () => void;
   closeSheet: () => void;
 }
@@ -49,22 +53,30 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [track, setTrack] = useState<Track | null>(null);
   const [queue, setQueue] = useState<Track[]>([]);
   const [expanded, setExpanded] = useState(false);
+  const library = useScreen('library');
+  const defaultArtwork = avatarUrl(library.img('playerCoverImage')) || undefined;
+  const artworkUrl = track?.artworkUrl || defaultArtwork;
   const finishedRef = useRef<string | null>(null); // auto-advance dedupe
 
   const { height: screenH } = useWindowDimensions();
-  const sheetY = useSharedValue(screenH); // start closed (off-screen bottom)
-
-  const openSheet = useCallback(() => {
-    setExpanded(true);
-    sheetY.value = screenH;                      // start from the bottom…
-    sheetY.value = withSpring(0, SHEET_SPRING);  // …spring up to full
-  }, [screenH, sheetY]);
-
-  const closeSheet = useCallback(() => {
-    sheetY.value = withTiming(screenH, { duration: 230 }, (finished) => {
-      if (finished) runOnJS(setExpanded)(false);
+  const sheetProgress = useSharedValue(0);
+  const measuredHeight = useSharedValue(0);
+  const dockHeight = useSharedValue(64);
+  const dockBottom = useSharedValue(0);
+  const sheetTravel = useDerivedValue(() => Math.max(1, (measuredHeight.value || screenH) - dockBottom.value - dockHeight.value));
+  const setSheetHeight = useCallback((height: number) => { measuredHeight.value = height; }, [measuredHeight]);
+  const setDockHeight = useCallback((height: number) => { dockHeight.value = height; }, [dockHeight]);
+  const setDockBottom = useCallback((bottom: number) => { dockBottom.value = bottom; }, [dockBottom]);
+  const showSheet = useCallback(() => setExpanded(true), []);
+  const settleSheet = useCallback((open: boolean, velocity = 0) => {
+    'worklet';
+    if (open) runOnJS(showSheet)();
+    sheetProgress.value = withSpring(open ? 1 : 0, { ...SHEET_SPRING, velocity }, (finished) => {
+      if (finished && !open) runOnJS(setExpanded)(false);
     });
-  }, [screenH, sheetY]);
+  }, [sheetProgress, showSheet]);
+  const openSheet = useCallback(() => runOnUI(settleSheet)(true, 0), [settleSheet]);
+  const closeSheet = useCallback(() => runOnUI(settleSheet)(false, 0), [settleSheet]);
 
   useEffect(() => {
     // background playback ON — long audio (Gita chapters/bhajans) screen-lock par bhi chalta rahe.
@@ -85,17 +97,28 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     try {
       player.setActiveForLockScreen(
         true,
-        { title: t.title, artist: t.sub || 'Shree Yantra', albumTitle: 'Shree Yantra' },
+        { title: t.title, artist: t.artist || t.sub || 'Shree Yantra', albumTitle: 'Shree Yantra', artworkUrl: t.artworkUrl || defaultArtwork },
         { showSeekForward: true, showSeekBackward: true },
       );
     } catch (_) { /* purane OS/edge par bhi playback na ruke */ }
-  }, [player]);
+  }, [defaultArtwork, player]);
 
   const play = useCallback(
     (t: Track, q?: Track[]) => {
       if (track?.id === t.id) {
-        if (player.playing) player.pause();
-        else player.play();
+        if (track.source !== t.source) {
+          finishedRef.current = null;
+          setTrack(t);
+          player.replace(t.source);
+          player.loop = t.loop !== false;
+          player.play();
+        } else {
+          setTrack(t);
+          if (player.playing) player.pause();
+          else player.play();
+        }
+        if (q) setQueue(q);
+        showMediaControls(t);
         return;
       }
       setQueue(q ?? []); // q diya to uss playlist par next/prev/auto-advance; warna static TRACKS
@@ -121,17 +144,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const seekFraction = useCallback(
     (f: number) => {
-      const d = status?.duration || 0;
+      const d = player.duration || 0;
       if (d > 0) player.seekTo(Math.max(0, Math.min(d, f * d))).catch(() => {});
     },
-    [player, status]
+    [player]
   );
 
   const step = useCallback(
     (dir: 1 | -1) => {
       // next/prev sirf asli queue (playlist) me chalta hai — demo TRACKS fallback retired
       const list = queue;
-      if (!list.length) return;
+      if (list.length < 2) return;
       const i = track ? list.findIndex((t) => t.id === track.id) : -1;
       if (i < 0) { play(list[0], list); return; }
       const ni = (i + dir + list.length) % list.length;
@@ -155,24 +178,29 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     try { player.pause(); } catch (_) {}
     try { player.setActiveForLockScreen(false); } catch (_) {} // notification bhi hatao
     setTrack(null);
+    setQueue([]);
+    cancelAnimation(sheetProgress);
+    sheetProgress.value = 0;
     setExpanded(false);
-  }, [player]);
+  }, [player, sheetProgress]);
 
   const isPlaying = !!track && !!status?.playing;
   // buffering: track selected but expo-audio abhi load/buffer kar raha hai (remote audio)
   const loading = !!track && !!(status as any) && ((status as any).isBuffering === true || (status as any).isLoaded === false);
   const next = useCallback(() => step(1), [step]);
   const prev = useCallback(() => step(-1), [step]);
+  const canStep = queue.length > 1;
 
   // STABLE value — memoized on discrete events only (track change, play/pause, buffer,
   // expand). It does NOT change on position ticks, so usePlayer() consumers (screens,
   // mini-bar shell) do not re-render several times a second while audio plays.
   const value = useMemo<PlayerCtx>(
     () => ({
-      track, isPlaying, play, toggle, seekTo, seekFraction, next, prev, stop,
-      loading, expanded, setExpanded, sheetY, screenH, openSheet, closeSheet,
+      track, isPlaying, play, toggle, seekTo, seekFraction, next, prev, canStep, stop,
+      loading, expanded, showSheet, sheetProgress, sheetTravel, settleSheet, setDockHeight, setDockBottom, setSheetHeight,
+      artworkUrl, openSheet, closeSheet,
     }),
-    [track, isPlaying, play, toggle, seekTo, seekFraction, next, prev, stop, loading, expanded, sheetY, screenH, openSheet, closeSheet]
+    [track, isPlaying, play, toggle, seekTo, seekFraction, next, prev, canStep, stop, loading, expanded, showSheet, sheetProgress, sheetTravel, settleSheet, setDockHeight, setDockBottom, setSheetHeight, artworkUrl, openSheet, closeSheet]
   );
 
   const time = useMemo<PlayerTimeCtx>(

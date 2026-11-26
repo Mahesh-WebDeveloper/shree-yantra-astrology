@@ -7,17 +7,18 @@ const dmyLabel = (dmy: string) => { const [d, m, y] = String(dmy).split('/').map
 const stars = (s: number) => '★'.repeat(Math.max(1, Math.min(5, Math.round(s / 20))));
 
 function itemBlock(it: MuhuratItem, best: boolean): string {
-  const time = it.time.abhijit ? `${esc(it.time.abhijit.start)} – ${esc(it.time.abhijit.end)}` : '—';
+  const window = it.time.recommended ?? it.time.abhijit;
+  const time = window ? `${esc(window.start)} – ${esc(window.end)}` : '—';
   const rows = [
     ['Tithi', it.tithi.name], ['Nakshatra', it.nakshatra.name], ['Yoga', it.yoga?.name || '—'],
     ['Karana', it.karana?.name || '—'], ['Moon Sign', it.moonSign?.en || '—'],
     ['Chandrabal', it.chandra?.label?.en || '—'], ['Tara Bal', it.tara ? `${it.tara.en}` : '—'],
-    ['Choghadiya', it.flags.choghadiya || '—'], ['Rahu Kaal', 'Removed'], ['Bhadra', 'No'], ['Panchak', 'No'],
+    ['Choghadiya', it.flags.choghadiya || '—'], ['Rahu Kaal', it.time.rahuKaal ? it.time.rahuKaal.start + ' – ' + it.time.rahuKaal.end : '—'], ['Bhadra', it.flags.bhadra ? 'Yes' : 'No'], ['Panchak', it.flags.panchak ? 'Yes' : 'No'],
   ].map(([k, v]) => `<td class="c"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></td>`).join('');
   const why = it.breakdown.filter((b) => b.ok).map((b) => `<li>${esc(b.en)} <b>+${b.pts}</b></li>`).join('');
   return `<div class="card ${best ? 'best' : ''}">
     <div class="ch">
-      <div><div class="date">${dmyLabel(it.dmy)}</div><div class="wd">${esc(it.weekday)}${it.time.abhijit ? ` · ${time}` : ''}</div></div>
+      <div><div class="date">${dmyLabel(it.dmy)}</div><div class="wd">${esc(it.weekday)}${window ? ` · ${time}` : ''}</div></div>
       <div class="score"><div class="sn">${it.score}</div><div class="sm">/100 ${stars(it.score)}</div><div class="rt">${esc(it.rating.en)}</div></div>
     </div>
     <table class="grid"><tr>${rows}</tr></table>
@@ -47,7 +48,7 @@ export function buildMuhuratHtml(result: MuhuratResult, place: string): string {
     <h1>🏆 Shubh Muhurat — ${esc(catName)}</h1>
     <div class="sub">📍 ${esc(place || '—')} · Calculated with Lahiri ayanamsa & classical Muhurta rules</div>
     <div class="badge"><b>Calculated using:</b>
-      ${['Panchang', 'Astronomy Engine', 'Lahiri Ayanamsa', 'Chandrabal', 'Tara Bal', 'Choghadiya', 'Rahu Kaal', 'Bhadra', 'Panchak'].map((t) => `<span class="tag">✔ ${t}</span>`).join('')}
+      ${['Panchang', 'Astronomy Engine', 'Lahiri Ayanamsa', ...(best?.chandra ? ['Chandrabal'] : []), ...(best?.tara ? ['Tara Bal'] : []), ...(best?.time.recommended ? ['Choghadiya'] : []), 'Rahu Kaal', 'Bhadra', 'Panchak'].map((t) => `<span class="tag">✔ ${t}</span>`).join('')}
     </div>
     <div style="height:14px"></div>
     ${best ? `<div style="font-weight:800;color:#7a4e08;margin-bottom:6px">🏆 Best Muhurat</div>${itemBlock(best, true)}` : ''}

@@ -101,7 +101,7 @@ export function GocharScreen({ navigation }: any) {
 
           {/* AI summary */}
           {!!ex?.summary && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <View style={styles.cardHeadRow}>
                 <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'अभी आपके लिए' : 'For you right now'}</Text>
                 <SpeakButton text={[ex.summary, ...(ex.highlights || []).map((h) => h.text), ex.advice || '']} />
@@ -112,7 +112,7 @@ export function GocharScreen({ navigation }: any) {
 
           {/* major transits */}
           {!!major.length && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'मुख्य गोचर' : 'Major Transits'}</Text>
               <View style={{ gap: 12, marginTop: 6 }}>
                 {major.map((tp) => (
@@ -126,7 +126,7 @@ export function GocharScreen({ navigation }: any) {
           )}
 
           {/* all planets now */}
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'सभी ग्रह अभी' : 'All Planets Now'}</Text>
             <Text style={[styles.cardHint, { color: theme.textMuted }]}>{lang === 'hi' ? 'भाव = आपकी चंद्र राशि से गिनती' : 'house = counted from your Moon sign'}</Text>
             <View style={{ gap: 8, marginTop: 8 }}>

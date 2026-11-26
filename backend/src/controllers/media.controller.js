@@ -5,7 +5,7 @@ const env = require('../config/env');
 const MediaItem = require('../models/MediaItem');
 const { i18nArray, i18nValue, langFromReq, normalizeTranslations } = require('../utils/localize');
 
-const CATEGORIES = ['mantra', 'spiritual_music', 'bhajan'];
+const CATEGORIES = MediaItem.schema.path('category').enumValues;
 const SOURCE_TYPES = ['audio', 'youtube', 'external', 'video'];
 
 function badRequest(message) {

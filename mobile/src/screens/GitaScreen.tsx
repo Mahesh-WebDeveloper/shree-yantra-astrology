@@ -18,11 +18,13 @@ import { Track } from '../data/library';
 /* Per-chapter "Listen" button — own Pressable so tapping it never opens the chapter. */
 function ListenBtn({ media, queue, theme }: { media: MediaItem; queue: Track[]; theme: Theme }) {
   const player = usePlayer();
+  const t = useT();
   const current = player.track?.id === media._id;
-  const onPress = () => { hTap(); player.play(gitaTrack(media), queue); };
   return (
     <Pressable
-      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${current && player.isPlaying ? t('player.pause', 'Pause') : t('player.play', 'Play')} ${media.title}`}
+      onPress={(event) => { event.stopPropagation(); hTap(); player.play(gitaTrack(media), queue); }}
       hitSlop={8}
       style={({ pressed }) => [
         styles.listen,
@@ -48,7 +50,7 @@ const Chevron = ({ c }: { c: string }) => (
 /* प्राक्कथन (intro) / उपशम (conclusion) — audio-only cards from the Yatharth Geeta commentary. */
 function AudioRow({ media, queue, theme, label }: { media: MediaItem; queue: Track[]; theme: Theme; label: string }) {
   return (
-    <View style={[styles.card, { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf7' }]}>
+    <View style={[styles.card, { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.cardBg }]}>
       <View style={[styles.num, { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.gold2 }]}>
         <Text style={{ color: theme.goldText, fontSize: 18, fontFamily: fonts.devanagari }}>ॐ</Text>
       </View>
@@ -83,7 +85,7 @@ export function GitaScreen({ navigation }: any) {
     <Page title={t('gita.title', 'Bhagavad Gita')} onBack={() => { hTap(); navigation.goBack(); }}>
       {/* hero */}
       <View style={styles.hero}>
-        <View style={[styles.omCircle, { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.5)' : '#ffffff' }]}>
+        <View style={[styles.omCircle, { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
           <OmGlyph size={40} />
         </View>
         <GradientText style={styles.heroTitle}>{t('gita.title', 'Bhagavad Gita')}</GradientText>
@@ -113,7 +115,7 @@ export function GitaScreen({ navigation }: any) {
               styles.card,
               {
                 borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)',
-                backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf7',
+                backgroundColor: theme.cardBg,
               },
               pressed && { transform: [{ scale: 0.99 }], borderColor: theme.gold2 },
             ]}

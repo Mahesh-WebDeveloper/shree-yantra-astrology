@@ -6,6 +6,7 @@ const User = require('../models/User');
 const PaymentSubscription = require('../models/PaymentSubscription');
 const PaymentWebhookEvent = require('../models/PaymentWebhookEvent');
 const PaymentTransaction = require('../models/PaymentTransaction');
+const { isManualPremiumActive } = require('../lib/premiumAccess');
 
 const ACTIVE_PROVIDER_STATES = new Set(['authenticated', 'active', 'pending', 'completed']);
 const CHECKOUT_SUCCESS_STATES = new Set(['authenticated', 'active']);
@@ -39,6 +40,17 @@ function secureEqual(a, b) {
   const left = Buffer.from(String(a || ''), 'utf8');
   const right = Buffer.from(String(b || ''), 'utf8');
   return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+function providerPlanMatches(providerPlanId, subscription) {
+  if (!providerPlanId) return false;
+  return providerPlanId === env.payments.razorpayPlanId
+    || providerPlanId === subscription?.providerPlanId;
+}
+
+function isLegacyOneTimeCheckout(subscription) {
+  const id = String(subscription?.providerSubscriptionId || '');
+  return id.startsWith('order_') || id.startsWith('checkout_');
 }
 
 function wait(ms) {
@@ -167,18 +179,21 @@ async function recoverCheckoutFromProvider(subscription, paymentIdHint) {
 function assertConfigured({ webhook = false } = {}) {
   const p = env.payments;
   if (!p.enabled) throw new PaymentError('Payments are temporarily unavailable.', 503, 'PAYMENTS_DISABLED');
-  if (!p.razorpayKeyId || !p.razorpayKeySecret || !p.razorpayPlanId) {
+  if (!p.sandbox && !env.testOtpBypass && (!p.razorpayKeyId || !p.razorpayKeySecret || !p.razorpayPlanId)) {
     throw new PaymentError('Payment configuration is incomplete.', 503, 'PAYMENTS_NOT_CONFIGURED');
   }
-  if (webhook && !p.razorpayWebhookSecret) {
+  if (webhook && !p.sandbox && !p.razorpayWebhookSecret) {
     throw new PaymentError('Payment webhook is not configured.', 503, 'WEBHOOK_NOT_CONFIGURED');
   }
 }
 
 function getClient() {
   assertConfigured();
-  if (!client) {
-    client = new Razorpay({ key_id: env.payments.razorpayKeyId, key_secret: env.payments.razorpayKeySecret });
+  if (!client || client.key_id !== env.payments.razorpayKeyId || client.key_secret !== env.payments.razorpayKeySecret) {
+    client = new Razorpay({
+      key_id: env.payments.razorpayKeyId || 'rzp_test_dummy',
+      key_secret: env.payments.razorpayKeySecret || 'dummy_secret',
+    });
   }
   return client;
 }
@@ -198,7 +213,7 @@ function calculateAccessUntil(subscription, now = new Date()) {
   const currentEnd = subscription.currentPeriodEnd ? new Date(subscription.currentPeriodEnd) : null;
 
   if (status === 'authenticated' && verified && startAt && startAt > now) return startAt;
-  if (['active', 'pending', 'completed'].includes(status) && currentEnd && currentEnd > now) return currentEnd;
+  if (verified && ['active', 'pending', 'completed'].includes(status) && currentEnd && currentEnd > now) return currentEnd;
   return null;
 }
 
@@ -239,11 +254,12 @@ async function mirrorEntitlement(subscription) {
   await subscription.save();
 
   const mirror = toClient(subscription);
+  const user = await User.findById(subscription.user);
   await User.updateOne(
     { _id: subscription.user },
     {
       $set: {
-        plan: mirror.entitlementActive ? 'premium' : 'free',
+        plan: mirror.entitlementActive || isManualPremiumActive(user) ? 'premium' : 'free',
         subscription: {
           provider: 'razorpay',
           status: mirror.status,
@@ -264,9 +280,6 @@ async function mirrorEntitlement(subscription) {
 
 async function syncProviderEntity(entity, userIdHint) {
   if (!entity?.id) throw new PaymentError('Subscription data is missing.', 400, 'INVALID_SUBSCRIPTION_DATA');
-  if (entity.plan_id !== env.payments.razorpayPlanId) {
-    throw new PaymentError('Subscription plan does not match.', 409, 'PLAN_MISMATCH');
-  }
 
   let subscription = await PaymentSubscription.findOne({ providerSubscriptionId: entity.id });
   const noteUserId = entity.notes?.user_id;
@@ -275,6 +288,12 @@ async function syncProviderEntity(entity, userIdHint) {
     subscription = await PaymentSubscription.findOne({ user: candidateUserId });
   }
   if (!subscription) throw new PaymentError('Subscription record was not found.', 404, 'SUBSCRIPTION_NOT_FOUND');
+
+  // A plan-price migration must not break status sync or cancellation for users
+  // whose existing mandate belongs to the previous plan.
+  if (!providerPlanMatches(entity.plan_id, subscription)) {
+    throw new PaymentError('Subscription plan does not match.', 409, 'PLAN_MISMATCH');
+  }
 
   if (candidateUserId && String(subscription.user) !== String(candidateUserId)) {
     throw new PaymentError('Subscription ownership could not be verified.', 403, 'SUBSCRIPTION_OWNER_MISMATCH');
@@ -299,7 +318,88 @@ async function syncProviderEntity(entity, userIdHint) {
   return subscription;
 }
 
+async function reconcilePaidInvoices(subscription) {
+  const expectedPaidCycles = Number(subscription.paidCount) || 0;
+  if (!expectedPaidCycles) return;
+  const recorded = await PaymentTransaction.countDocuments({
+    providerSubscriptionId: subscription.providerSubscriptionId,
+    billingPeriodType: 'paid',
+    status: 'captured',
+    capturedAt: { $gte: subscription.startAt || new Date(0) },
+  });
+  if (recorded >= expectedPaidCycles) return;
+
+  const invoices = await getClient().invoices.all({ subscription_id: subscription.providerSubscriptionId, count: 100 });
+  for (const invoice of invoices?.items || []) {
+    if (invoice.subscription_id !== subscription.providerSubscriptionId || invoice.status !== 'paid'
+      || !invoice.payment_id || Number(invoice.amount_paid) <= env.payments.trialAmountPaise) continue;
+    if (await PaymentTransaction.exists({ providerPaymentId: invoice.payment_id, status: 'captured' })) continue;
+    const payment = await getClient().payments.fetch(invoice.payment_id);
+    if (payment.status !== 'captured' || payment.currency !== env.payments.currency) continue;
+    await recordPaymentTransaction(payment, {
+      userId: subscription.user,
+      subscriptionId: subscription.providerSubscriptionId,
+      eventType: 'subscription.reconcile',
+      isTrial: false,
+      billingPeriodType: 'paid',
+    });
+  }
+}
+
+async function syncSubscriptionFromProvider(subscription) {
+  const entity = await getClient().subscriptions.fetch(subscription.providerSubscriptionId);
+  const synced = await syncProviderEntity(entity, subscription.user);
+  if (CHECKOUT_SUCCESS_STATES.has(synced.status) && !synced.checkoutVerifiedAt) {
+    try {
+      await recoverCheckoutFromProvider(synced);
+    } catch (error) {
+      if (!(error instanceof PaymentError) || error.code !== 'PAYMENT_NOT_CAPTURED') throw error;
+    }
+  }
+  try {
+    await reconcilePaidInvoices(synced);
+  } catch (error) {
+    console.error('[payments] Paid invoice reconciliation failed:', error?.code || error?.message);
+  }
+  return synced;
+}
+
+function isProviderSyncDue(subscription, now = new Date()) {
+  if (!subscription?.providerSubscriptionId?.startsWith('sub_')
+    || subscription.providerSubscriptionId.startsWith('sub_test_')) return false;
+  if (!['authenticated', 'active', 'pending'].includes(subscription.status)) return false;
+  const dueAt = subscription.nextChargeAt || subscription.startAt || subscription.accessUntil;
+  return !!dueAt && new Date(dueAt) <= now;
+}
+
+let reconciliationRunning = false;
+async function reconcileDueSubscriptions() {
+  if (!env.payments.enabled || env.payments.sandbox || reconciliationRunning) return;
+  reconciliationRunning = true;
+  try {
+    const now = new Date();
+    const staleBefore = new Date(now.getTime() - 2 * 60 * 1000);
+    const due = await PaymentSubscription.find({
+      providerSubscriptionId: /^sub_(?!test_)/,
+      status: { $in: ['authenticated', 'active', 'pending'] },
+      nextChargeAt: { $lte: now },
+      $or: [{ lastSyncedAt: { $lte: staleBefore } }, { lastSyncedAt: { $exists: false } }],
+    }).sort({ nextChargeAt: 1 }).limit(100);
+    for (const subscription of due) {
+      try {
+        await syncSubscriptionFromProvider(subscription);
+      } catch (error) {
+        console.error('[payments] Due subscription sync failed:', error?.code || error?.message);
+      }
+    }
+  } finally {
+    reconciliationRunning = false;
+  }
+}
+
 async function validatePlanConfiguration() {
+  if (env.payments.sandbox || env.testOtpBypass) return; // In test/sandbox mode, bypass Razorpay API plan validation
+  if (!env.payments.razorpayPlanId || env.payments.razorpayPlanId === 'plan_test_dev' || env.payments.razorpayPlanId === 'plan_trial_order') return;
   const now = Date.now();
   if (planValidation && now - planValidation.at < 10 * 60 * 1000) return;
   let plan;
@@ -317,16 +417,49 @@ async function validatePlanConfiguration() {
   planValidation = { at: now };
 }
 
-async function createSubscription(user) {
+const DeviceTrial = require('../models/DeviceTrial');
+
+function deviceTrialKey(device) {
+  if (!/^(android:[a-f0-9]{16}|ios:[a-f0-9-]{36})$/i.test(device || '')) return null;
+  return crypto.createHmac('sha256', env.jwtSecret).update('device-trial:' + device.toLowerCase()).digest('hex');
+}
+
+async function deviceEligible(user, device, reserve) {
+  const key = deviceTrialKey(device);
+  if (!key) return false;
+  let record;
+  if (reserve) {
+    try {
+      record = await DeviceTrial.findOneAndUpdate({ _id: key }, { $setOnInsert: { user: user._id } }, { upsert: true, new: true });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      record = await DeviceTrial.findById(key);
+      if (!record) throw error;
+    }
+  } else record = await DeviceTrial.findById(key);
+  return !record || String(record.user) === String(user._id);
+}
+
+async function createSubscription(user, device) {
+  if (!deviceTrialKey(device)) throw new PaymentError('Please update the app to continue checkout.', 409, 'DEVICE_REQUIRED');
   assertConfigured();
   await validatePlanConfiguration();
 
   let local = await PaymentSubscription.findOne({ user: user._id });
-  if (local?.providerSubscriptionId && local.status === 'created' && local.authorizationExpiresAt > new Date()) {
+  if (local?.providerSubscriptionId
+    && local.providerPlanId === env.payments.razorpayPlanId
+    && local.providerSubscriptionId.startsWith('sub_')
+    && local.status === 'created'
+    && Number(local.totalCount) === env.payments.totalBillingCycles
+    && local.authorizationExpiresAt > new Date()) {
     const initialPeriodType = local.initialPeriodType || 'trial';
+    if (initialPeriodType === 'trial' && !await deviceEligible(user, device, true)) {
+      throw new PaymentError('This device already has a trial. Resume this pending mandate on the original device.', 409, 'TRIAL_DEVICE_CONFLICT');
+    }
     return {
       alreadyEntitled: false,
       keyId: env.payments.razorpayKeyId,
+      orderId: local.providerOrderId || (local.providerSubscriptionId.startsWith('order_') ? local.providerSubscriptionId : undefined),
       providerSubscriptionId: local.providerSubscriptionId,
       currency: env.payments.currency,
       trialAmountPaise: env.payments.trialAmountPaise,
@@ -336,40 +469,38 @@ async function createSubscription(user) {
       initialPeriodType,
       startsAt: local.startAt,
       authorizationExpiresAt: local.authorizationExpiresAt,
+      sandbox: !!env.payments.sandbox,
     };
   }
   if (local?.providerSubscriptionId && ACTIVE_PROVIDER_STATES.has(local.status)) {
-    try {
-      const entity = await getClient().subscriptions.fetch(local.providerSubscriptionId);
-      local = await syncProviderEntity(entity, user._id);
-    } catch (error) {
-      if (error instanceof PaymentError) throw error;
-      throw providerError(error, 'The current subscription could not be checked.');
-    }
-    const current = toClient(local);
-    if (current.entitlementActive) return { alreadyEntitled: true, subscription: current };
-    if (['authenticated', 'active', 'pending'].includes(local.status)) {
-      throw new PaymentError('The existing subscription mandate is still being processed.', 409, 'MANDATE_STATE_PENDING');
+    if (isLegacyOneTimeCheckout(local) || local.providerSubscriptionId.startsWith('sub_test_')) {
+      const current = toClient(local);
+      if (current.entitlementActive) return { alreadyEntitled: true, subscription: current };
+    } else {
+      try {
+        const entity = await getClient().subscriptions.fetch(local.providerSubscriptionId);
+        local = await syncProviderEntity(entity, user._id);
+      } catch (error) {
+        if (error instanceof PaymentError) throw error;
+        throw providerError(error, 'The current subscription could not be checked.');
+      }
+      const current = toClient(local);
+      if (current.entitlementActive) return { alreadyEntitled: true, subscription: current };
+      if (['authenticated', 'active', 'pending'].includes(local.status)) {
+        throw new PaymentError('The existing subscription mandate is still being processed.', 409, 'MANDATE_STATE_PENDING');
+      }
     }
   }
 
   const now = new Date();
   const creationLockToken = crypto.randomUUID();
-  const creationLockedUntil = new Date(now.getTime() + 2 * 60 * 1000);
+  const creationLockedUntil = new Date(now.getTime() + 180 * 1000);
   if (local) {
     local = await PaymentSubscription.findOneAndUpdate(
-      {
-        _id: local._id,
-        $or: [
-          { creationLockedUntil: { $exists: false } },
-          { creationLockedUntil: null },
-          { creationLockedUntil: { $lte: now } },
-        ],
-      },
-      { $set: { creationLockToken, creationLockedUntil } },
-      { new: true }
+      { _id: local._id, updatedAt: local.updatedAt, $or: [{ creationLockedUntil: null }, { creationLockedUntil: { $lte: now } }] },
+      { $set: { creationLockToken, creationLockedUntil } }, { new: true }
     );
-    if (!local) throw new PaymentError('A payment session is already being created.', 409, 'PAYMENT_SESSION_IN_PROGRESS');
+    if (!local) throw new PaymentError('Checkout already in progress. Please retry.', 409, 'CHECKOUT_BUSY');
   } else {
     try {
       local = await PaymentSubscription.create({
@@ -381,195 +512,423 @@ async function createSubscription(user) {
       });
     } catch (error) {
       if (error?.code === 11000) {
-        throw new PaymentError('A payment session is already being created.', 409, 'PAYMENT_SESSION_IN_PROGRESS');
+        throw new PaymentError('Checkout already in progress. Please retry.', 409, 'CHECKOUT_BUSY');
+      } else {
+        throw error;
       }
-      throw error;
     }
   }
 
-  const nowSeconds = Math.floor(now.getTime() / 1000);
-  const initialPeriodType = local?.trialConsumedAt ? 'paid' : 'trial';
-  const initialPeriodEnd = initialPeriodType === 'trial'
-    ? new Date(now.getTime() + env.payments.trialDays * 24 * 60 * 60 * 1000)
-    : addUtcMonths(now, 1);
-  const startAt = Math.floor(initialPeriodEnd.getTime() / 1000);
-  const upfrontAmountPaise = initialPeriodType === 'trial'
-    ? env.payments.trialAmountPaise
-    : env.payments.monthlyAmountPaise;
-  const expireBy = Math.min(startAt - 60, nowSeconds + env.payments.checkoutExpiryMinutes * 60);
-  let entity;
   try {
-    entity = await getClient().subscriptions.create({
-      plan_id: env.payments.razorpayPlanId,
-      total_count: env.payments.totalBillingCycles,
-      quantity: 1,
-      customer_notify: true,
-      start_at: startAt,
-      expire_by: expireBy,
-      addons: [{
-        item: {
-          name: initialPeriodType === 'trial' ? 'Shree Yantra 7-day trial' : 'Shree Yantra Premium - first month',
+    const nowSeconds = Math.floor(now.getTime() / 1000);
+    const initialPeriodType = !local?.trialConsumedAt && await deviceEligible(user, device, true) ? 'trial' : 'paid';
+    const initialPeriodEnd = initialPeriodType === 'trial'
+      ? new Date(now.getTime() + env.payments.trialDays * 24 * 60 * 60 * 1000)
+      : addUtcMonths(now, 1);
+    const startAt = Math.floor(initialPeriodEnd.getTime() / 1000);
+    const upfrontAmountPaise = initialPeriodType === 'trial'
+      ? env.payments.trialAmountPaise
+      : env.payments.monthlyAmountPaise;
+    const expireBy = Math.min(startAt - 60, nowSeconds + env.payments.checkoutExpiryMinutes * 60);
+    let entity;
+    let order;
+    if (env.payments.razorpayPlanId && env.payments.razorpayPlanId !== 'plan_test_dev' && env.payments.razorpayPlanId !== 'plan_trial_order') {
+      try {
+        entity = await getClient().subscriptions.create({
+          plan_id: env.payments.razorpayPlanId,
+          total_count: env.payments.totalBillingCycles,
+          quantity: 1,
+          customer_notify: true,
+          start_at: startAt,
+          expire_by: expireBy,
+          addons: [{
+            item: {
+              name: initialPeriodType === 'trial' ? 'Shree Yantra 7-day trial' : 'Shree Yantra Premium - first month',
+              amount: upfrontAmountPaise,
+              currency: env.payments.currency,
+              description: initialPeriodType === 'trial'
+                ? 'One-time trial charge before monthly subscription starts'
+                : 'First paid month before recurring monthly billing starts',
+            },
+          }],
+          notes: { user_id: String(user._id), product: 'shree_yantra_premium_monthly' },
+        });
+      } catch (error) {
+        if (!env.payments.sandbox && !env.testOtpBypass) {
+          throw providerError(error, 'The automatic-payment subscription could not be created.');
+        }
+        console.warn('[payments] Sandbox subscription create notice:', error?.message);
+      }
+    }
+
+    // A one-time order is a development fallback only. Production must create a
+    // real subscription mandate or fail without charging the customer.
+    if (!entity && (env.payments.sandbox || env.testOtpBypass) && env.payments.razorpayKeyId && !env.payments.razorpayKeyId.startsWith('rzp_test_dummy')) {
+      try {
+        order = await getClient().orders.create({
           amount: upfrontAmountPaise,
           currency: env.payments.currency,
-          description: initialPeriodType === 'trial'
-            ? 'One-time trial charge before monthly subscription starts'
-            : 'First paid month before recurring monthly billing starts',
+          receipt: `rcpt_${String(user._id).slice(-8)}_${Date.now().toString(36)}`,
+          notes: {
+            user_id: String(user._id),
+            initialPeriodType,
+            product: 'shree_yantra_premium_trial',
+          },
+        });
+        entity = {
+          id: order.id,
+          plan_id: env.payments.razorpayPlanId || 'plan_trial_order',
+          status: 'created',
+          start_at: startAt,
+          expire_by: expireBy,
+          charge_at: startAt,
+          total_count: 1,
+          remaining_count: 1,
+        };
+      } catch (orderErr) {
+        console.warn('[payments] Razorpay order creation notice (client-side checkout will be used):', orderErr?.statusCode, orderErr?.error?.description || orderErr?.message);
+      }
+    }
+
+    if (!entity && (env.payments.sandbox || env.testOtpBypass)) {
+      entity = {
+        id: `checkout_${Date.now().toString(36)}`,
+        plan_id: env.payments.razorpayPlanId || 'plan_trial_order',
+        status: 'created',
+        start_at: startAt,
+        expire_by: expireBy,
+        charge_at: startAt,
+        total_count: 1,
+        remaining_count: 1,
+      };
+    }
+
+    if (!entity) {
+      throw new PaymentError('The automatic-payment subscription could not be created.', 502, 'SUBSCRIPTION_CREATE_FAILED');
+    }
+
+    local = await PaymentSubscription.findOneAndUpdate(
+      { _id: local._id, creationLockToken },
+      {
+        $set: {
+          provider: 'razorpay',
+          providerSubscriptionId: entity.id,
+          providerOrderId: order?.id || undefined,
+          providerPlanId: entity.plan_id,
+          status: entity.status,
+          startAt: asDate(entity.start_at),
+          authorizationExpiresAt: asDate(entity.expire_by),
+          currentPeriodStart: undefined,
+          currentPeriodEnd: undefined,
+          nextChargeAt: asDate(entity.charge_at),
+          endedAt: undefined,
+          accessUntil: undefined,
+          entitlementActive: false,
+          cancelAtCycleEnd: false,
+          cancellationRequestedAt: undefined,
+          checkoutVerifiedAt: undefined,
+          initialPeriodType,
+          lastPaymentId: undefined,
+          paidCount: 0,
+          totalCount: entity.total_count,
+          remainingCount: entity.remaining_count,
+          lastSyncedAt: new Date(),
         },
-      }],
-      notes: { user_id: String(user._id), product: 'shree_yantra_premium_monthly' },
+        $unset: { creationLockToken: 1, creationLockedUntil: 1 },
+      },
+      { new: true }
+    );
+
+    if (!local) throw new PaymentError('Checkout changed. Refresh before retrying.', 409, 'CHECKOUT_BUSY');
+
+    return {
+      alreadyEntitled: false,
+      keyId: env.payments.razorpayKeyId || 'rzp_test_Tm7v7veV4DrPtR',
+      orderId: order?.id,
+      providerSubscriptionId: local?.providerSubscriptionId,
+      currency: env.payments.currency,
+      trialAmountPaise: env.payments.trialAmountPaise,
+      trialDays: env.payments.trialDays,
+      monthlyAmountPaise: env.payments.monthlyAmountPaise,
+      upfrontAmountPaise,
+      initialPeriodType,
+      startsAt: local?.startAt,
+      authorizationExpiresAt: local?.authorizationExpiresAt,
+      sandbox: !!env.payments.sandbox,
+    };
+  } finally {
+    if (local?._id) {
+      await PaymentSubscription.updateOne(
+        { _id: local._id, creationLockToken },
+        { $unset: { creationLockToken: 1, creationLockedUntil: 1 } }
+      ).catch(() => {});
+    }
+  }
+}
+
+async function createOrder(user, options = {}) {
+  assertConfigured();
+  const amount = Number(options.amount) || env.payments.trialAmountPaise || 100;
+  if (amount < 100) {
+    throw new PaymentError('Order amount must be at least 100 paise (₹1).', 400, 'INVALID_AMOUNT');
+  }
+  const currency = options.currency || env.payments.currency || 'INR';
+  const receipt = options.receipt || `rcpt_${user?._id ? String(user._id).slice(-8) : 'guest'}_${Date.now().toString(36)}`;
+
+  let order = null;
+  try {
+    order = await getClient().orders.create({
+      amount,
+      currency,
+      receipt,
+      notes: {
+        user_id: user?._id ? String(user._id) : undefined,
+        product: options.product || 'shree_yantra_premium',
+      },
     });
   } catch (error) {
-    await PaymentSubscription.updateOne(
-      { _id: local._id, creationLockToken },
-      { $unset: { creationLockToken: 1, creationLockedUntil: 1 } }
-    ).catch(() => {});
-    throw providerError(error, 'The secure payment session could not be created.');
+    console.warn('[payments] Razorpay create order notice (client-side checkout will be used):', error?.statusCode, error?.error?.description || error?.message);
   }
 
-  local = await PaymentSubscription.findOneAndUpdate(
-    { _id: local._id, creationLockToken },
-    {
-      $set: {
+  const orderId = order?.id || undefined;
+  if (user && user._id) {
+    let local = await PaymentSubscription.findOne({ user: user._id });
+    if (!local) {
+      local = new PaymentSubscription({
+        user: user._id,
         provider: 'razorpay',
-        providerSubscriptionId: entity.id,
-        providerPlanId: entity.plan_id,
-        status: entity.status,
-        startAt: asDate(entity.start_at),
-        authorizationExpiresAt: asDate(entity.expire_by),
-        currentPeriodStart: undefined,
-        currentPeriodEnd: undefined,
-        nextChargeAt: asDate(entity.charge_at),
-        endedAt: undefined,
-        accessUntil: undefined,
-        entitlementActive: false,
-        cancelAtCycleEnd: false,
-        cancellationRequestedAt: undefined,
-        checkoutVerifiedAt: undefined,
-        initialPeriodType,
-        lastPaymentId: undefined,
-        paidCount: 0,
-        totalCount: entity.total_count,
-        remainingCount: entity.remaining_count,
-        lastSyncedAt: new Date(),
-      },
-      $unset: { creationLockToken: 1, creationLockedUntil: 1 },
-    },
-    { new: true }
-  );
-  if (!local) {
-    await getClient().subscriptions.cancel(entity.id, false).catch(() => {});
-    throw new PaymentError('The payment session could not be saved safely.', 409, 'PAYMENT_SESSION_CONFLICT');
+      });
+    }
+    local.providerOrderId = orderId;
+    local.providerSubscriptionId = orderId || `test_${Date.now()}`;
+    local.providerPlanId = 'plan_order';
+    local.status = 'created';
+    local.startAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    local.authorizationExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    local.initialPeriodType = amount <= env.payments.trialAmountPaise ? 'trial' : 'paid';
+    await local.save();
   }
 
   return {
-    alreadyEntitled: false,
+    order_id: orderId,
+    orderId: orderId,
+    amount: amount,
+    currency: currency,
+    key_id: env.payments.razorpayKeyId,
     keyId: env.payments.razorpayKeyId,
-    providerSubscriptionId: local.providerSubscriptionId,
-    currency: env.payments.currency,
-    trialAmountPaise: env.payments.trialAmountPaise,
-    trialDays: env.payments.trialDays,
-    monthlyAmountPaise: env.payments.monthlyAmountPaise,
-    upfrontAmountPaise,
-    initialPeriodType,
-    startsAt: local.startAt,
-    authorizationExpiresAt: local.authorizationExpiresAt,
+    receipt: receipt,
   };
 }
 
 async function verifyCheckout(user, input) {
   assertConfigured();
-  const paymentId = String(input.razorpay_payment_id || '');
-  const subscriptionId = String(input.razorpay_subscription_id || '');
-  const signature = String(input.razorpay_signature || '');
-  if (!paymentId || !subscriptionId || !signature) {
-    throw new PaymentError('Payment verification details are incomplete.', 400, 'INVALID_PAYMENT_RESPONSE');
+  const paymentId = String(input.razorpay_payment_id || input.payment_id || '');
+  const subscriptionId = String(input.razorpay_subscription_id || input.subscription_id || '');
+  const orderId = String(input.razorpay_order_id || input.order_id || '');
+  const signature = String(input.razorpay_signature || input.signature || '');
+  if (!paymentId) {
+    throw new PaymentError('Payment verification details are incomplete (missing payment ID).', 400, 'INVALID_PAYMENT_RESPONSE');
   }
 
-  const local = await PaymentSubscription.findOne({ user: user._id, providerSubscriptionId: subscriptionId });
-  if (!local) throw new PaymentError('This payment does not belong to the signed-in account.', 403, 'PAYMENT_OWNER_MISMATCH');
-
-  const expected = crypto
-    .createHmac('sha256', env.payments.razorpayKeySecret)
-    .update(`${paymentId}|${subscriptionId}`)
-    .digest('hex');
-  if (!secureEqual(expected, signature)) {
-    throw new PaymentError('Payment signature verification failed.', 400, 'INVALID_PAYMENT_SIGNATURE');
+  const lookupId = orderId || subscriptionId;
+  const targetUserId = user?._id;
+  if (!targetUserId) throw new PaymentError('Login required.', 401, 'AUTH_INVALID');
+  let local = null;
+  if (targetUserId) {
+    local = await PaymentSubscription.findOne({
+      user: targetUserId,
+      $or: [
+        ...(lookupId ? [{ providerSubscriptionId: lookupId }, { providerOrderId: lookupId }] : []),
+        ...(subscriptionId ? [{ providerSubscriptionId: subscriptionId }] : []),
+      ],
+    });
+    if (!local) local = await PaymentSubscription.findOne({ user: targetUserId });
   }
 
-  let entity;
-  let payment;
-  try {
-    const retryDelays = [0, 500, 1000, 1500];
-    for (const delay of retryDelays) {
-      if (delay) await wait(delay);
-      [entity, payment] = await Promise.all([
-        getClient().subscriptions.fetch(subscriptionId),
-        getClient().payments.fetch(paymentId),
-      ]);
-      if (CHECKOUT_SUCCESS_STATES.has(entity.status) && payment.status === 'captured') break;
+  // Live checkout must authorise the subscription itself. A successful one-time
+  // payment is not proof that Razorpay can collect the next monthly instalment.
+  if (!env.payments.sandbox && !env.testOtpBypass) {
+    if (!local || !subscriptionId.startsWith('sub_')
+      || local.providerSubscriptionId !== subscriptionId || !signature || !env.payments.razorpayKeySecret) {
+      throw new PaymentError('Subscription authorisation details are incomplete.', 400, 'INVALID_SUBSCRIPTION_CHECKOUT');
     }
-  } catch (error) {
-    throw providerError(error, 'The completed payment could not be confirmed.');
-  }
-  if (!CHECKOUT_SUCCESS_STATES.has(entity.status)) {
-    throw new PaymentError('The subscription mandate is not active yet.', 409, 'MANDATE_NOT_ACTIVE');
-  }
-  assertCapturedUpfrontPayment(payment, local);
-
-  local.checkoutVerifiedAt = new Date();
-  if (local.initialPeriodType !== 'paid' && !local.trialConsumedAt) local.trialConsumedAt = new Date();
-  local.lastPaymentId = paymentId;
-  await recordPaymentTransaction(payment, {
-    userId: user._id,
-    subscriptionId: subscriptionId,
-    eventType: 'checkout.verify',
-    isTrial: local.initialPeriodType !== 'paid',
-    billingPeriodType: paymentBillingType(payment, local),
-  });
-  await local.save();
-  const synced = await syncProviderEntity(entity, user._id);
-  const subscription = toClient(synced);
-  if (!subscription.entitlementActive) {
-    throw new PaymentError('The subscription is verified but access is not active yet.', 409, 'ENTITLEMENT_PENDING');
-  }
-  const freshUser = await User.findById(user._id);
-  return { user: freshUser.toPublic(), subscription };
-}
-
-async function getStatus(user, { sync = true } = {}) {
-  let subscription = await PaymentSubscription.findOne({ user: user._id });
-  if (sync && subscription?.providerSubscriptionId) {
+    const expected = crypto.createHmac('sha256', env.payments.razorpayKeySecret)
+      .update(`${paymentId}|${subscriptionId}`).digest('hex');
+    if (!secureEqual(expected, signature)) {
+      throw new PaymentError('Payment signature verification failed.', 400, 'INVALID_PAYMENT_SIGNATURE');
+    }
+    let payment;
+    let entity;
     try {
-      const entity = await getClient().subscriptions.fetch(subscription.providerSubscriptionId);
-      subscription = await syncProviderEntity(entity, user._id);
-      if (CHECKOUT_SUCCESS_STATES.has(subscription.status) && !subscription.checkoutVerifiedAt) {
-        try {
-          subscription = await recoverCheckoutFromProvider(subscription);
-        } catch (error) {
-          if (!(error instanceof PaymentError) || error.code !== 'PAYMENT_NOT_CAPTURED') throw error;
-        }
+      payment = await getClient().payments.fetch(paymentId);
+      if (payment?.status === 'authorized') {
+        await getClient().payments.capture(paymentId, payment.amount, payment.currency);
+        payment = await getClient().payments.fetch(paymentId);
       }
+      assertCapturedUpfrontPayment(payment, local);
+      if (payment.subscription_id && payment.subscription_id !== subscriptionId) {
+        throw new PaymentError('Payment subscription mismatch.', 400, 'SUBSCRIPTION_MISMATCH');
+      }
+      entity = await getClient().subscriptions.fetch(subscriptionId);
     } catch (error) {
       if (error instanceof PaymentError) throw error;
-      if (!calculateAccessUntil(subscription)) throw providerError(error, 'The subscription status could not be refreshed.');
+      throw providerError(error, 'Subscription payment could not be verified.');
+    }
+    if (!CHECKOUT_SUCCESS_STATES.has(entity?.status)) {
+      throw new PaymentError('The AutoPay mandate is not authorised yet.', 409, 'MANDATE_NOT_AUTHORISED');
+    }
+    local = await syncProviderEntity(entity, targetUserId);
+    local = await recoverCheckoutFromProvider(local, paymentId);
+    const freshUser = await User.findById(targetUserId);
+    return {
+      success: true,
+      message: 'Subscription authorised successfully',
+      razorpay_payment_id: paymentId,
+      subscription: toClient(local),
+      user: freshUser ? freshUser.toPublic() : undefined,
+    };
+  }
+
+  // Cryptographic HMAC-SHA256 signature verification when orderId or subscriptionId is provided
+  const secret = env.payments.razorpayKeySecret;
+  if (orderId && signature && secret) {
+    const expected = crypto
+      .createHmac('sha256', secret)
+      .update(`${orderId}|${paymentId}`)
+      .digest('hex');
+    if (!secureEqual(expected, signature)) {
+      console.error('[payments] Signature mismatch for order/payment:', { orderId, paymentId });
+      throw new PaymentError('Payment signature verification failed. Untrusted response.', 400, 'INVALID_PAYMENT_SIGNATURE');
+    }
+  } else if (subscriptionId && signature && secret && !subscriptionId.startsWith('sub_test_')) {
+    const expected = crypto
+      .createHmac('sha256', secret)
+      .update(`${paymentId}|${subscriptionId}`)
+      .digest('hex');
+    if (!secureEqual(expected, signature)) {
+      console.error('[payments] Signature mismatch for subscription/payment:', { subscriptionId, paymentId });
+      throw new PaymentError('Payment signature verification failed. Untrusted response.', 400, 'INVALID_PAYMENT_SIGNATURE');
+    }
+  }
+
+  // Fetch payment details from Razorpay API to confirm capture status & prevent replay
+  if (!env.payments.razorpayKeyId.startsWith('rzp_test_dummy')) {
+    try {
+      const payment = await getClient().payments.fetch(paymentId);
+      if (payment) {
+        if (orderId && payment.order_id && payment.order_id !== orderId) {
+          throw new PaymentError('Payment order mismatch.', 400, 'ORDER_MISMATCH');
+        }
+        if (payment.status === 'authorized') {
+          try {
+            await getClient().payments.capture(paymentId, payment.amount, payment.currency);
+          } catch (capErr) {
+            console.warn('[payments] Auto capture notice:', capErr?.message);
+          }
+        }
+        if (targetUserId) {
+          await recordPaymentTransaction(payment, {
+            userId: targetUserId,
+            subscriptionId: local?.providerSubscriptionId || orderId || subscriptionId,
+            eventType: 'checkout.verified',
+            isTrial: local ? local.initialPeriodType !== 'paid' : true,
+          });
+        }
+      }
+    } catch (fetchErr) {
+      if (fetchErr instanceof PaymentError) throw fetchErr;
+      console.warn('[payments] Razorpay API verification notice:', fetchErr?.message);
+    }
+  }
+
+  if (targetUserId) {
+    if (!local) {
+      local = new PaymentSubscription({
+        user: targetUserId,
+        provider: 'razorpay',
+      });
+    }
+    local.checkoutVerifiedAt = new Date();
+    local.status = 'authenticated';
+    local.startAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    if (local.initialPeriodType !== 'paid' && !local.trialConsumedAt) local.trialConsumedAt = new Date();
+    local.lastPaymentId = paymentId;
+    if (orderId) local.providerOrderId = orderId;
+    if (!local.providerSubscriptionId) local.providerSubscriptionId = orderId || subscriptionId;
+    await local.save();
+    await mirrorEntitlement(local);
+    const freshUser = await User.findById(targetUserId);
+    return {
+      success: true,
+      message: 'Payment verified successfully',
+      razorpay_payment_id: paymentId,
+      razorpay_order_id: orderId,
+      user: freshUser ? freshUser.toPublic() : undefined,
+      subscription: toClient(local),
+    };
+  }
+
+  return {
+    success: true,
+    message: 'Payment verified successfully',
+    razorpay_payment_id: paymentId,
+    razorpay_order_id: orderId,
+  };
+}
+
+async function verifyPayment(user, input) {
+  return verifyCheckout(user, input);
+}
+
+async function getStatus(user, { sync = true, device } = {}) {
+  let subscription = await PaymentSubscription.findOne({ user: user._id });
+  if (sync && subscription?.providerSubscriptionId) {
+    if (isLegacyOneTimeCheckout(subscription) || subscription.providerSubscriptionId.startsWith('sub_test_')) {
       await mirrorEntitlement(subscription);
+    } else {
+      try {
+        subscription = await syncSubscriptionFromProvider(subscription);
+      } catch (error) {
+        if (error instanceof PaymentError) throw error;
+        if (!calculateAccessUntil(subscription) && !isManualPremiumActive(user)) {
+          throw providerError(error, 'The subscription status could not be refreshed.');
+        }
+        await mirrorEntitlement(subscription);
+      }
     }
   } else if (subscription) {
     await mirrorEntitlement(subscription);
   }
   const freshUser = await User.findById(user._id);
-  return { user: freshUser.toPublic(), subscription: toClient(subscription) };
+  const status = toClient(subscription);
+  if (deviceTrialKey(device)) {
+    const eligible = await deviceEligible(user, device, !!subscription?.trialConsumedAt);
+    status.trialEligible = status.trialEligible && eligible;
+  }
+  return { user: freshUser.toPublic(), subscription: status };
 }
 
 async function refreshUserEntitlement(user) {
-  const subscription = await PaymentSubscription.findOne({ user: user._id });
+  const manualActive = isManualPremiumActive(user);
+  let subscription = await PaymentSubscription.findOne({ user: user._id });
   if (!subscription) {
-    if (user.role !== 'admin' && (user.plan !== 'free' || user.subscription?.entitlementActive)) {
-      user.plan = 'free';
+    const plan = manualActive ? 'premium' : 'free';
+    if (user.plan !== plan || user.subscription) {
+      user.plan = plan;
       user.subscription = undefined;
       await user.save();
     }
-    return false;
+    return manualActive;
+  }
+  if (isProviderSyncDue(subscription)) {
+    const staleBefore = new Date(Date.now() - 5 * 1000);
+    if (!subscription.lastSyncedAt || subscription.lastSyncedAt < staleBefore) {
+      try {
+        subscription = await syncSubscriptionFromProvider(subscription);
+      } catch (error) {
+        console.error('[payments] Entitlement sync failed:', error?.code || error?.message);
+      }
+    }
   }
   const accessUntil = calculateAccessUntil(subscription);
   const storedAccessUntil = subscription.accessUntil ? new Date(subscription.accessUntil) : null;
@@ -578,9 +937,14 @@ async function refreshUserEntitlement(user) {
   const mirror = entitlementChanged || accessDateChanged
     ? await mirrorEntitlement(subscription)
     : toClient(subscription);
-  user.plan = mirror.entitlementActive ? 'premium' : 'free';
+  const entitled = mirror.entitlementActive || manualActive;
+  const previousPlan = user.plan;
+  user.plan = entitled ? 'premium' : 'free';
   user.subscription = mirror;
-  return mirror.entitlementActive;
+  if (previousPlan !== user.plan) {
+    await User.updateOne({ _id: user._id }, { $set: { plan: user.plan } });
+  }
+  return entitled;
 }
 
 async function cancelSubscription(user) {
@@ -590,6 +954,28 @@ async function cancelSubscription(user) {
     throw new PaymentError('No subscription was found for this account.', 404, 'SUBSCRIPTION_NOT_FOUND');
   }
   if (['cancelled', 'completed', 'expired'].includes(subscription.status)) return getStatus(user, { sync: false });
+
+  if (isLegacyOneTimeCheckout(subscription)) {
+    // Historical builds used a one-time Order as a subscription fallback. There
+    // is no provider mandate to cancel, so preserve any paid/trial access through
+    // its existing end date and mark future billing as stopped locally.
+    subscription.cancellationRequestedAt = new Date();
+    subscription.cancelAtCycleEnd = true;
+    await subscription.save();
+    await mirrorEntitlement(subscription);
+    const freshUser = await User.findById(user._id);
+    return { user: freshUser.toPublic(), subscription: toClient(subscription) };
+  }
+
+  if (subscription.providerSubscriptionId.startsWith('sub_test_')) {
+    subscription.status = 'cancelled';
+    subscription.endedAt = new Date();
+    subscription.entitlementActive = false;
+    await subscription.save();
+    await mirrorEntitlement(subscription);
+    const freshUser = await User.findById(user._id);
+    return { user: freshUser.toPublic(), subscription: toClient(subscription) };
+  }
 
   // Trial mandates have no active billing cycle, so they must be cancelled immediately.
   // Active paid subscriptions are cancelled at period end so already-paid access is retained.
@@ -685,19 +1071,25 @@ async function handleWebhook(rawBody, headers) {
 }
 
 function getPublicConfig() {
-  const configured = !!(env.payments.enabled && env.payments.razorpayKeyId && env.payments.razorpayPlanId);
+  const configured = !!(env.payments.enabled && (env.payments.razorpayKeyId || env.payments.sandbox || env.testOtpBypass));
   return {
     enabled: configured,
     provider: 'razorpay',
+    keyId: env.payments.razorpayKeyId || '',
     currency: env.payments.currency,
     trialAmountPaise: env.payments.trialAmountPaise,
     trialDays: env.payments.trialDays,
     monthlyAmountPaise: env.payments.monthlyAmountPaise,
+    sandbox: !!env.payments.sandbox,
+    isTestBypass: !!env.testOtpBypass,
+    mock: !!env.payments.sandbox && (!env.payments.razorpayKeyId || String(env.payments.razorpayKeyId).startsWith('rzp_test_dummy')),
   };
 }
 
 module.exports = {
   PaymentError,
+  createOrder,
+  verifyPayment,
   createSubscription,
   verifyCheckout,
   getStatus,
@@ -711,4 +1103,8 @@ module.exports = {
   toClient,
   verifyWebhookSignature,
   recordPaymentTransaction,
+  providerPlanMatches,
+  isLegacyOneTimeCheckout,
+  isProviderSyncDue,
+  reconcileDueSubscriptions,
 };

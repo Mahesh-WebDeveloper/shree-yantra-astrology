@@ -142,10 +142,14 @@ export const PAGE_CATALOG: Record<string, {
     fields: {
       heading: bi('DIVINE LIBRARY', 'दिव्य पुस्तकालय'),
       subtitle: bi('Mantras, Scriptures & Vedic Wisdom', 'मंत्र, शास्त्र व वैदिक ज्ञान'),
+      playerTitle: bi('Now playing', 'अभी बज रहा है'),
+      playerCoverImage: '',
     },
     fieldMeta: {
       heading: { hint: 'Library hero title' },
       subtitle: { hint: 'Library hero subtitle' },
+      playerTitle: { hint: 'Heading above the full music player' },
+      playerCoverImage: { hint: 'Used for tracks without artwork. Leave empty for the animated Om artwork.' },
     },
     appConfigLinks: [
       { label: 'CMS books (admin library)', path: '/library' },

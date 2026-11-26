@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Alert } from 'react-native';
+import { View, Alert, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
@@ -9,7 +9,7 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { useAppFonts } from './src/theme/fonts';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { AppDrawerHost } from './src/navigation/AppDrawerHost';
-import { navigationRef, resetTo } from './src/navigation/navigationRef';
+import { navigationRef, resetTo, currentRouteName } from './src/navigation/navigationRef';
 import { PlayerProvider } from './src/audio/PlayerProvider';
 import { NowPlayingBar } from './src/audio/NowPlayingBar';
 import { FullPlayer } from './src/audio/FullPlayer';
@@ -21,8 +21,8 @@ import { AppConfigProvider } from './src/context/AppConfigProvider';
 import { LanguageProvider } from './src/i18n/LanguageProvider';
 import { initAnalytics, trackScreen } from './src/lib/analytics';
 import { addTapListener, addReceivedListener, registerForPush } from './src/lib/notifications';
-import { getAuthToken, setSessionRevokedHandler, setSubscriptionRequiredHandler } from './src/lib/api';
-import { clearAuth } from './src/lib/auth';
+import { checkSession, getAuthToken, getMe, setSessionRevokedHandler, setSubscriptionRequiredHandler } from './src/lib/api';
+import { clearAuth, hasPremiumAccess, routeAfterSignIn, updateStoredUser } from './src/lib/auth';
 import { refreshUnread, bumpUnread } from './src/lib/notificationStore';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -72,19 +72,33 @@ function Root() {
     return () => setSessionRevokedHandler(null);
   }, []);
 
-  // Backend entitlement is authoritative. If a paid request returns 402, move the
-  // user back to the subscription screen instead of trusting stale local state.
+  useEffect(() => {
+    let pending = false;
+    const check = async () => {
+      if (pending || AppState.currentState !== 'active' || !getAuthToken()) return;
+      pending = true;
+      try { await checkSession(); } catch { /* Auth errors go through the shared session handler. */ }
+      finally { pending = false; }
+    };
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') void check(); });
+    const timer = setInterval(check, 60000);
+    return () => { listener.remove(); clearInterval(timer); };
+  }, []);
+
+  // A stale in-flight request can return 402 after a mandate or admin grant became
+  // active. Confirm current access before changing the navigation stack.
   useEffect(() => {
     let firing = false;
     setSubscriptionRequiredHandler(() => {
-      if (firing) return;
+      if (firing || ['Splash', 'PhoneAuth', 'BirthDetails', 'Subscribe', 'Payment'].includes(currentRouteName() || '')) return;
       firing = true;
-      resetTo('Subscribe');
-      Alert.alert(
-        'सदस्यता आवश्यक · Subscription required',
-        'इस सुविधा का उपयोग करने के लिए सक्रिय सदस्यता आवश्यक है।\n\nAn active subscription is required to use this feature.',
-      );
-      setTimeout(() => { firing = false; }, 2500);
+      getMe().then(async ({ user }) => {
+        await updateStoredUser(user);
+        if (!hasPremiumAccess(user) && !['Subscribe', 'Payment', 'PhoneAuth', 'BirthDetails'].includes(currentRouteName() || '')) {
+          resetTo('Subscribe');
+        }
+      }).catch(() => { /* Keep the current screen when status cannot be verified. */ })
+        .finally(() => { firing = false; });
     });
     return () => setSubscriptionRequiredHandler(null);
   }, []);
@@ -92,9 +106,18 @@ function Root() {
   // Notifications: deep-link when the user taps one, and (if already logged in) register the
   // push token with the backend. Fresh logins register from PhoneAuth after saveAuth.
   useEffect(() => {
-    const unsub = addTapListener((screen, params) => {
-      try { (navigationRef as any)?.navigate(screen, params); } catch {}
-      refreshUnread(); // opening one may change the count
+    const unsub = addTapListener(async (screen, params) => {
+      const token = getAuthToken();
+      if (!navigationRef.isReady() || currentRouteName() === 'Splash') return;
+      if (!token) { resetTo('PhoneAuth'); return; }
+      try {
+        const { user } = await getMe();
+        if (token !== getAuthToken()) return;
+        const destination = routeAfterSignIn(user);
+        if (destination !== 'Main') { resetTo(destination); return; }
+        (navigationRef as any).navigate(screen, params);
+        refreshUnread();
+      } catch { /* A notification cannot grant access when the session check fails. */ }
     });
     // a push arriving while the app is open bumps the live badge instantly
     const unsubRecv = addReceivedListener(() => bumpUnread(1));
@@ -139,7 +162,7 @@ function Root() {
             <FullPlayer />
             {/* custom side drawer — overlays everything, opened via openAppDrawer() */}
             <AppDrawerHost />
-            <CosmicLoadingOverlay />
+            {routeName && routeName !== 'Splash' && <CosmicLoadingOverlay />}
           </PlayerProvider>
         </DialogProvider>
       </AppConfigProvider>

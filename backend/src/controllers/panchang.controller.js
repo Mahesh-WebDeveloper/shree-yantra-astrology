@@ -4,6 +4,7 @@ const { callAI } = require('../services/ai.service');
 const { curatedFor, decorateObservance, enrichFestivalDetail } = require('../services/festival.service');
 const { nextOccurrence, searchObservanceCatalog, observanceCatalog } = require('../services/observance.service');
 const { resolveLocation } = require('../services/location.service');
+const { upcomingEclipses } = require('../services/eclipse.service');
 const env = require('../config/env');
 
 // The observance engine works in coordinates, so a `place`-only request is geocoded once
@@ -29,6 +30,17 @@ exports.createPanchang = asyncHandler(async (req, res) => {
     return res.status(400).json({ error: 'Chahiye: place YA lat+lng' });
   }
   res.json(await getPanchang({ lat, lng, place, date, tz }));
+});
+
+exports.getUpcomingEclipses = asyncHandler(async (req, res) => {
+  const { lat, lng, place } = req.body || {};
+  const coordinatesValid = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const city = typeof place === 'string' ? place.trim() : '';
+  if ((lat != null || lng != null) ? !coordinatesValid : (!city || city.length > 180)) {
+    return res.status(400).json({ error: 'A valid city or latitude and longitude are required.' });
+  }
+  const coords = coordinatesValid ? { lat, lng } : await resolveCoords({ place: city });
+  res.json(upcomingEclipses(coords));
 });
 
 const pad2 = (n) => (n < 10 ? '0' : '') + n;

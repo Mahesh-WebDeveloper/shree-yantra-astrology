@@ -3,7 +3,7 @@
 import { KundliResponse, VedicReadingResponse, NameSuggestionsResponse, LifeTimelineResponse, RemediesResponse, GocharResponse, VargaResponse, TransitForecastResponse, ApiPlanet } from './api';
 
 export interface JanamPatriData {
-  person: { name?: string; gender?: string; dob: string; tob: string; place: string; lang?: 'en' | 'hi'; chartStyle?: 'north' | 'south' | 'east' };
+  person: { name?: string; gender?: string; dob: string; tob: string; place: string; timezone?:string; lang?: 'en' | 'hi'; chartStyle?: 'north' | 'south' | 'east' };
   kundli?: KundliResponse | null;
   reading?: VedicReadingResponse | null;
   names?: NameSuggestionsResponse | null;
@@ -77,25 +77,6 @@ function easyBlock(hi: boolean, en: string, hiText: string, exampleEn?: string, 
   return '<div class="easy-block"><div class="easy-title">' + esc(pickLang(hi, 'Understand in simple words', 'सरल भाषा में समझें')) + '</div><p>' + esc(pickLang(hi, en, hiText)) + '</p>' + example + '</div>';
 }
 
-function easyMini(hi: boolean, en: string, hiText: string, exampleEn?: string, exampleHi?: string): string {
-  return '<div class="easy-mini"><b>' + esc(pickLang(hi, 'Simple meaning', 'सरल अर्थ')) + ':</b> ' + esc(pickLang(hi, en, hiText)) + (exampleEn || exampleHi ? '<br/><span><b>' + esc(pickLang(hi, 'Example', 'उदाहरण')) + ':</b> ' + esc(pickLang(hi, exampleEn || '', exampleHi || exampleEn || '')) + '</span>' : '') + '</div>';
-}
-function predictionSimple(hi: boolean, title: string, text: string): string {
-  const hay = (title + ' ' + text).toLowerCase();
-  if (/career|profession|job|work|karma|karier|naukri|vyavsay|करियर|नौकरी|व्यवसाय/.test(hay)) {
-    return easyMini(hi, 'This point talks about work direction. It shows where effort, discipline and timing may give better results.', 'यह बात काम और करियर की दिशा समझाती है। मेहनत, अनुशासन और सही समय से बेहतर परिणाम मिल सकते हैं।', 'If the 10th house is strong, steady growth is usually better than shortcuts.', 'यदि दशम भाव मजबूत हो, तो शॉर्टकट के बजाय नियमित और स्थिर प्रयास अधिक लाभ देते हैं।');
-  }
-  if (/marriage|relationship|partner|vivah|sambandh|विवाह|संबंध|रिश्त/.test(hay)) {
-    return easyMini(hi, 'This point is about relationship behavior. Patience, communication and family support matter here.', 'यह बात रिश्तों के स्वभाव को समझाती है। यहां धैर्य, साफ बातचीत और परिवार का सहयोग महत्वपूर्ण रहता है।', 'A difficult Venus or Mars signal means avoid decisions in anger.', 'यदि शुक्र या मंगल चुनौती दे रहे हों, तो क्रोध में निर्णय लेने से बचना चाहिए।');
-  }
-  if (/health|body|disease|swasthya|rog|sehat|स्वास्थ्य|रोग|सेहत/.test(hay)) {
-    return easyMini(hi, 'This is a caution area, not a medical diagnosis. Use it as a reminder for routine, sleep and checkups.', 'यह सावधानी का संकेत है, चिकित्सा निदान नहीं। इसे दिनचर्या, नींद और स्वास्थ्य जांच की याद दिलाने वाली बात की तरह लें।', 'If Moon looks stressed, emotional rest and regular sleep become more important.', 'यदि चंद्र कमजोर या तनावग्रस्त दिखे, तो भावनात्मक आराम और नियमित नींद अधिक जरूरी हो जाती है।');
-  }
-  if (/money|finance|wealth|dhan|vitt|labh|धन|लाभ|वित्त/.test(hay)) {
-    return easyMini(hi, 'This explains money flow and saving style. Plan expenses and avoid risky decisions in weak periods.', 'यह धन के प्रवाह और बचत की शैली को समझाता है। कमजोर समय में खर्च और जोखिम को सोच-समझकर संभालना चाहिए।', 'A strong 2nd or 11th house supports gains, but dasha timing shows when results become visible.', 'यदि द्वितीय या एकादश भाव मजबूत हों तो लाभ का समर्थन मिलता है, पर परिणाम कब दिखेंगे यह दशा बताती है।');
-  }
-  return easyMini(hi, 'Read this as a tendency shown by the chart. The result improves when choices, effort and timing support it.', 'इसे कुंडली में दिखने वाली प्रवृत्ति की तरह पढ़ें। सही चुनाव, प्रयास और समय साथ दें तो परिणाम बेहतर हो सकता है।', 'A yoga gives potential; daily action decides how much of that potential becomes real.', 'योग क्षमता दिखाता है; रोज के कर्म तय करते हैं कि वह क्षमता कितनी वास्तविक बनती है।');
-}
 // SVG chart string for any style (north/south/east) — for the PDF
 function svgChart(title: string, planets: ApiPlanet[], ascendant: string | null | undefined, style: 'north' | 'south' | 'east', hi = false): string {
   const bySign: Record<number, string[]> = {}; const byHouse: Record<number, string[]> = {};
@@ -152,8 +133,8 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
     </tr>`);
 
   const panchangRows = bp ? [
-    `<tr><td>${pickLang(hi, 'Tithi', 'तिथि')}</td><td>${esc(translatedText(bp.tithi, hi))} (${esc(hi ? (bp.tithi.pakshaHi || bp.tithi.paksha) : (bp.tithi.paksha || bp.tithi.pakshaHi))})</td></tr>`,
-    `<tr><td>${pickLang(hi, 'Nakshatra', 'नक्षत्र')}</td><td>${esc(translatedText(bp.nakshatra, hi))} ${pickLang(hi, 'Pada', 'चरण')} ${esc(bp.nakshatra.pada)}</td></tr>`,
+    `<tr><td>${pickLang(hi, 'Tithi', 'तिथि')}</td><td>${esc(translatedText(bp.tithi, hi))} (${esc(hi ? (bp.tithi?.pakshaHi || bp.tithi?.paksha) : (bp.tithi?.paksha || bp.tithi?.pakshaHi))})</td></tr>`,
+    `<tr><td>${pickLang(hi, 'Nakshatra', 'नक्षत्र')}</td><td>${esc(translatedText(bp.nakshatra, hi))} ${pickLang(hi, 'Pada', 'चरण')} ${esc(bp.nakshatra?.pada)}</td></tr>`,
     `<tr><td>${pickLang(hi, 'Yoga', 'योग')}</td><td>${esc(translatedText(bp.yoga, hi))}</td></tr>`,
     `<tr><td>${pickLang(hi, 'Karana', 'करण')}</td><td>${esc(translatedText(bp.karana, hi))}</td></tr>`,
     `<tr><td>${pickLang(hi, 'Masa', 'मास')}</td><td>${esc(translatedText(bp.masa?.amanta, hi))}</td></tr>`,
@@ -163,15 +144,15 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   const janmaRows = j ? [
     `<tr><td>${pickLang(hi, 'Gana', 'गण')}</td><td>${esc(translatedText(j.gana, hi))}</td><td>${pickLang(hi, 'Yoni', 'योनि')}</td><td>${esc(translatedText(j.yoni, hi))}</td></tr>`,
     `<tr><td>${pickLang(hi, 'Nadi', 'नाड़ी')}</td><td>${esc(translatedText(j.nadi, hi))}</td><td>${pickLang(hi, 'Varna', 'वर्ण')}</td><td>${esc(translatedText(j.varna, hi))}</td></tr>`,
-    `<tr><td>${pickLang(hi, 'Naamakshar', 'नामाक्षर')}</td><td class="big">${esc(nm?.syllable || '')}</td><td>${pickLang(hi, 'Gandmool', 'गण्डमूल')}</td><td>${j.gandmool?.present ? yesText(hi) + ' (' + esc(j.gandmool.nakshatra) + ')' : noText(hi)}</td></tr>`,
+    `<tr><td>${pickLang(hi, 'Naamakshar', 'नामाक्षर')}</td><td class="big">${esc(nm?.syllable || '')}</td><td>${pickLang(hi, 'Gandmool', 'गण्डमूल')}</td><td>${j.gandmool?.present ? yesText(hi) + ' (' + esc(j.gandmool.nakshatra) + ')' : j.gandmool ? noText(hi) : DASH}</td></tr>`,
   ] : [];
 
-  const names = (d.names?.names || []).slice(0, 12).map((n) => `<span class="nchip"><b>${esc(hi ? (n.nameHi || n.name) : n.name)}</b> — ${esc(hi ? (n.meaningHi || n.meaning) : n.meaning)}</span>`).join('');
+  const names = (d.names?.names || []).map((n) => `<span class="nchip"><b>${esc(hi ? (n.nameHi || n.name) : n.name)}</b> — ${esc(hi ? (n.meaningHi || n.meaning) : n.meaning)}</span>`).join('');
 
   const predItems = (r?.predictions || []).slice(0, 12).map((x) => {
     const title = hi ? (x.title.hi || x.title.en) : (x.title.en || x.title.hi);
     const text = hi ? (x.text.hi || x.text.en) : (x.text.en || x.text.hi);
-    return `<li><div><b>${esc(title)}:</b> ${esc(text)} <i>(${esc(x.source || '')})</i></div>${predictionSimple(hi, title, text)}</li>`;
+    return `<li><div><b>${esc(title)}:</b> ${esc(text)} <i>(${esc(x.source || '')})</i></div></li>`;
   });
 
   const cs = d.person.chartStyle || 'north';
@@ -261,7 +242,7 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   const gocharExplainHtml = gc ? section(pickLang(hi, 'Transits in simple words', 'गोचर सरल भाषा में'), easyBlock(hi, 'Transits compare moving planets with the birth chart, especially from the Moon sign.', 'गोचर वर्तमान ग्रहों को जन्म कुंडली, विशेषकर चंद्र राशि से तुलना करके समझता है।', 'Saturn from Moon may show responsibility, delay or pressure depending on the house.', 'चंद्र से शनि जिस भाव में हो, उसके अनुसार जिम्मेदारी, देरी या दबाव दिखा सकता है।'), 'compact-section explain-only') : '';
   const forecastExplainHtml = forecastRows.length ? section(pickLang(hi, 'Year forecast in simple words', 'वार्षिक गोचर सरल भाषा में'), easyBlock(hi, 'This section gives a practical year-wise view using slow planets like Saturn and Jupiter.', 'यह भाग शनि और गुरु जैसे धीमी गति वाले ग्रहों से साल-दर-साल व्यावहारिक संकेत देता है।', 'Jupiter support can open learning, guidance or growth; Saturn can ask for discipline.', 'गुरु सीखने, मार्गदर्शन और वृद्धि में सहायता दे सकता है; शनि अनुशासन मांगता है।'), 'compact-section explain-only') : '';
   const remExplainHtml = rem ? section(pickLang(hi, 'Remedies in simple words', 'उपाय सरल भाषा में'), easyBlock(hi, 'Remedies are supportive practices. They should be simple, respectful and done with consistency, not fear.', 'उपाय सहायक अभ्यास हैं। इन्हें डर से नहीं, श्रद्धा और नियमितता से करना चाहिए।', 'A mantra works best when repeated calmly at a fixed time.', 'मंत्र का अभ्यास शांत मन से निश्चित समय पर नियमित करने से अधिक लाभदायक होता है।'), 'compact-section explain-only') : '';
-  const namesExplainHtml = names ? section(pickLang(hi, 'Naamkaran in simple words', 'नामकरण सरल भाषा में'), easyBlock(hi, 'Suggested names are based on the birth nakshatra syllable and meaning. Prefer a name that is easy to pronounce and has a positive meaning.', 'सुझाए गए नाम जन्म नक्षत्र के अक्षर और अर्थ के आधार पर हैं। ऐसा नाम चुनें जिसका उच्चारण आसान हो और अर्थ शुभ हो।', 'If the syllable is Ma, names like Madhav or Manav may fit depending on meaning and family preference.', 'यदि अक्षर “म” हो, तो अर्थ और परिवार की पसंद के अनुसार माधव या मानव जैसे नाम उपयुक्त हो सकते हैं।'), 'compact-section explain-only') : '';  const ayanamsa = k?.ayanamsa || d.varga?.data?.ayanamsa || 'Lahiri';
+  const namesExplainHtml = names ? section(pickLang(hi, 'Naamkaran in simple words', 'नामकरण सरल भाषा में'), easyBlock(hi, 'Suggested names are based on the birth nakshatra syllable and meaning. Prefer a name that is easy to pronounce and has a positive meaning.', 'सुझाए गए नाम जन्म नक्षत्र के अक्षर और अर्थ के आधार पर हैं। ऐसा नाम चुनें जिसका उच्चारण आसान हो और अर्थ शुभ हो।', 'If the syllable is Ma, names like Madhav or Manav may fit depending on meaning and family preference.', 'यदि अक्षर “म” हो, तो अर्थ और परिवार की पसंद के अनुसार माधव या मानव जैसे नाम उपयुक्त हो सकते हैं।'), 'compact-section explain-only') : '';  const ayanamsa = k?.ayanamsa || d.varga?.data?.ayanamsa || DASH;
   const calcNote = `<div class="calcnote"><b>${pickLang(hi, 'Calculation Basis', 'गणना का आधार')}:</b> ${pickLang(
     hi,
     `Birth date, exact birth time, timezone and place are used for real astronomical sidereal calculations of the grahas and nakshatras. Ayanamsa: ${esc(ayanamsa)}. AI text only explains the calculated kundli, dasha and transit data; it is not used to invent planetary positions or dates.`,
@@ -283,7 +264,10 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
     </div>`,
     'compact-section',
   ) : '';
-  const namesHtml = names ? section(pickLang(hi, 'Suggested Names', 'शुभ नाम'), `<div class="name-lead">${pickLang(hi, 'Naamakshar', 'नामाक्षर')}: <b>${esc(nm?.syllable || '')}</b></div><div>${names}</div>`, 'compact-section') : '';
+  const candidate = d.names?.candidate;
+  const namingBasis = nm?.syllable ? `<div class="name-lead"><b>${esc(nm.syllable)}</b><p>${pickLang(hi, 'In the naming tradition, this initial sound is associated with the Moon’s birth nakshatra and its quarter.', 'नामकरण परंपरा में यह आरंभिक ध्वनि जन्म के समय चंद्रमा के नक्षत्र और उसके चरण से जुड़ी है।')}</p>${[nm.nakshatra, nm.pada ? pickLang(hi,'Pada ','चरण ')+nm.pada : ''].filter(Boolean).map(esc).join(' · ')}</div>` : '';
+  const checkedName = candidate ? `<p><b>${esc(hi ? candidate.nameHi || candidate.name : candidate.name)}</b> · ${esc(hi ? candidate.reasonHi || candidate.reason : candidate.reason)}</p>` : '';
+  const namesHtml = names || namingBasis || checkedName ? section(pickLang(hi, 'Naming by birth star', 'जन्म नक्षत्र से नामकरण'), namingBasis + checkedName + names, 'naming') : '';
   const predsHtml = predItems.length ? chunks(predItems, 6).map((chunk, i) => section(
     i === 0 ? pickLang(hi, 'Key Predictions', 'मुख्य फलादेश') : pickLang(hi, 'Key Predictions · Continued', 'मुख्य फलादेश · जारी'),
     `<ul>${chunk.join('')}</ul>`,
@@ -360,6 +344,16 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   .explain-only { border-style:solid; background:#fff8e6; }
   .table-section { overflow:visible; }
   .foot { text-align:center; color:#7a5a1e; font-size:10.5px; margin:0; border-top:1px dashed #c89d32; padding-top:10px; line-height:1.45; }
+  body{font-family:'Noto Sans Devanagari','Nirmala UI',Arial,sans-serif;background:#fffaf2;color:#34281f}
+  .name-lead>b{display:block;font-size:32px;color:#704419}.naming{break-inside:auto}.name-lead p{max-width:44em;margin:5px auto}.page-border{display:none}.pdf-section{border:1px solid #d9c4a2;border-radius:12px;background:#fffdf9}
+  .cover{background:linear-gradient(125deg,#231a22,#382638 66%,#46311f);padding:22px;color:#fff3d6}
+  .cover h1,.cover .om,.cover-rule{color:#f3d492}.cover .sub{color:#f4e6d1}
+  .detailbox,.calcnote{color:#38281e}.detailbox div{text-align:left}
+  h2{color:#52384d;background:#f7f0e7;border:0;border-left:3px solid #bc934e}
+  .nchip{background:#fffaf1;border-color:#d8c49a;padding:8px 12px}
+  @media screen{body{padding:10px}.patri{max-width:820px;margin:auto}.pdf-section{overflow-x:auto}
+  .reportgrid{grid-template-columns:repeat(2,1fr)}.detailbox div{flex:1 1 44%}.chartbox{max-width:100%}
+  td,th{overflow-wrap:anywhere}.chartbox svg{max-width:100%;height:auto}}
 </style></head>
 <body><div class="page-border" aria-hidden="true"></div><main class="patri">
 <section class="pdf-section cover">
@@ -372,7 +366,7 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
     <div><b>${pickLang(hi, 'Name', 'नाम')}:</b> ${esc(p.name || DASH)}</div>
     <div><b>${pickLang(hi, 'Gender', 'लिंग')}:</b> ${esc(p.gender || DASH)}</div>
     <div><b>${pickLang(hi, 'Date of birth', 'जन्म तिथि')}:</b> ${esc(p.dob)}</div>
-    <div><b>${pickLang(hi, 'Birth time', 'जन्म समय')}:</b> ${esc(p.tob)}</div>
+    <div><b>${pickLang(hi, 'Birth time', 'जन्म समय')}:</b> ${esc(p.tob)} ${p.timezone ? '(UTC'+esc(p.timezone)+')' : ''}</div>
     <div><b>${pickLang(hi, 'Birth place', 'जन्म स्थान')}:</b> ${esc(p.place)}</div>
     <div><b>${pickLang(hi, 'Ascendant', 'लग्न')}:</b> ${esc(signName(k?.ascendant || '', hi) || DASH)}</div>
     <div><b>${pickLang(hi, 'Moon sign', 'चंद्र राशि')}:</b> ${esc(signName(k?.moonSign || '', hi) || DASH)}</div>
@@ -381,6 +375,8 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   ${calcNote}
 </section>
 
+  ${namesHtml}
+  ${namesExplainHtml}
   ${reportScopeHtml}
   ${readingGuideHtml}
 
@@ -405,8 +401,7 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   ${remHtml}
   ${remExplainHtml}
 
-  ${namesHtml}
-  ${namesExplainHtml}
+
   ${predsHtml}
 
   ${vargaHtml}

@@ -1,152 +1,117 @@
+import { BrandLogo } from './BrandLogo';
 import React from 'react';
-import { View, Text, StyleSheet, ColorValue } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBranding } from '../context/AppConfigProvider';
+import { useT } from '../i18n/LanguageProvider';
+import { useUnreadCount } from '../lib/notificationStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
 import { GradientText } from './GradientText';
 import { PressableScale } from './PressableScale';
-import { BrandEmblem, MenuIcon, BellIcon } from './icons/NavIcons';
-import { useUnreadCount } from '../lib/notificationStore';
+import { MenuIcon, BellIcon } from './icons/NavIcons';
 
 interface Props {
   onMenu?: () => void;
   onBell?: () => void;
-  /** override the live unread badge (defaults to the real unread count) */
   badge?: number;
   showEmblem?: boolean;
 }
 
-/* icon button — hoisted OUT of BrandHeader so its identity is stable across
-   renders (an inline component remounts its subtree — and resets the press
-   spring — on every parent render) */
-function HeaderBtn({ onPress, colors, border, ripple, children }: {
-  onPress?: () => void;
-  colors: readonly [ColorValue, ColorValue];
-  border: string;
-  ripple: ColorValue;
-  children: React.ReactNode;
+function HeaderAction({ onPress, label, accent, ripple, reducedMotion, children }: {
+  onPress?: () => void; label: string; accent: string; ripple: string; reducedMotion: boolean; children: React.ReactNode;
 }) {
+  if (!onPress) return <View style={styles.action} />;
+
   return (
-    <PressableScale onPress={onPress} hitSlop={10} ripple={ripple} rippleBorderless style={styles.btnWrap}>
-      <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.btn, { borderColor: border }]}>
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      hitSlop={3} ripple={ripple} rippleBorderless scaleTo={reducedMotion ? 1 : 0.92} style={styles.action}>
+      <View style={[styles.actionFace, { backgroundColor: accent + '13', borderColor: accent + '38' }]}
+        importantForAccessibility="no-hide-descendants">
         {children}
-      </LinearGradient>
+      </View>
     </PressableScale>
   );
 }
 
-/**
- * Shared top app bar used on every main screen (via <Screen header={…}>).
- * A self-contained, full-width bar with a COMPLETELY BLACK background, a gold
- * border on the sides + bottom, rounded bottom corners and a soft shadow.
- * It owns the status-bar inset so the black fills behind the status bar — no
- * purple gradient, no top gap. The brand is centred between a menu button
- * (left) and a bell button (right). No negative margins → never overflows.
- */
 export function BrandHeader({ onMenu, onBell, badge, showEmblem = true }: Props) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+  const t = useT();
+  const brand = useBranding();
   const liveUnread = useUnreadCount();
-  const count = badge !== undefined ? badge : liveUnread;
-
-  const barBg = theme.isDark ? '#000000' : '#ffffff';
-  const goldBorder = theme.isDark ? 'rgba(233,184,80,0.5)' : theme.cardBorder;
-
-  const btnColors = theme.isDark
-    ? (['rgba(233,184,80,0.18)', 'rgba(233,184,80,0.04)'] as const)
-    : (['#ffffff', '#f8fafc'] as const);
-  const btnBorder = theme.isDark ? 'rgba(233,184,80,0.45)' : theme.cardBorder;
+  const count = badge ?? liveUnread;
+  const dark = theme.isDark;
+  const base = dark ? '#110d12' : '#fffdf9';
+  const accent = dark ? '#f1cd8f' : '#784420';
+  const surface: [string, string] = dark ? [base, '#1b1316'] : [base, '#fcf2e6'];
+  const wordmark: [string, string, string] = dark
+    ? ['#fff2c5', '#f1d08d', '#dca763'] : ['#4a2b1b', '#653c25', '#794b2a'];
+  const name = brand.appName || 'Shree Yantra';
+  const tagline = brand.tagline || 'Astrology';
+  const notifications = t('nav.notifications', 'Notifications');
+  const bellLabel = count > 0 ? `${notifications}, ${count} ${t('notif.unread', 'unread')}` : notifications;
 
   return (
-    <View
-      style={[
-        styles.bar,
-        {
-          backgroundColor: barBg,
-          paddingTop: insets.top + 8,
-          borderColor: goldBorder,
-          shadowColor: theme.isDark ? '#000' : 'rgba(15,23,42,0.18)',
-        },
-      ]}
-    >
-      <HeaderBtn onPress={onMenu} colors={btnColors} border={btnBorder} ripple={theme.ripple}>
-        <MenuIcon color={theme.gold1} size={20} />
-      </HeaderBtn>
-
-      <View style={styles.brand}>
-        {showEmblem && <BrandEmblem color={theme.gold1} size={30} />}
-        <View style={styles.brandText}>
-          <GradientText style={styles.word}>SHREE YANTRA</GradientText>
-          <View style={styles.subRow}>
-            <View style={[styles.subDash, { backgroundColor: theme.gold2 }]} />
-            <Text style={[styles.sub, { color: theme.gold2 }]}>ASTROLOGY</Text>
-            <View style={[styles.subDash, { backgroundColor: theme.gold2 }]} />
+    <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: base, shadowColor: '#2b1716' }]}>
+      <LinearGradient colors={surface} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
+        style={[styles.row, {
+          paddingLeft: 13 + insets.left, paddingRight: 13 + insets.right,
+          borderBottomColor: accent + '30',
+        }]}>
+        <HeaderAction onPress={onMenu} label={t('nav.openMenu', 'Open menu')} accent={accent} ripple={theme.ripple}
+          reducedMotion={reducedMotion}>
+          <MenuIcon color={accent} size={22} />
+        </HeaderAction>
+        <View style={styles.brand} accessible accessibilityLabel={`${name}, ${tagline}`}>
+          {showEmblem && (
+            <View style={styles.emblem} importantForAccessibility="no-hide-descendants">
+              <BrandLogo size={32} />
+            </View>
+          )}
+          <View style={styles.brandCopy}>
+            <GradientText colors={wordmark} numberOfLines={1} style={styles.word}>{name.toUpperCase()}</GradientText>
+            <Text numberOfLines={1} style={[styles.tagline, { color: accent }]}>{tagline.toUpperCase()}</Text>
           </View>
         </View>
-      </View>
-
-      <HeaderBtn onPress={onBell} colors={btnColors} border={btnBorder} ripple={theme.ripple}>
-        <BellIcon color={theme.gold1} size={20} />
-        {count > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
-          </View>
-        )}
-      </HeaderBtn>
-
-      {/* fading gold hairline tucked just above the bar's bottom edge */}
-      <LinearGradient
-        colors={['rgba(233,184,80,0)', theme.isDark ? 'rgba(246,210,122,0.55)' : 'rgba(176,115,22,0.4)', 'rgba(233,184,80,0)']}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.hairline}
-        pointerEvents="none"
-      />
+        <HeaderAction onPress={onBell} label={bellLabel} accent={accent} ripple={theme.ripple} reducedMotion={reducedMotion}>
+          <BellIcon color={accent} size={21} />
+          {count > 0 && (
+            <View style={[styles.badge, { borderColor: surface[1], backgroundColor: dark ? '#9e3b49' : '#a12943' }]}>
+              <Text allowFontScaling={false} style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+            </View>
+          )}
+        </HeaderAction>
+        <LinearGradient colors={[accent + '00', accent + '8A', accent + '00']}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} pointerEvents="none" style={styles.hairline} />
+      </LinearGradient>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingBottom: 14,
-    // rounded bottom corners, gold outline on the two sides + bottom (open top)
-    borderBottomLeftRadius: 22,
-    borderBottomRightRadius: 22,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderBottomWidth: 1.5,
-    // soft floating shadow under the rounded bar
-    shadowOpacity: 0.5,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 7 },
-    elevation: 12,
+    borderBottomLeftRadius: 19, borderBottomRightRadius: 19,
+    elevation: 6, shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
   },
-  btnWrap: { borderRadius: 14 },
-  btn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'visible',
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4, paddingBottom: 8, borderBottomWidth: 1,
+    borderBottomLeftRadius: 19, borderBottomRightRadius: 19,
   },
-  brand: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  brandText: { alignItems: 'center' },
-  word: { fontFamily: fonts.cinzel, fontSize: 16, letterSpacing: 2.6, textAlign: 'center' },
-  subRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 },
-  subDash: { width: 14, height: 1, opacity: 0.55, borderRadius: 1 },
-  hairline: { position: 'absolute', bottom: 6, left: 58, right: 58, height: 1 },
-  sub: { fontFamily: fonts.cinzelSemi, fontSize: 8, letterSpacing: 3.2, textAlign: 'center' },
+  action: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  actionFace: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  emblem: { flexShrink: 0 },
+  brandCopy: { flexShrink: 1, minWidth: 0, alignItems: 'stretch' },
+  word: { fontFamily: fonts.cinzel, fontSize: 16, letterSpacing: 1.6, textAlign: 'center' },
+  tagline: { fontFamily: fonts.interSemi, fontSize: 8.5, letterSpacing: 2.5, textAlign: 'center', marginTop: 1 },
+  hairline: { position: 'absolute', bottom: 0, left: '21%', right: '21%', height: 1 },
   badge: {
-    position: 'absolute', top: -4, right: -4, minWidth: 17, height: 17, borderRadius: 9,
-    backgroundColor: '#e23b3b', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3,
-    borderWidth: 1.5, borderColor: '#000',
+    position: 'absolute', top: -4, right: -5, minWidth: 18, minHeight: 18, borderRadius: 9,
+    borderWidth: 1.5, paddingHorizontal: 3, justifyContent: 'center', alignItems: 'center',
   },
-  badgeText: { color: '#fff', fontFamily: fonts.interBold, fontSize: 9.5, lineHeight: 13 },
+  badgeText: { color: '#fff', fontFamily: fonts.interBold, fontSize: 9, lineHeight: 13 },
 });

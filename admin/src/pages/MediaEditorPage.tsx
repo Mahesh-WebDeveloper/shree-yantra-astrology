@@ -9,7 +9,6 @@ import {
   FileVideo,
   Image as ImageIcon,
   Link2,
-  Music,
   PlayCircle,
   Save,
   Search,
@@ -57,13 +56,20 @@ const TAB_LABELS: Record<EditorTab, string> = {
   publish: 'Publish & preview',
 }
 
-function thumbPreview(draft: DraftMedia) {
-  if (draft.thumbnailFile) return URL.createObjectURL(draft.thumbnailFile)
-  return draft.thumbnailImage ? assetUrl(draft.thumbnailImage) : ''
+function useAssetPreview(file?: File, path?: string) {
+  const [preview, setPreview] = useState('')
+
+  useEffect(() => {
+    if (!file) { setPreview(''); return }
+    const url = URL.createObjectURL(file)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  return file ? preview : path ? assetUrl(path) : ''
 }
 
-function AppMediaPreview({ draft }: { draft: DraftMedia }) {
-  const thumb = thumbPreview(draft)
+function AppMediaPreview({ draft, thumb }: { draft: DraftMedia; thumb: string }) {
   const cat = MEDIA_CATEGORIES.find((c) => c.value === draft.category)
 
   return (
@@ -76,7 +82,7 @@ function AppMediaPreview({ draft }: { draft: DraftMedia }) {
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-amber-200/70">{cat?.label || 'Media'}</p>
         <div className="flex gap-3 rounded-xl border border-white/10 bg-[#241c16] p-3">
           <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-amber-900/30">
-            {thumb ? <img src={thumb} alt="" className="size-full object-cover" /> : <Music className="size-6 text-amber-200/50" />}
+            {thumb ? <img src={thumb} alt="" className="size-full object-cover" /> : <span className="text-2xl text-amber-200">ॐ</span>}
           </div>
           <div className="min-w-0 flex-1">
             <p className="line-clamp-2 text-sm font-semibold text-amber-50">{draft.title || 'Media title'}</p>
@@ -89,7 +95,7 @@ function AppMediaPreview({ draft }: { draft: DraftMedia }) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Published items appear in <code className="rounded bg-muted px-1 py-0.5">GET /api/media</code> — mantras, music & bhajans in the Library app.
+        Published media appears in its category in the Library. Audio uses this cover in the player. If empty, it uses the Library’s default cover or Om artwork.
       </p>
     </div>
   )
@@ -100,7 +106,7 @@ function ValidationChecklist({ draft }: { draft: DraftMedia }) {
   const items = [
     { ok: v.title, label: 'Title filled' },
     { ok: v.source, label: 'Audio, video or YouTube source added' },
-    { ok: v.thumbnail, label: 'Thumbnail (recommended)' },
+    { ok: v.thumbnail, label: 'Cover artwork (optional)' },
   ]
   return (
     <div className="grid gap-2 rounded-lg border border-border bg-muted/25 p-4">
@@ -205,7 +211,8 @@ export default function MediaEditorPage() {
   }
 
   const validation = validateMedia(draft)
-  const thumb = thumbPreview(draft)
+  const thumb = useAssetPreview(draft.thumbnailFile, draft.thumbnailImage)
+  const audioPreview = useAssetPreview(draft.audioFile, draft.audioUrl)
   const ytId = draft.youtubeVideoId || youtubeIdFromInput(draft.youtubeUrl)
 
   const submit = (forcePublish?: boolean) => {
@@ -297,17 +304,6 @@ export default function MediaEditorPage() {
                 ]}
                 onChange={(translations) => patch(syncMediaFromTranslations(draft, translations))}
               />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Title">
-                  <Input value={draft.title || ''} onChange={(e) => patch({ title: e.target.value })} required />
-                </Field>
-                <Field label="Artist / channel">
-                  <Input value={draft.artist || ''} onChange={(e) => patch({ artist: e.target.value })} />
-                </Field>
-              </div>
-              <Field label="Subtitle">
-                <Textarea value={draft.subtitle || ''} onChange={(e) => patch({ subtitle: e.target.value })} rows={3} />
-              </Field>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Category">
                   <Select value={draft.category || 'mantra'} onChange={(e) => patch({ category: e.target.value as MediaCategory })}>
@@ -324,13 +320,13 @@ export default function MediaEditorPage() {
                 </Field>
               </div>
               <div className="grid gap-4 lg:grid-cols-[160px_minmax(0,1fr)]">
-                <Field label="Thumbnail">
+                <Field label="Cover artwork">
                   <div className="grid gap-2">
                     <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted">
                       {thumb ? (
                         <>
                           <img src={thumb} alt="" className="size-full object-cover" />
-                          <button type="button" className="absolute right-1 top-1 rounded-full bg-background/90 p-1" onClick={() => patch({ thumbnailImage: '', thumbnailFile: undefined })} aria-label="Remove thumbnail">
+                          <button type="button" className="absolute right-1 top-1 rounded-full bg-background/90 p-1" onClick={() => patch({ thumbnailImage: '', thumbnailFile: undefined })} aria-label="Remove cover artwork">
                             <X className="size-3.5" />
                           </button>
                         </>
@@ -339,7 +335,7 @@ export default function MediaEditorPage() {
                       )}
                     </div>
                     <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted">
-                      <Upload className="size-3.5" /> Upload
+                      <Upload className="size-3.5" /> Upload cover
                       <input type="file" accept="image/*" className="sr-only" onChange={(e) => patch({ thumbnailFile: e.target.files?.[0] })} />
                     </label>
                   </div>
@@ -397,8 +393,8 @@ export default function MediaEditorPage() {
                   <Field label="Or paste audio URL">
                     <Input placeholder="https://… or /uploads/audio/…" value={draft.audioUrl || ''} onChange={(e) => patch({ audioUrl: e.target.value })} />
                   </Field>
-                  {draft.audioUrl && draft.sourceType === 'audio' ? (
-                    <audio controls className="w-full" src={draft.audioFile ? URL.createObjectURL(draft.audioFile) : assetUrl(draft.audioUrl)} />
+                  {audioPreview ? (
+                    <audio controls preload="metadata" className="w-full" src={audioPreview} />
                   ) : null}
                 </div>
               ) : null}
@@ -539,7 +535,7 @@ export default function MediaEditorPage() {
 
         <aside className="lg:sticky lg:top-36 lg:self-start">
           <div className="rounded-xl border border-border bg-card p-4">
-            <AppMediaPreview draft={draft} />
+            <AppMediaPreview draft={draft} thumb={thumb} />
           </div>
         </aside>
       </div>

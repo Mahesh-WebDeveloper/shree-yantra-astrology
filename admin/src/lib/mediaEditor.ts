@@ -11,6 +11,8 @@ export const MEDIA_CATEGORIES: Array<{ value: MediaCategory; label: string; hint
   { value: 'mantra', label: 'Mantra', hint: 'Gayatri, Mahamrityunjaya, Shiva, Durga', icon: '🕉️' },
   { value: 'spiritual_music', label: 'Spiritual Music', hint: 'Flute, temple bells, om, rain, tanpura', icon: '🎵' },
   { value: 'bhajan', label: 'Bhajan', hint: 'Krishna, Hanuman, Ram, Shiv bhajan', icon: '🙏' },
+  { value: 'aarti', label: 'Aarti', hint: 'Ganesh, Shiva, Lakshmi and Hanuman aartis', icon: '🪔' },
+  { value: 'meditation', label: 'Meditation', hint: 'Guided meditation and calming audio', icon: '🧘' },
 ]
 
 export const MEDIA_LANGUAGES = [
@@ -56,14 +58,18 @@ export const emptyMedia = (): DraftMedia => ({
 
 export function toDraft(item?: MediaItem): DraftMedia {
   if (!item) return emptyMedia()
-  return {
+  return syncMediaFromTranslations({
     ...item,
-    translations: item.translations || {
-      en: { title: item.title || '', subtitle: item.subtitle || '', artist: item.artist || '' },
-      hi: { title: '', subtitle: '', artist: '' },
-    },
     tagsText: (item.tags || []).join(', '),
-  }
+  }, {
+    en: {
+      ...item.translations?.en,
+      title: item.translations?.en?.title || item.title || '',
+      subtitle: item.translations?.en?.subtitle || item.subtitle || '',
+      artist: item.translations?.en?.artist || item.artist || '',
+    },
+    hi: item.translations?.hi || {},
+  })
 }
 
 export function fromYouTube(result: YouTubeResult, category: MediaCategory): DraftMedia {
@@ -87,9 +93,9 @@ export function syncMediaFromTranslations(draft: DraftMedia, translations: Draft
   return {
     ...draft,
     translations,
-    title: translations?.en?.title || draft.title || '',
-    subtitle: translations?.en?.subtitle || draft.subtitle || '',
-    artist: translations?.en?.artist || draft.artist || '',
+    title: translations?.en?.title ?? draft.title ?? '',
+    subtitle: translations?.en?.subtitle ?? draft.subtitle ?? '',
+    artist: translations?.en?.artist ?? draft.artist ?? '',
   }
 }
 

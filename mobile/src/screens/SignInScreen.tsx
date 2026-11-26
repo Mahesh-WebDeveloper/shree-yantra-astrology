@@ -1,3 +1,4 @@
+import { BrandLogo } from '../components/BrandLogo';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { KeyboardAwareScroll } from '../components/KeyboardAwareScroll';
@@ -6,15 +7,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts, radii } from '../theme/tokens';
+import { onboardingGold, onboardingHeading, onboardingInk, onboardingPalette } from '../theme/onboarding';
 import { GradientText } from '../components/GradientText';
 import { CosmicBackground } from '../components/CosmicBackground';
 import { TextField } from '../components/TextField';
-import { OmGlyph } from '../components/icons/OmGlyph';
 import { MailIcon, LockIcon, CrownIcon } from '../components/icons/ProfileIcons';
 import { hPress, hError, hSuccess, hTap, hSelect } from '../lib/haptics';
 import { useDialog } from '../components/DialogProvider';
 import { loginUser } from '../lib/api';
-import { saveAuth } from '../lib/auth';
+import { routeAfterSignIn, saveAuth } from '../lib/auth';
 import { useT, useLang } from '../i18n/LanguageProvider';
 
 
@@ -34,6 +35,7 @@ const AppleIcon = ({ c }: { c: string }) => (
 
 export function SignInScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const palette = onboardingPalette(theme);
   const dialog = useDialog();
   const t = useT();
   const { lang } = useLang();
@@ -58,7 +60,7 @@ export function SignInScreen({ navigation }: any) {
       const { token, user } = await loginUser({ identifier: id.trim(), password: pw });
       await saveAuth(token, user);
       hSuccess();
-      navigation.navigate('Main');
+      navigation.replace(routeAfterSignIn(user));
     } catch (err: any) {
       hError();
       dialog(hi ? 'साइन इन विफल' : 'Sign in failed', err?.message || 'Galat email/mobile ya password.', [{ text: hi ? 'ठीक है' : 'OK' }]);
@@ -72,8 +74,8 @@ export function SignInScreen({ navigation }: any) {
     ]);
 
   return (
-    <LinearGradient colors={theme.bgGradient} style={styles.fill}>
-      <CosmicBackground />
+    <LinearGradient colors={palette.page} style={styles.fill}>
+      <CosmicBackground transparent />
       <KeyboardAwareScroll
         contentContainerStyle={[styles.shell, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 28 }]}
         showsVerticalScrollIndicator={false}
@@ -81,10 +83,10 @@ export function SignInScreen({ navigation }: any) {
         {/* auth-top: back + pill */}
         <View style={styles.top}>
           <View style={styles.topLeft}>
-            <Pressable onPress={() => navigation.goBack()} style={[styles.back, { borderColor: 'rgba(201,150,46,0.4)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,250,240,0.7)' }]} hitSlop={6}>
+            <Pressable onPress={() => navigation.goBack()} style={[styles.back, { borderColor: 'rgba(201,150,46,0.4)', backgroundColor: palette.tile }]} hitSlop={6}>
               <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={theme.gold1} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M19 12H5M12 19l-7-7 7-7" /></Svg>
             </Pressable>
-            <View style={[styles.pill, { borderColor: 'rgba(201,150,46,0.5)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,250,240,0.7)' }]}>
+            <View style={[styles.pill, { borderColor: palette.line, backgroundColor: palette.tile }]}>
               <Text style={[styles.pillText, { color: theme.gold1 }]}>{t('common.signIn', 'SIGN IN')}</Text>
             </View>
           </View>
@@ -92,12 +94,9 @@ export function SignInScreen({ navigation }: any) {
 
         {/* hero */}
         <View style={styles.hero}>
-          <View style={[styles.omCircle, { borderColor: 'rgba(201,150,46,0.5)' }]}>
-            <LinearGradient colors={theme.isDark ? ['#1a1230', '#050511'] : ['#fff3d6', '#f1e1ba']} start={{ x: 0.3, y: 0.3 }} end={{ x: 1, y: 1 }} style={styles.omBg} />
-            <OmGlyph size={54} />
-          </View>
-          <GradientText style={styles.h1}>{t('signin.welcomeBack', 'WELCOME BACK')}</GradientText>
-          <Text style={[styles.lead, { color: theme.textSoft }]}>{t('signin.lead', 'Sign in to continue your cosmic journey')}</Text>
+          <BrandLogo size={76} />
+          <GradientText colors={onboardingHeading(theme)} style={styles.h1}>{t('signin.welcomeBack', 'WELCOME BACK')}</GradientText>
+          <Text style={[styles.lead, { color: palette.muted }]}>{t('signin.lead', 'Sign in to continue your cosmic journey')}</Text>
         </View>
 
         {/* form */}
@@ -110,14 +109,14 @@ export function SignInScreen({ navigation }: any) {
               <View style={[styles.check, { borderColor: theme.gold2, backgroundColor: remember ? theme.gold2 : 'transparent' }]}>
                 {remember && <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={theme.isDark ? theme.buttonInk : '#ffffff'} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 6L9 17l-5-5" /></Svg>}
               </View>
-              <Text style={[styles.rememberText, { color: theme.textSoft }]}>{t('signin.rememberMe', 'Remember me')}</Text>
+              <Text style={[styles.rememberText, { color: palette.muted }]}>{t('signin.rememberMe', 'Remember me')}</Text>
             </Pressable>
             <Pressable onPress={forgot} hitSlop={6}><Text style={[styles.forgot, { color: theme.gold2 }]}>{t('signin.forgot', 'Forgot Password?')}</Text></Pressable>
           </View>
 
           <Pressable onPress={submit} style={({ pressed }) => [styles.btnShadow, pressed && styles.pressed]}>
-            <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.primaryBtn}>
-              <CrownIcon color="#2a1c00" size={17} />
+            <LinearGradient colors={onboardingGold} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.primaryBtn}>
+              <CrownIcon color={onboardingInk} size={17} />
               <Text style={styles.primaryText}>{submitting ? t('common.loading', 'SIGNING IN…') : t('common.signIn', 'SIGN IN')}</Text>
             </LinearGradient>
           </Pressable>
@@ -133,16 +132,16 @@ export function SignInScreen({ navigation }: any) {
         {/* social — theme.name keys: android_ripple + theme-driven bg needs a native
             remount on theme switch (RN-Android ripple/background repaint bug) */}
         <View style={styles.socialRow}>
-          <Pressable key={`g-${theme.name}`} onPress={() => { hTap(); navigation.navigate('Main'); }} style={[styles.social, { borderColor: theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.26)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.7)' : '#fffdf7' }]} android_ripple={{ color: theme.ripple }}>
+          <Pressable key={`g-${theme.name}`} onPress={() => { hTap(); navigation.navigate('Main'); }} style={[styles.social, { borderColor: theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.26)', backgroundColor: palette.field }]} android_ripple={{ color: theme.ripple }}>
             <GoogleIcon /><Text style={[styles.socialText, { color: theme.text }]}>Google</Text>
           </Pressable>
-          <Pressable key={`a-${theme.name}`} onPress={() => { hTap(); navigation.navigate('Main'); }} style={[styles.social, { borderColor: theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.26)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.7)' : '#fffdf7' }]} android_ripple={{ color: theme.ripple }}>
+          <Pressable key={`a-${theme.name}`} onPress={() => { hTap(); navigation.navigate('Main'); }} style={[styles.social, { borderColor: theme.isDark ? 'rgba(201,150,46,0.35)' : 'rgba(176,115,22,0.26)', backgroundColor: palette.field }]} android_ripple={{ color: theme.ripple }}>
             <AppleIcon c={theme.text} /><Text style={[styles.socialText, { color: theme.text }]}>Apple</Text>
           </Pressable>
         </View>
 
-        <Text style={[styles.foot, { color: theme.textSoft }]}>{t('signin.newUser', 'New to Shree Yantra?')}</Text>
-        <Pressable key={`r-${theme.name}`} onPress={() => { hTap(); navigation.navigate('Register'); }} android_ripple={{ color: theme.ripple }} style={[styles.ghostBtn, { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : 'rgba(176,115,22,0.26)', backgroundColor: theme.isDark ? 'rgba(0,0,0,0.6)' : '#fffdf7' }]}>
+        <Text style={[styles.foot, { color: palette.muted }]}>{t('signin.newUser', 'New to Shree Yantra?')}</Text>
+        <Pressable key={`r-${theme.name}`} onPress={() => { hTap(); navigation.navigate('Register'); }} android_ripple={{ color: theme.ripple }} style={[styles.ghostBtn, { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : 'rgba(176,115,22,0.26)', backgroundColor: palette.panel }]}>
           <Text style={[styles.ghostText, { color: theme.gold1 }]}>{t('signin.createAccount', 'Create Account')}</Text>
         </Pressable>
       </KeyboardAwareScroll>
@@ -162,8 +161,6 @@ const styles = StyleSheet.create({
   toggleBtn: { width: 32, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 
   hero: { alignItems: 'center', paddingVertical: 12 },
-  omCircle: { width: 88, height: 88, borderRadius: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', shadowColor: '#e9b850', shadowOpacity: 0.18, shadowRadius: 36, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
-  omBg: { ...StyleSheet.absoluteFillObject, borderRadius: 44 },
   h1: { fontFamily: fonts.cinzel, fontSize: 22, letterSpacing: 3.5, marginTop: 12, marginBottom: 6 },
   lead: { fontFamily: fonts.inter, fontSize: 13.5 },
 
@@ -176,7 +173,7 @@ const styles = StyleSheet.create({
   btnShadow: { borderRadius: 999, marginTop: 8, shadowColor: '#e9b850', shadowOpacity: 0.28, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   pressed: { transform: [{ scale: 0.985 }], opacity: 0.96 },
   primaryBtn: { minHeight: 52, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
-  primaryText: { fontFamily: fonts.cinzel, fontSize: 13.5, letterSpacing: 1.8, color: '#2a1c00' },
+  primaryText: { fontFamily: fonts.cinzel, fontSize: 13.5, letterSpacing: 1.8, color: onboardingInk },
 
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 18 },
   line: { flex: 1, height: 1 },

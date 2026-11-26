@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Modal, Animated, Easing, ScrollView, useWindowDimensions } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Path, Polyline, Defs, RadialGradient, Stop, LinearGradient as SvgGrad } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
-import { Theme, fonts } from '../theme/tokens';
+import { Theme, fonts, radii } from '../theme/tokens';
+import { choghadiyaPalette, choghadiyaButtonInk } from '../theme/choghadiya';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen } from '../components/Screen';
 import { BrandHeader } from '../components/BrandHeader';
-import { GradientText } from '../components/GradientText';
 import { ChoghadiyaSymbol } from '../components/icons/ChoghadiyaIcons';
 import { CalendarIcon, ClockIcon } from '../components/icons/ProfileIcons';
 import {
@@ -27,9 +28,9 @@ import { aPeriod, aTag, aPeriodDesc, aBlurb, aDateHi } from '../i18n/astro';
 
 const pad2 = (n: number) => (n < 10 ? '0' : '') + n;
 const apiDate = (d: Date) => `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+const keepTimeTogether = (time: string) => time.replace(/ (?=[AP]M\b)/g, '\u00a0');
 
-const accentFor = (theme: Theme, c: ColorKey) =>
-  c === 'green' ? theme.green : c === 'blue' ? theme.blue : c === 'orange' ? theme.saffron : theme.red;
+const accentFor = (theme: Theme, c: ColorKey) => choghadiyaPalette(theme)[c];
 
 const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -113,52 +114,26 @@ const YantraArt = React.memo(({ size = 64, dark = true }: { size?: number; dark?
   </Svg>
 ));
 
-/** Pulsing gold radial glow behind the yantra (web .cg-yantra::before, 3s alternate). */
-function YantraGlow({ size, dark = true }: { size: number; dark?: boolean }) {
-  const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(a, { toValue: 1, duration: 3000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(a, { toValue: 0, duration: 3000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ])
-    ).start();
-  }, [a]);
-  const opacity = a.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] });
-  return (
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity, alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
-      <Svg width={size} height={size}>
-        <Defs>
-          <RadialGradient id="ygl" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor={dark ? '#eecb7a' : '#5f3808'} stopOpacity={dark ? 0.4 : 0.16} />
-            <Stop offset="70%" stopColor={dark ? '#eecb7a' : '#5f3808'} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Circle cx={size / 2} cy={size / 2} r={size / 2} fill="url(#ygl)" />
-      </Svg>
-    </Animated.View>
-  );
-}
-
 /** Pulsing live dot before "CURRENTLY ACTIVE" (web cg-pulse-dot, 1.6s). */
-function LiveDot({ color }: { color: string }) {
+function LiveDot({ color, reduced }: { color: string; reduced: boolean }) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.loop(
+    if (reduced) return;
+    const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(a, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(a, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(a, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true, isInteraction: false }),
+        Animated.timing(a, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true, isInteraction: false }),
       ])
-    ).start();
-  }, [a]);
-  const opacity = a.interpolate({ inputRange: [0, 1], outputRange: [1, 0.4] });
-  const scale = a.interpolate({ inputRange: [0, 1], outputRange: [1, 0.7] });
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [a, reduced]);
+  const opacity = reduced ? 1 : a.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] });
   return (
     <Animated.View
       style={{
         width: 6, height: 6, borderRadius: 3, backgroundColor: color,
-        opacity, transform: [{ scale }],
-        shadowColor: color, shadowOpacity: 1, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6,
+        opacity,
       }}
     />
   );
@@ -234,16 +209,19 @@ function ActiveTimer({
   );
 }
 
-/* ── Gold calendar modal — exact port of the web .cg-cal popup ── */
 function CgCalendar({
-  visible, initial, onConfirm, onClose,
+  visible, initial, onConfirm, onClose, reduced,
 }: {
   visible: boolean;
   initial: Date;
   onConfirm: (d: Date) => void;
   onClose: () => void;
+  reduced: boolean;
 }) {
   const t = useT();
+  const { lang } = useLang();
+  const { theme } = useTheme();
+  const palette = choghadiyaPalette(theme);
   const today = useMemo(() => stripTime(new Date()), []);
   const [sel, setSel] = useState<Date>(initial);
   const [view, setView] = useState({ y: initial.getFullYear(), m: initial.getMonth() });
@@ -277,33 +255,31 @@ function CgCalendar({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose} statusBarTranslucent>
       <View style={cgCal.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        {/* gold gradient border ring (web .cg-cal::before) */}
-        <LinearGradient colors={['#f6d27a', '#8a6418', '#c9962e']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={cgCal.borderRing}>
-          <View style={cgCal.card}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={lang === 'hi' ? 'कैलेंडर बंद करें' : 'Close calendar'} />
+        <LinearGradient colors={palette.header} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={[cgCal.card, { borderColor: palette.line }]}>
             {/* head */}
             <View style={cgCal.head}>
-              <Pressable onPress={() => nav(-1)} hitSlop={8} style={({ pressed }) => [cgCal.navBtn, pressed && { backgroundColor: 'rgba(238,203,122,0.22)', transform: [{ scale: 0.92 }] }]}>
-                <Chev color="#e6c277" dir="left" size={14} />
+              <Pressable onPress={() => nav(-1)} accessibilityRole="button" accessibilityLabel={lang === 'hi' ? 'पिछला महीना' : 'Previous month'} style={[cgCal.navBtn, { backgroundColor: palette.tile, borderColor: palette.line }]}>
+                <Chev color={palette.gold} dir="left" size={14} />
               </Pressable>
-              <Text style={cgCal.title}>{MONTHS_FULL[view.m]} {view.y}</Text>
-              <Pressable onPress={() => nav(1)} hitSlop={8} style={({ pressed }) => [cgCal.navBtn, pressed && { backgroundColor: 'rgba(238,203,122,0.22)', transform: [{ scale: 0.92 }] }]}>
-                <Chev color="#e6c277" dir="right" size={14} />
+              <Text accessibilityRole="header" style={[cgCal.title, { color: palette.text }]}>{MONTHS_FULL[view.m]} {view.y}</Text>
+              <Pressable onPress={() => nav(1)} accessibilityRole="button" accessibilityLabel={lang === 'hi' ? 'अगला महीना' : 'Next month'} style={[cgCal.navBtn, { backgroundColor: palette.tile, borderColor: palette.line }]}>
+                <Chev color={palette.gold} dir="right" size={14} />
               </Pressable>
             </View>
 
               {/* weekday row */}
             <View style={cgCal.dowRow}>
-              {DOW.map((d) => <Text key={d} style={cgCal.dow}>{d}</Text>)}
+              {DOW.map((d) => <Text key={d} style={[cgCal.dow, { color: palette.textMuted }]}>{d}</Text>)}
             </View>
 
               {/* day grid */}
             <View style={cgCal.grid}>
               {cells.map((c, i) => {
                 if (c.muted) {
-                  return <View key={i} style={cgCal.cell}><Text style={cgCal.dayMuted}>{c.d}</Text></View>;
+                  return <View key={i} style={cgCal.cell}><Text style={[cgCal.dayMuted, { color: palette.textMuted }]}>{c.d}</Text></View>;
                 }
                 const cur = new Date(view.y, view.m, c.d);
                 const isToday = sameDay(cur, today);
@@ -312,18 +288,20 @@ function CgCalendar({
                   <View key={i} style={cgCal.cell}>
                     <Pressable
                       onPress={() => { hSelect(); setSel(cur); }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSel }}
                       style={({ pressed }) => [
                         cgCal.day,
-                        isToday && !isSel && cgCal.dayToday,
-                        pressed && { transform: [{ scale: 0.92 }] },
+                        isToday && !isSel && { borderColor: palette.gold, backgroundColor: palette.gold + '16' },
+                        pressed && { backgroundColor: palette.inset },
                       ]}
                     >
                       {isSel ? (
-                        <LinearGradient colors={['#fce8a8', '#b87f1a']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={cgCal.daySel}>
+                        <LinearGradient colors={palette.button} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={cgCal.daySel}>
                           <Text style={cgCal.daySelText}>{c.d}</Text>
                         </LinearGradient>
                       ) : (
-                        <Text style={[cgCal.dayText, isToday && { color: '#e6c277', fontFamily: fonts.interBold }]}>{c.d}</Text>
+                        <Text style={[cgCal.dayText, { color: palette.text }, isToday && { color: palette.gold, fontFamily: fonts.interBold }]}>{c.d}</Text>
                       )}
                     </Pressable>
                   </View>
@@ -332,23 +310,24 @@ function CgCalendar({
             </View>
 
               {/* footer: TODAY / CONFIRM */}
-            <View style={cgCal.foot}>
+            <View style={[cgCal.foot, { borderTopColor: palette.line }]}>
               <Pressable
                 onPress={() => { hTap(); setSel(today); setView({ y: today.getFullYear(), m: today.getMonth() }); }}
-                style={({ pressed }) => [cgCal.btn, pressed && { backgroundColor: 'rgba(238,203,122,0.12)', transform: [{ scale: 0.96 }] }]}
+                accessibilityRole="button"
+                style={({ pressed }) => [cgCal.btn, { backgroundColor: pressed ? palette.inset : palette.tile, borderColor: palette.line }]}
               >
-                <Text style={cgCal.btnText}>{t('cg.calToday', 'TODAY')}</Text>
+                <Text style={[cgCal.btnText, { color: palette.gold, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.interSemi }]}>{t('cg.calToday', 'TODAY')}</Text>
               </Pressable>
               <Pressable
                 onPress={() => { hPress(); onConfirm(sel); }}
-                style={({ pressed }) => [cgCal.btnPrimaryWrap, pressed && { transform: [{ scale: 0.96 }] }]}
+                accessibilityRole="button"
+                style={({ pressed }) => [cgCal.btnPrimaryWrap, pressed && { opacity: 0.86 }]}
               >
-                <LinearGradient colors={['#fce8a8', '#e9b850', '#b87f1a']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={cgCal.btnPrimary}>
-                  <Text style={cgCal.btnPrimaryText}>{t('cg.calConfirm', 'CONFIRM')}</Text>
+                <LinearGradient colors={palette.button} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={cgCal.btnPrimary}>
+                  <Text style={[cgCal.btnText, { color: choghadiyaButtonInk, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.interSemi }]}>{t('cg.calConfirm', 'CONFIRM')}</Text>
                 </LinearGradient>
               </Pressable>
             </View>
-          </View>
         </LinearGradient>
       </View>
     </Modal>
@@ -371,16 +350,12 @@ function Deferred({ delay = 60, children }: { delay?: number; children: React.Re
    (same treatment as the Kundli screen's SectionTitle). */
 function SectionTitle({ label }: { label: string }) {
   const { theme } = useTheme();
+  const { lang } = useLang();
+  const { gold, line, text } = choghadiyaPalette(theme);
   return (
     <View style={styles.secTitleWrap}>
-      <GradientText style={styles.secTitleText}>{label}</GradientText>
-      <LinearGradient
-        colors={theme.isDark ? ['rgba(233,184,80,0.55)', 'rgba(233,184,80,0.14)', 'rgba(0,0,0,0)'] : ['rgba(176,115,22,0.45)', 'rgba(176,115,22,0.12)', 'rgba(255,255,255,0)']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.secTitleRule}
-        pointerEvents="none"
-      />
+      <View style={[styles.sectionMark, { backgroundColor: gold + '19', borderColor: line }]}><Sparkle color={gold} size={17} /></View>
+      <Text accessibilityRole="header" style={[styles.secTitleText, { color: text, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.cinzelSemi }]}>{label}</Text>
     </View>
   );
 }
@@ -402,20 +377,22 @@ const MoonGlyph = ({ color }: { color: string }) => (
 
 /* ‹ › day-hop arrow with spring-press scale (matches the app's press feel).
    Opaque bg — this sits inside the rise()-animated header (Android composite bug). */
-const DateArrow = React.memo(function DateArrow({ dir, onPress, theme }: { dir: 'left' | 'right'; onPress: () => void; theme: Theme }) {
+const DateArrow = React.memo(function DateArrow({ dir, onPress, theme, lang, reduced }: { dir: 'left' | 'right'; onPress: () => void; theme: Theme; lang: Lang; reduced: boolean }) {
   const sc = useRef(new Animated.Value(1)).current;
-  const pressIn = () => Animated.spring(sc, { toValue: 0.88, speed: 40, bounciness: 5, useNativeDriver: true }).start();
-  const pressOut = () => Animated.spring(sc, { toValue: 1, speed: 22, bounciness: 9, useNativeDriver: true }).start();
+  const palette = choghadiyaPalette(theme);
+  const pressIn = () => { if (!reduced) Animated.spring(sc, { toValue: 0.92, speed: 36, bounciness: 5, useNativeDriver: true }).start(); };
+  const pressOut = () => { if (!reduced) Animated.spring(sc, { toValue: 1, speed: 22, bounciness: 6, useNativeDriver: true }).start(); };
   return (
     <Animated.View style={{ transform: [{ scale: sc }] }}>
       <Pressable
         onPress={onPress}
         onPressIn={pressIn}
         onPressOut={pressOut}
-        hitSlop={8}
-        style={[styles.dateArrow, { borderColor: 'rgba(238,203,122,0.25)', backgroundColor: theme.isDark ? '#141414' : '#f9f4ec' }]}
+        accessibilityRole="button"
+        accessibilityLabel={dir === 'left' ? (lang === 'hi' ? 'पिछला दिन' : 'Previous day') : (lang === 'hi' ? 'अगला दिन' : 'Next day')}
+        style={[styles.dateArrow, { borderColor: palette.line, backgroundColor: palette.tile }]}
       >
-        <View style={{ transform: [{ rotate: dir === 'left' ? '90deg' : '-90deg' }] }}><Chev color={theme.goldText} /></View>
+        <Chev dir={dir} color={palette.gold} size={16} />
       </Pressable>
     </Animated.View>
   );
@@ -423,24 +400,25 @@ const DateArrow = React.memo(function DateArrow({ dir, onPress, theme }: { dir: 
 
 /** Very subtle breathing glow behind the yantra — opacity 0.12↔0.22 over 4s,
     transform/opacity only (native driver), pointerEvents none. */
-function BreathGlow({ size, color }: { size: number; color: string }) {
+function BreathGlow({ size, anchor, color, reduced }: { size: number; anchor: number; color: string; reduced: boolean }) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduced) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(a, { toValue: 1, duration: 4000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(a, { toValue: 0, duration: 4000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(a, { toValue: 1, duration: 4000, easing: Easing.inOut(Easing.ease), useNativeDriver: true, isInteraction: false }),
+        Animated.timing(a, { toValue: 0, duration: 4000, easing: Easing.inOut(Easing.ease), useNativeDriver: true, isInteraction: false }),
       ])
     );
     loop.start();
     return () => loop.stop();
-  }, [a]);
-  const opacity = a.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.22] });
-  const scale = a.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
+  }, [a, reduced]);
+  const opacity = reduced ? 0.17 : a.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.22] });
+  const scale = reduced ? 1 : a.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
   return (
     <Animated.View
       pointerEvents="none"
-      style={{ position: 'absolute', left: -(size - 64) / 2, top: -(size - 64) / 2, width: size, height: size, opacity, transform: [{ scale }] }}
+      style={{ position: 'absolute', left: -(size - anchor) / 2, top: -(size - anchor) / 2, width: size, height: size, opacity, transform: [{ scale }] }}
     >
       <Svg width={size} height={size}>
         <Defs>
@@ -455,43 +433,42 @@ function BreathGlow({ size, color }: { size: number; color: string }) {
   );
 }
 
-/** One row of the 8-period table — memoized with primitive/stable props so the
-    15s clock tick re-renders ONLY the active row (its `pct` prop changes).
-    Left accent strip = nature at a glance; past rows fade to 45%. */
+/** Memoized rows keep live progress updates local to the active period. */
 const PeriodRow = React.memo(function PeriodRow({
-  idx, name, time, tag, accent, isActive, isPast, pct, theme, lang,
+  idx, name, time, tag, tone, isActive, isPast, pct, theme, lang,
 }: {
-  idx: number; name: string; time: string; tag: string; accent: string;
+  idx: number; name: string; time: string; tag: string; tone: ColorKey;
   isActive: boolean; isPast: boolean; pct: number; theme: Theme; lang: Lang;
 }) {
+  const palette = choghadiyaPalette(theme);
+  const accent = palette[tone];
+  const tint = palette.tint[tone];
+  const strong = lang === 'hi' ? fonts.devanagariBold : fonts.interSemi;
   return (
     <View
       style={[
         styles.row,
         {
-          // keep the SAME background for all rows — only the border highlights the active one (no inner fill/shadow)
-          backgroundColor: theme.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(176,115,22,0.04)',
-          borderColor: isActive ? accent : (theme.isDark ? 'rgba(238,203,122,0.18)' : 'rgba(176,115,22,0.18)'),
-          borderWidth: isActive ? 1.5 : 1,
-          opacity: isPast ? 0.45 : 1,
+          backgroundColor: isActive ? palette.tint.gold : isPast ? palette.inset : palette.tile,
+          borderColor: isActive ? accent : palette.line,
         },
       ]}
     >
       {/* 4px left-edge strip in the period's accent — nature readable without reading */}
       <View style={[styles.rowEdge, { backgroundColor: accent }]} pointerEvents="none" />
-      <View style={[styles.num, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(176,115,22,0.12)' }]}>
-        <Text style={[styles.numText, { color: theme.isDark ? '#cccccc' : theme.textMuted }]}>{idx + 1}</Text>
+      <View style={[styles.num, { backgroundColor: palette.tint.gold }]}>
+        <Text style={[styles.numText, { color: palette.gold }]}>{idx + 1}</Text>
       </View>
-      <View style={[styles.rowIcon, { backgroundColor: accent + '26' }]}>
+      <View style={[styles.rowIcon, { backgroundColor: tint }]}>
         <ChoghadiyaSymbol name={name} color={accent} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.rowName, { color: theme.isDark ? '#ffffff' : theme.text }]} numberOfLines={1}>
+        <Text style={[styles.rowName, { color: palette.text, fontFamily: strong }]}>
           {aPeriod(name, lang).toUpperCase()}{isActive ? (lang === 'hi' ? ' (वर्तमान)' : ' (VARTMAN)') : ''}
         </Text>
-        <Text style={[styles.rowTime, { color: theme.isDark ? '#999999' : theme.textMuted }]}>{time}</Text>
+        <Text style={[styles.rowTime, { color: palette.textSoft }]}>{keepTimeTogether(time)}</Text>
       </View>
-      <Text style={[styles.rowTag, { color: accent }]}>{tag}</Text>
+      <Text style={[styles.rowTag, { color: accent, backgroundColor: tint, fontFamily: strong }]}>{tag}</Text>
       {/* live progress along the bottom edge of the running period (same fraction as the hero bar) */}
       {isActive && (
         <View style={[styles.rowFill, { backgroundColor: accent, width: `${Math.min(100, Math.max(0, pct))}%` }]} pointerEvents="none" />
@@ -502,61 +479,39 @@ const PeriodRow = React.memo(function PeriodRow({
 
 /** Upcoming auspicious card — memoized so the 15s tick doesn't re-render the grid. */
 const UpcomingCard = React.memo(function UpcomingCard({ name, time, theme, lang }: { name: string; time: string; theme: Theme; lang: Lang }) {
-  const isAmrit = name === 'Amrit';
-  // all-side gradient border — gold by default, green-gold for the
-  // most-auspicious Amrit card. Matches the app's premium gold cards.
-  const borderColors = isAmrit
-    ? (['#bdf0bd', '#32cd32', '#1f7a35', '#7ee07e'] as const)
-    : (['#fce8a8', '#e9b850', '#a17613', '#f6d27a'] as const);
+  const palette = choghadiyaPalette(theme);
+  const tone = name === 'Amrit' ? 'green' : name === 'Labh' ? 'blue' : 'gold';
+  const accent = palette[tone];
+  const strong = lang === 'hi' ? fonts.devanagariBold : fonts.interSemi;
   return (
-    <LinearGradient colors={borderColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.upBorder}>
-      <LinearGradient
-        colors={theme.isDark ? ['rgba(36,28,12,0.85)', 'rgba(8,6,3,0.96)'] : ['#fffdf7', '#fff6e6']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={styles.upInner}
-      >
-        {/* gold medallion icon */}
-        <LinearGradient
-          colors={isAmrit ? ['rgba(50,205,50,0.22)', 'rgba(50,205,50,0.05)'] : ['rgba(252,232,168,0.26)', 'rgba(238,203,122,0.06)']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={[styles.upIcon, { borderColor: isAmrit ? 'rgba(50,205,50,0.5)' : 'rgba(238,203,122,0.5)' }]}
-        >
-          <ChoghadiyaSymbol name={name} color={isAmrit ? '#5fe07f' : theme.goldText} size={19} />
-        </LinearGradient>
-
-        <Text style={[styles.upName, { color: isAmrit ? '#7be89a' : theme.goldText }]}>{aPeriod(name, lang).toUpperCase()}</Text>
-
-        {/* tiny gold divider under the name */}
-        <LinearGradient
-          colors={['transparent', isAmrit ? 'rgba(50,205,50,0.7)' : theme.goldText, 'transparent']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.upDivider}
-        />
-
-        <Text
-          style={[styles.upTime, { color: theme.isDark ? '#e7d8b4' : theme.textMuted }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.75}
-        >
-          {time}
-        </Text>
-
-        <Text style={[styles.upBlurb, { color: theme.green }]}>{lang === 'hi' ? (aBlurb(name, lang) || 'शुभ') : (UPCOMING_BLURB[name] || 'AUSPICIOUS')}</Text>
-      </LinearGradient>
+    <LinearGradient colors={palette.action} start={{ x: 0, y: 0 }} end={{ x: 0.85, y: 1 }}
+      style={[styles.upCard, { backgroundColor: palette.tile, borderColor: palette.line }]}>
+      <View style={[styles.upIcon, { backgroundColor: palette.tint[tone], borderColor: accent + '72' }]}>
+        <ChoghadiyaSymbol name={name} color={accent} size={21} />
+      </View>
+      <Text style={[styles.upName, { color: accent, fontFamily: strong }]}>{aPeriod(name, lang).toUpperCase()}</Text>
+      <Text style={[styles.upTime, { color: palette.text }]}>{keepTimeTogether(time)}</Text>
+      <Text style={[styles.upBlurb, { color: palette.textSoft, fontFamily: lang === 'hi' ? fonts.devanagari : fonts.inter }]}>{lang === 'hi' ? (aBlurb(name, lang) || 'शुभ') : (UPCOMING_BLURB[name] || 'AUSPICIOUS')}</Text>
     </LinearGradient>
   );
 });
 
 export function ChoghadiyaScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const palette = choghadiyaPalette(theme);
+  const reduced = useReducedMotion();
+  const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const cg = useScreen('choghadiya'); // admin-managed content
   const tr = useT();
   const { lang } = useLang();
+  const hi = lang === 'hi';
+  const adminSubtitle = cg.t('subtitle').trim();
+  const subtitle = adminSubtitle && /[\u0904-\u0939]/.test(adminSubtitle) === hi ? adminSubtitle : tr('cg.subtitle');
+  const titleFont = hi ? fonts.devanagariBold : fonts.cinzelSemi;
+  const bodyFont = hi ? fonts.devanagari : fonts.inter;
+  const labelFont = hi ? fonts.devanagariBold : fonts.interSemi;
+  const yantraSize = width < 365 ? 48 : 62;
   const openMenu = () => openAppDrawer();
 
   // coarse clock — only drives which period is "active" (boundaries are ~100min
@@ -645,21 +600,25 @@ export function ChoghadiyaScreen({ navigation }: any) {
   const highlight: Period = active ?? dayList.find((p) => p.meta.nature === 'good') ?? periods[0];
   const hAccent = accentFor(theme, highlight.meta.color);
 
-  // AI special message — current period ke hisaab se (time ke saath badalta hai)
-  const [aiMsg, setAiMsg] = useState<string | null>(null);
+  const messagePeriod = isToday && active && sun ? active.name : null;
+  const messageQuality = active?.meta.nature;
+  const messageKey = messagePeriod ? `${lang}|${active?.start.getTime()}|${messagePeriod}` : null;
+  const [aiMsg, setAiMsg] = useState<{ key: string; text: string } | null>(null);
   useEffect(() => {
-    let on = true;
-    setAiMsg(null);
+    if (!messageKey || !messagePeriod) return;
+    let current = true;
     (async () => {
-      const b = await birthFromProfile().catch(() => null);
-      if (!b) return; // birth details nahi → static desc dikhega
+      const birth = await birthFromProfile().catch(() => null);
+      if (!current || !birth) return;
       try {
-        const r = await getChoghadiyaMessage({ ...b, period: highlight.name, quality: highlight.meta.nature });
-        if (on) setAiMsg(r.message);
-      } catch (_) { /* AI optional */ }
+        const result = await getChoghadiyaMessage({ ...birth, period: messagePeriod, quality: messageQuality });
+        const text = typeof result.message === 'string' ? result.message.trim() : '';
+        // Older servers can still return the technical message with bracketed explanations.
+        if (current && text && !/[()[\]（）［］]/u.test(text)) setAiMsg({ key: messageKey, text });
+      } catch (_) { /* Use the period's local guidance when the request fails. */ }
     })();
-    return () => { on = false; };
-  }, [highlight.name, isToday]);
+    return () => { current = false; };
+  }, [messageKey, messagePeriod, messageQuality]);
 
   // upcoming — next 3 good from now (today) or from day start (other dates)
   const upcoming = useMemo(() => {
@@ -698,10 +657,13 @@ export function ChoghadiyaScreen({ navigation }: any) {
   const goNext = useCallback(() => { hTap(); setSelectedDate((d) => stripTime(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))); }, []);
 
   // entrance — light fade+rise on the header + active card only (first paint stays instant)
-  const enter = useRef(new Animated.Value(0)).current;
+  const enter = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
-    Animated.timing(enter, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [enter]);
+    if (reduced) { enter.setValue(1); return; }
+    const animation = Animated.timing(enter, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false });
+    animation.start();
+    return () => animation.stop();
+  }, [enter, reduced]);
   const rise = (start: number) => ({
     opacity: enter.interpolate({ inputRange: [start, Math.min(1, start + 0.45)], outputRange: [0, 1], extrapolate: 'clamp' as const }),
     transform: [{ translateY: enter.interpolate({ inputRange: [start, Math.min(1, start + 0.45)], outputRange: [18, 0], extrapolate: 'clamp' as const }) }],
@@ -737,62 +699,59 @@ export function ChoghadiyaScreen({ navigation }: any) {
     hSuccess();
   };
 
-  const goldDim = theme.goldDim;
-
   return (
     <Screen header={<BrandHeader onMenu={openMenu} onBell={() => navigation.navigate('Notifications')} />}>
 
       {/* cg-header: ornament ✦ CHOGHADIYA ✦ ornament + subtitle + date pill.
           rise() entrance — every surface inside is opaque (Android hardware-layer
           white-composite bug with translucent fills in animated wrappers). */}
-      <Animated.View style={[styles.cgHeader, rise(0)]}>
+      <Animated.View style={[styles.cgHeader, rise(0), { borderColor: palette.line, backgroundColor: palette.panel }]}>
+        <LinearGradient colors={palette.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
         <View style={styles.cgTitle}>
-          <TitleOrnament color={theme.gold2} />
-          <Sparkle color={theme.goldText} size={13} />
-          <GradientText style={styles.cgTitleText}>{lang === 'hi' ? 'चौघड़िया' : 'CHOGHADIYA'}</GradientText>
-          <Sparkle color={theme.goldText} size={13} />
-          <TitleOrnament color={theme.gold2} flip />
+          <TitleOrnament color={palette.gold} />
+          <Text accessibilityRole="header" style={[styles.cgTitleText, { color: palette.text, fontFamily: titleFont }]}>{lang === 'hi' ? 'चौघड़िया' : 'CHOGHADIYA'}</Text>
+          <TitleOrnament color={palette.gold} flip />
         </View>
-        <Text style={[styles.subtitle, { color: theme.isDark ? '#aaaaaa' : theme.textMuted }]}>{cg.t('subtitle', lang === 'hi' ? 'आज के शुभ व अशुभ समय जानें' : "Know Today's Auspicious & Inauspicious Timings")}</Text>
+        <Text style={[styles.subtitle, { color: palette.text, fontFamily: labelFont }]}>{subtitle}</Text>
 
         {/* Drik-style date row: ‹ › hop one day (the common planning move), the pill opens
             the calendar for far dates, and today itself needs no navigation at all. */}
         <View style={styles.dateRow}>
-          <DateArrow dir="left" onPress={goPrev} theme={theme} />
+          <DateArrow dir="left" onPress={goPrev} theme={theme} lang={lang} reduced={reduced} />
 
           <Pressable
             onPress={() => { hTap(); setCalOpen(true); }}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: calOpen }}
+            accessibilityHint={hi ? 'कैलेंडर खोलें' : 'Opens the calendar'}
             style={({ pressed }) => [
               styles.datePill,
               {
-                // opaque fills — inside the rise() wrapper
-                backgroundColor: calOpen
-                  ? (theme.isDark ? '#2b2516' : '#fcf6e7')
-                  : theme.isDark ? '#141414' : '#f9f4ec',
-                borderColor: calOpen ? 'rgba(238,203,122,0.6)' : 'rgba(238,203,122,0.25)',
+                backgroundColor: calOpen || pressed ? palette.inset : palette.tile,
+                borderColor: calOpen ? palette.gold : palette.line,
               },
-              pressed && { transform: [{ scale: 0.97 }] },
             ]}
           >
-            <CalendarIcon color={theme.goldText} size={14} />
-            <Text style={[styles.dateText, { color: theme.isDark ? '#eeeeee' : theme.text }]}>
+            <CalendarIcon color={palette.gold} size={16} />
+            <Text style={[styles.dateText, { color: palette.text, fontFamily: labelFont }]}>
               {isToday ? (lang === 'hi' ? 'आज · ' : 'Today · ') : ''}{lang === 'hi' ? aDateHi(selectedDate) : fmtDate(selectedDate)}
             </Text>
             <View style={{ transform: [{ rotate: calOpen ? '180deg' : '0deg' }] }}>
-              <Chev color={theme.goldText} />
+              <Chev color={palette.gold} />
             </View>
           </Pressable>
 
-          <DateArrow dir="right" onPress={goNext} theme={theme} />
+          <DateArrow dir="right" onPress={goNext} theme={theme} lang={lang} reduced={reduced} />
         </View>
 
         {/* one tap back to the live view when browsing another date */}
         {!isToday && (
           <Pressable
             onPress={() => { hTap(); setSelectedDate(stripTime(new Date())); }}
-            style={({ pressed }) => [styles.todayChip, { borderColor: theme.gold2 + '66', backgroundColor: theme.isDark ? '#1c160a' : '#fcf4e5' }, pressed && { transform: [{ scale: 0.95 }] }]}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.todayChip, { borderColor: palette.line, backgroundColor: pressed ? palette.inset : palette.tile }]}
           >
-            <Text style={[styles.todayChipText, { color: theme.goldText }]}>{lang === 'hi' ? '↩ आज पर लौटें' : '↩ Back to Today'}</Text>
+            <Text style={[styles.todayChipText, { color: palette.gold, fontFamily: labelFont }]}>{lang === 'hi' ? '↩ आज पर लौटें' : '↩ Back to Today'}</Text>
           </Pressable>
         )}
       </Animated.View>
@@ -805,55 +764,34 @@ export function ChoghadiyaScreen({ navigation }: any) {
           styles.activeCard,
           rise(0.18),
           {
-            backgroundColor: theme.isDark ? '#020204' : '#ffffff',
-            borderColor: theme.isDark ? 'rgba(238,203,122,0.42)' : theme.cardBorder,
+            backgroundColor: palette.panel,
+            borderColor: palette.gold + '55',
           },
         ]}
       >
-        {theme.isDark && (
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Svg width="100%" height="100%">
-              <Defs>
-                <RadialGradient id="acGlow" cx="28%" cy="50%" r="65%">
-                  <Stop offset="0%" stopColor="#dcb450" stopOpacity={0.18} />
-                  <Stop offset="100%" stopColor="#dcb450" stopOpacity={0} />
-                </RadialGradient>
-              </Defs>
-              <Circle cx="28%" cy="50%" r="70%" fill="url(#acGlow)" />
-            </Svg>
-          </View>
-        )}
-        <LinearGradient
-          pointerEvents="none"
-          colors={theme.isDark ? ['transparent', 'rgba(252,232,168,0.72)', 'transparent'] : ['transparent', 'rgba(95,56,8,0.28)', 'transparent']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.activeTopLine}
-        />
+        <LinearGradient pointerEvents="none" colors={palette.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {/* web ≤480 grid: label top-left, timer right, yantra | name+time below */}
-        <View style={styles.activeBody}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={styles.activeLabelRow}>
-              <LiveDot color={hAccent} />
-              <Text style={[styles.activeLabel, { color: goldDim }]}>{isToday && active ? tr('cg.currentlyActive', 'CURRENTLY ACTIVE') : tr('cg.dayBegins', 'DAY BEGINS WITH')}</Text>
-            </View>
+        <View style={[styles.activeLabelRow, { backgroundColor: palette.tint[highlight.meta.color] }]}>
+          <LiveDot color={hAccent} reduced={reduced || !active} />
+          <Text style={[styles.activeLabel, { color: hAccent, fontFamily: labelFont }]}>{isToday && active ? tr('cg.currentlyActive', 'CURRENTLY ACTIVE') : tr('cg.dayBegins', 'DAY BEGINS WITH')}</Text>
+        </View>
+        <View style={[styles.activeBody, fontScale > 1.4 && styles.activeBodyStacked]}>
+          <View style={styles.activeContent}>
             <View style={styles.activeRow}>
-              <View style={{ width: 64, height: 64 }}>
-                {/* subtle breathing halo behind the yantra (0.12↔0.22, 4s) */}
-                <BreathGlow size={120} color={theme.isDark ? '#e9b850' : '#f0b429'} />
-                <View style={[styles.yantraWrap, { backgroundColor: theme.isDark ? 'transparent' : '#ffffff', borderColor: theme.isDark ? 'transparent' : theme.cardBorder, borderWidth: theme.isDark ? 0 : 1 }]}>
-                  <YantraGlow size={90} dark={theme.isDark} />
-                  <YantraArt size={62} dark={theme.isDark} />
+              <View style={{ width: yantraSize, height: yantraSize }}>
+                <BreathGlow size={yantraSize + 38} anchor={yantraSize} color={palette.gold} reduced={reduced} />
+                <View style={[styles.yantraWrap, { backgroundColor: palette.tint.gold, borderColor: palette.gold + '70' }]}>
+                  <YantraArt size={yantraSize - 4} dark={theme.isDark} />
                 </View>
               </View>
               <View style={styles.activeInfo}>
                 <View style={styles.activeNameRow}>
-                  <Text style={[styles.activeName, { color: hAccent, textShadowColor: hAccent, textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 } }]}>{aPeriod(highlight.name, lang).toUpperCase()}</Text>
-                  <CheckIcon color={hAccent} />
+                  <Text style={[styles.activeName, { color: hAccent, fontFamily: labelFont }]}>{aPeriod(highlight.name, lang).toUpperCase()}</Text>
+                  <CheckIcon color={hAccent} size={14} />
                 </View>
-                <View style={[styles.timeRow, { backgroundColor: theme.isDark ? '#010102' : '#f4f1ee' }]}>
-                  <ClockIcon color={theme.goldText} size={12} />
-                  <Text style={[styles.activeTime, { color: theme.goldText }]}>{fmtTime(highlight.start)} - {fmtTime(highlight.end)}</Text>
+                <View style={[styles.timeRow, { backgroundColor: palette.tile, borderColor: palette.line }]}>
+                  <ClockIcon color={palette.gold} size={12} />
+                  <Text style={[styles.activeTime, { color: palette.text }]}>{keepTimeTogether(`${fmtTime(highlight.start)} - ${fmtTime(highlight.end)}`)}</Text>
                 </View>
               </View>
             </View>
@@ -862,27 +800,22 @@ export function ChoghadiyaScreen({ navigation }: any) {
             active={isToday ? active : undefined}
             durMin={durMin}
             accent={hAccent}
-            track={theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(95,56,8,0.18)'}
-            textColor={theme.text}
-            mutedColor={theme.textMuted}
+            track={hAccent + '30'}
+            textColor={palette.text}
+            mutedColor={palette.textMuted}
           />
         </View>
         {/* live progress — how far through the current period we are (15s tick) */}
         {isToday && !!active && (
-          <View style={[styles.heroTrack, { backgroundColor: theme.isDark ? '#1f1b12' : '#efe7d8' }]}>
-            <LinearGradient
-              colors={theme.buttonGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.heroFill, { width: `${progressPct}%` }]}
-            />
+          <View style={[styles.heroTrack, { backgroundColor: hAccent + '25' }]}>
+            <View style={[styles.heroFill, { width: `${progressPct}%`, backgroundColor: hAccent }]} />
           </View>
         )}
         {/* inauspicious right now → answer the #1 question: when is the next good window? */}
         {isToday && !!active && active.meta.nature === 'bad' && !!nextGood && (
-          <View style={styles.nextGoodRow}>
-            <Sparkle color={theme.isDark ? '#7be89a' : theme.green} size={11} />
-            <Text style={[styles.nextGoodText, { color: theme.isDark ? '#7be89a' : theme.green }]} numberOfLines={1}>
+          <View style={[styles.nextGoodRow, { backgroundColor: palette.tint.gold }]}>
+            <Sparkle color={palette.gold} size={13} />
+            <Text style={[styles.nextGoodText, { color: palette.gold, fontFamily: labelFont }]}>
               {lang === 'hi'
                 ? `अगला शुभ समय: ${aPeriod(nextGood.name, lang)} · ${fmtTime(nextGood.start)}`
                 : `Next auspicious: ${aPeriod(nextGood.name, lang)} · ${fmtTime(nextGood.start)}`}
@@ -890,7 +823,7 @@ export function ChoghadiyaScreen({ navigation }: any) {
           </View>
         )}
         {/* description — separated by a soft gold rule (web ≤480 layout) */}
-        <Text style={[styles.activeDesc, { color: theme.isDark ? '#b8b8b8' : theme.textSoft, borderTopColor: 'rgba(238,203,122,0.28)' }]}>
+        <Text style={[styles.activeDesc, { color: palette.textSoft, borderTopColor: palette.line, fontFamily: bodyFont }]}>
           {aPeriodDesc(highlight.name, lang) || highlight.meta.desc}
         </Text>
       </Animated.View>
@@ -898,23 +831,24 @@ export function ChoghadiyaScreen({ navigation }: any) {
       {/* AI Muhurat Finder — best window for the user's activity */}
       <Pressable
         onPress={() => { hTap(); setMuhuratOpen(true); }}
-        style={({ pressed }) => [pressed && { transform: [{ scale: 0.99 }] }]}
+        accessibilityRole="button"
+        style={({ pressed }) => [pressed && { opacity: 0.86 }]}
       >
         <LinearGradient
-          colors={theme.isDark ? ['rgba(238,203,122,0.18)', 'rgba(20,15,6,0.5)'] : ['#fdf2d4', '#fffaf0']}
+          colors={palette.action}
           start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={[styles.muhuratCta, { borderColor: theme.isDark ? 'rgba(238,203,122,0.4)' : theme.cardBorder }]}
+          style={[styles.muhuratCta, { borderColor: palette.line }]}
         >
-          <View style={[styles.muhuratIcon, { borderColor: theme.isDark ? 'rgba(238,203,122,0.55)' : theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.4)' : '#ffffff' }]}>
-            <Sparkle color={theme.goldText} size={18} />
+          <View style={[styles.muhuratIcon, { borderColor: palette.purple + '70', backgroundColor: palette.tint.purple }]}>
+            <Sparkle color={palette.purple} size={22} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <GradientText style={styles.muhuratTitle}>{lang === 'hi' ? 'शुभ मुहूर्त खोजें' : 'Find Your Muhurat'}</GradientText>
-            <Text style={[styles.muhuratSub, { color: theme.isDark ? '#b8b8b8' : theme.textSoft }]} numberOfLines={2}>
+            <Text style={[styles.muhuratTitle, { color: palette.text, fontFamily: titleFont }]}>{lang === 'hi' ? 'शुभ मुहूर्त खोजें' : 'Find Your Muhurat'}</Text>
+            <Text style={[styles.muhuratSub, { color: palette.textSoft, fontFamily: bodyFont }]}>
               {lang === 'hi' ? 'अपने काम के लिए आज का सबसे शुभ समय जानें' : "Find today's best auspicious time for your work"}
             </Text>
           </View>
-          <Chev color={theme.goldText} dir="right" size={16} />
+          <Chev color={palette.gold} dir="right" size={18} />
         </LinearGradient>
       </Pressable>
 
@@ -930,30 +864,32 @@ export function ChoghadiyaScreen({ navigation }: any) {
         style={[
           styles.listCard,
           {
-            backgroundColor: theme.isDark ? 'rgba(0,0,0,0.88)' : '#ffffff',
-            borderColor: theme.isDark ? 'rgba(238,203,122,0.34)' : 'rgba(176,115,22,0.28)',
+            backgroundColor: palette.panel,
+            borderColor: palette.line,
           },
         ]}
       >
         {/* ☀️ दिन | 🌙 रात — full 24-hour choghadiya, 8 periods per phase */}
-        <View style={[styles.phaseWrap, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
+        <View accessibilityRole="tablist" style={[styles.phaseWrap, { borderColor: palette.line, backgroundColor: palette.inset }]}>
           {([['day', lang === 'hi' ? 'दिन' : 'Day'], ['night', lang === 'hi' ? 'रात' : 'Night']] as ['day' | 'night', string][]).map(([key, label]) => {
             const on = phaseTab === key;
             const live = livePhase === key; // this side holds the period running RIGHT NOW
-            const ink = on ? theme.goldInk : theme.textMuted;
+            const day = key === 'day';
+            const ink = on ? choghadiyaButtonInk : palette.text;
             return (
-              <Pressable key={key} onPress={() => { hTap(); setPhaseTab(key); }} style={styles.phaseBtn}>
-                {on && <LinearGradient colors={theme.buttonGradient} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />}
+              <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => { hTap(); setPhaseTab(key); }}
+                style={[styles.phaseBtn, { backgroundColor: palette.tile }]}>
+                {on && <LinearGradient colors={palette.button} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />}
                 <View style={styles.phaseLabelRow}>
-                  {key === 'day' ? <SunGlyph color={ink} /> : <MoonGlyph color={ink} />}
-                  <Text style={[styles.phaseBtnText, { color: ink }]}>{label}</Text>
-                  {live && <View style={[styles.phaseLiveDot, { backgroundColor: on ? theme.goldInk : theme.green }]} />}
+                  {day ? <SunGlyph color={on ? ink : palette.gold} /> : <MoonGlyph color={on ? ink : palette.purple} />}
+                  <Text style={[styles.phaseBtnText, { color: ink, fontFamily: labelFont }]}>{label}</Text>
+                  {live && <View style={[styles.phaseLiveDot, { backgroundColor: on ? ink : palette.green }]} />}
                 </View>
               </Pressable>
             );
           })}
         </View>
-        <Text style={[styles.phaseHint, { color: theme.textMuted }]}>
+        <Text style={[styles.phaseHint, { color: palette.textSoft, fontFamily: bodyFont }]}>
           {phaseTab === 'day'
             ? (lang === 'hi' ? 'सूर्योदय से सूर्यास्त तक' : 'Sunrise to sunset')
             : (lang === 'hi' ? 'सूर्यास्त से अगले सूर्योदय तक' : 'Sunset to next sunrise')}
@@ -966,7 +902,7 @@ export function ChoghadiyaScreen({ navigation }: any) {
               name={p.name}
               time={`${fmtTime(p.start)} - ${fmtTime(p.end)}`}
               tag={aTag(p.meta.tag, lang)}
-              accent={accentFor(theme, p.meta.color)}
+              tone={p.meta.color}
               isActive={active === p}
               isPast={isToday && p.end.getTime() <= now.getTime()}
               pct={active === p ? progressPct : 0}
@@ -976,9 +912,9 @@ export function ChoghadiyaScreen({ navigation }: any) {
           ))}
         </View>
         {/* location line (web .cg-location) */}
-        <View style={styles.locationRow}>
-          <PinIcon color={theme.isDark ? '#777777' : theme.textMuted} />
-          <Text style={[styles.locationText, { color: theme.isDark ? '#777777' : theme.textMuted }]}>
+        <View style={[styles.locationRow, { borderTopColor: palette.line }]}>
+          <PinIcon color={palette.gold} size={15} />
+          <Text style={[styles.locationText, { color: palette.textSoft, fontFamily: bodyFont }]}>
             {sun
               ? `${lang === 'hi' ? 'वास्तविक सूर्योदय/सूर्यास्त' : 'Real sunrise/sunset'} · ${placeName}`
               : `${lang === 'hi' ? 'आपके स्थान के अनुसार समय' : 'Timings based on your location'} (${placeName})`}
@@ -994,7 +930,7 @@ export function ChoghadiyaScreen({ navigation }: any) {
       <Deferred delay={160}>
         <ChoghadiyaSpecialMessage
           activeName={aPeriod(highlight.name, lang)}
-          desc={aiMsg || aPeriodDesc(highlight.name, lang) || highlight.meta.desc}
+          desc={(aiMsg?.key === messageKey ? aiMsg.text : null) || aPeriodDesc(highlight.name, lang) || highlight.meta.desc}
           timeRange={lang === 'hi'
             ? `${fmtTime(highlight.start)} से ${fmtTime(highlight.end)} तक`
             : `${fmtTime(highlight.start)} to ${fmtTime(highlight.end)}`}
@@ -1025,51 +961,52 @@ export function ChoghadiyaScreen({ navigation }: any) {
         initial={selectedDate}
         onConfirm={confirmDate}
         onClose={() => setCalOpen(false)}
+        reduced={reduced}
       />
 
       {/* Muhurat Finder bottom-sheet */}
-      <Modal visible={muhuratOpen} transparent animationType="slide" onRequestClose={() => setMuhuratOpen(false)}>
+      <Modal visible={muhuratOpen} transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={() => setMuhuratOpen(false)}>
         <Pressable style={mh.backdrop} onPress={() => setMuhuratOpen(false)}>
-          <Pressable style={[mh.sheet, { backgroundColor: theme.isDark ? '#0b0913' : '#fffdf6', borderColor: 'rgba(238,203,122,0.45)', paddingBottom: insets.bottom + 24 }]} onPress={(e) => e.stopPropagation()}>
-            <View style={mh.handle} />
+          <Pressable style={[mh.sheet, { backgroundColor: palette.panel, borderColor: palette.line }]} onPress={(e) => e.stopPropagation()}>
+            <View style={[mh.handle, { backgroundColor: palette.line }]} />
+            <ScrollView bounces={false} contentContainerStyle={[mh.sheetContent, { paddingBottom: insets.bottom + 18 }]}>
             <View style={mh.headRow}>
-              <Sparkle color={theme.goldText} size={17} />
-              <GradientText style={mh.title}>{lang === 'hi' ? 'शुभ मुहूर्त खोजें' : 'Find Your Muhurat'}</GradientText>
+              <Sparkle color={palette.purple} size={18} />
+              <Text accessibilityRole="header" style={[mh.title, { color: palette.text, fontFamily: titleFont }]}>{lang === 'hi' ? 'शुभ मुहूर्त खोजें' : 'Find Your Muhurat'}</Text>
             </View>
-            <Text style={[mh.sub, { color: theme.textMuted }]}>{lang === 'hi' ? 'काम चुनें — आज के चौघड़िया से सबसे अच्छा समय बताएँगे' : "Pick a task — we'll suggest today's best window from the Choghadiya"}</Text>
+            <Text style={[mh.sub, { color: palette.textSoft, fontFamily: bodyFont }]}>{lang === 'hi' ? 'काम चुनें — आज के चौघड़िया से सबसे अच्छा समय बताएँगे' : "Pick a task — we'll suggest today's best window from the Choghadiya"}</Text>
 
             <View style={mh.chips}>
               {MUHURAT_ACTIVITIES.map((a) => {
                 const label = lang === 'hi' ? a.hi : a.en;
                 const on = muhuratResult?.label === label;
                 return (
-                  <Pressable key={a.en} onPress={() => askMuhurat(a.en, label)} disabled={muhuratBusy}
-                    style={({ pressed }) => [mh.chip, { borderColor: on ? theme.goldText : (theme.isDark ? 'rgba(238,203,122,0.3)' : 'rgba(176,115,22,0.28)'), backgroundColor: on ? 'rgba(238,203,122,0.16)' : 'transparent' }, pressed && { transform: [{ scale: 0.96 }] }]}>
-                    <Text style={[mh.chipTxt, { color: theme.isDark ? '#eee' : theme.text }]}>{label}</Text>
+                  <Pressable key={a.en} onPress={() => askMuhurat(a.en, label)} disabled={muhuratBusy} accessibilityRole="button" accessibilityState={{ selected: on, disabled: muhuratBusy }}
+                    style={({ pressed }) => [mh.chip, { borderColor: on ? palette.gold : palette.line, backgroundColor: on || pressed ? palette.tint.gold : palette.tile }]}>
+                    <Text style={[mh.chipTxt, { color: palette.text, fontFamily: labelFont }]}>{label}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
-            {muhuratBusy && <View style={mh.loading}><Text style={[mh.loadingTxt, { color: theme.goldText }]}>{lang === 'hi' ? 'सबसे शुभ समय खोज रहे हैं…' : 'Finding the best window…'}</Text></View>}
+            {muhuratBusy && <View style={mh.loading}><Text accessibilityLiveRegion="polite" style={[mh.loadingTxt, { color: palette.gold, fontFamily: labelFont }]}>{lang === 'hi' ? 'सबसे शुभ समय खोज रहे हैं…' : 'Finding the best window…'}</Text></View>}
 
             {!!muhuratResult && !muhuratBusy && (
-              <LinearGradient colors={['#fce8a8', '#e9b850', '#a17613']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={mh.resultBorder}>
-                <View style={[mh.result, { backgroundColor: theme.isDark ? '#0e0b16' : '#fffdf7' }]}>
-                  <Text style={[mh.resultLabel, { color: theme.textMuted }]}>{(lang === 'hi' ? 'के लिए शुभ समय' : 'BEST TIME FOR').toUpperCase()} · {muhuratResult.label}</Text>
+              <LinearGradient colors={palette.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[mh.result, { borderColor: palette.gold + '55' }]}>
+                  <Text style={[mh.resultLabel, { color: palette.textMuted, fontFamily: labelFont }]}>{(lang === 'hi' ? 'के लिए शुभ समय' : 'BEST TIME FOR').toUpperCase()} · {muhuratResult.label}</Text>
                   <View style={mh.resultNameRow}>
                     {!!muhuratMatched && <ChoghadiyaSymbol name={muhuratMatched.name} color={accentFor(theme, muhuratMatched.meta.color)} size={20} />}
-                    <Text style={[mh.resultName, { color: muhuratMatched ? accentFor(theme, muhuratMatched.meta.color) : theme.goldText }]}>
+                    <Text style={[mh.resultName, { color: muhuratMatched ? accentFor(theme, muhuratMatched.meta.color) : palette.gold, fontFamily: labelFont }]}>
                       {aPeriod(muhuratResult.pick.period, lang).toUpperCase()}
                     </Text>
                   </View>
-                  {!!muhuratMatched && <Text style={[mh.resultTime, { color: theme.text }]}>{fmtTime(muhuratMatched.start)} - {fmtTime(muhuratMatched.end)}</Text>}
-                  <Text style={[mh.resultReason, { color: theme.isDark ? '#cfcfcf' : theme.textSoft }]}>{muhuratResult.pick.reason}</Text>
-                </View>
+                  {!!muhuratMatched && <Text style={[mh.resultTime, { color: palette.text }]}>{keepTimeTogether(`${fmtTime(muhuratMatched.start)} - ${fmtTime(muhuratMatched.end)}`)}</Text>}
+                  <Text style={[mh.resultReason, { color: palette.textSoft, fontFamily: bodyFont }]}>{muhuratResult.pick.reason}</Text>
               </LinearGradient>
             )}
 
-            <Pressable onPress={() => setMuhuratOpen(false)} style={mh.close}><Text style={[mh.closeTxt, { color: theme.textMuted }]}>{lang === 'hi' ? 'बंद करें' : 'Close'}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setMuhuratOpen(false)} style={[mh.close, { borderColor: palette.line, backgroundColor: palette.tile }]}><Text style={[mh.closeTxt, { color: palette.gold, fontFamily: labelFont }]}>{lang === 'hi' ? 'बंद करें' : 'Close'}</Text></Pressable>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -1079,183 +1016,154 @@ export function ChoghadiyaScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  cgHeader: { alignItems: 'center', marginTop: 30, marginBottom: 26 },
-  cgTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  cgTitleText: { fontFamily: fonts.cinzel, fontSize: 23, letterSpacing: 2.5, fontWeight: '700', lineHeight: 28 },
-  subtitle: { textAlign: 'center', fontFamily: fonts.inter, fontSize: 13, marginTop: 12, marginBottom: 16 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dateArrow: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  todayChip: { marginTop: 8, borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6 },
-  todayChipText: { fontFamily: fonts.interSemi, fontSize: 11.5 },
-  datePill: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 30, paddingHorizontal: 16, paddingVertical: 9 },
-  dateText: { fontFamily: fonts.interMed, fontSize: 12 },
+  cgHeader: { alignItems: 'center', marginTop: 12, marginBottom: 15, borderWidth: 1, borderRadius: radii.xl, padding: 13, overflow: 'hidden' },
+  cgTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  cgTitleText: { flexShrink: 1, textAlign: 'center', fontSize: 22, lineHeight: 30 },
+  subtitle: { textAlign: 'center', fontSize: 14, lineHeight: 21, marginTop: 3, marginBottom: 12 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 6 },
+  dateArrow: { width: 44, height: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  todayChip: { marginTop: 8, borderWidth: 1, borderRadius: 12, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6 },
+  todayChipText: { fontSize: 12, lineHeight: 18 },
+  datePill: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderRadius: 13, paddingHorizontal: 6, paddingVertical: 5 },
+  dateText: { flexShrink: 1, textAlign: 'center', fontSize: 12, lineHeight: 18 },
 
   activeCard: {
     borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
-    marginBottom: 24,
+    borderRadius: radii.xl,
+    padding: 13,
+    marginBottom: 15,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.48,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 10,
   },
-  activeTopLine: { position: 'absolute', top: 0, left: '12%', right: '12%', height: 1 },
-  activeBody: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  activeRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4 },
-  yantraWrap: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  activeBody: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  activeBodyStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
+  activeContent: { flex: 1, minWidth: 0 },
+  activeRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  yantraWrap: { flex: 1, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1 },
   activeInfo: { flex: 1, minWidth: 0 },
-  activeLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  activeLabel: { fontFamily: fonts.interSemi, fontSize: 10, letterSpacing: 1.4 },
-  activeNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  activeName: { fontFamily: fonts.interBold, fontSize: 24, lineHeight: 26 },
+  activeLabelRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 7, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 4, marginBottom: 9 },
+  activeLabel: { flexShrink: 1, fontSize: 11, lineHeight: 16 },
+  activeNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 4 },
+  activeName: { flexShrink: 1, fontSize: 22, lineHeight: 28 },
   timeRow: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     borderWidth: 1,
-    borderColor: 'rgba(238,203,122,0.34)',
-    paddingHorizontal: 9,
+    paddingHorizontal: 5,
     paddingVertical: 4,
     borderRadius: 12,
   },
-  activeTime: { fontFamily: fonts.inter, fontSize: 10.5 },
-  ring: { width: 70, height: 70, alignItems: 'center', justifyContent: 'center' },
+  activeTime: { flexShrink: 1, fontFamily: fonts.interSemi, fontSize: 11, lineHeight: 16, fontVariant: ['tabular-nums'] },
+  ring: { width: 70, height: 70, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
   ringLabel: { position: 'absolute', alignItems: 'center' },
-  ringTime: { fontFamily: fonts.interBold, fontSize: 10.5 },
-  ringLeft: { fontFamily: fonts.inter, fontSize: 7.5, letterSpacing: 0.4, marginTop: 2 },
-  activeDesc: { fontFamily: fonts.inter, fontSize: 11, lineHeight: 16.5, marginTop: 12, paddingTop: 12, borderTopWidth: 1 },
+  ringTime: { fontFamily: fonts.interBold, fontSize: 11, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  ringLeft: { fontFamily: fonts.interSemi, fontSize: 8, lineHeight: 11, marginTop: 2, textAlign: 'center' },
+  activeDesc: { fontSize: 13, lineHeight: 20, marginTop: 10, paddingTop: 9, borderTopWidth: 1 },
   // live progress through the current period (hero bar)
   heroTrack: { height: 4, borderRadius: 2, marginTop: 14, overflow: 'hidden' },
   heroFill: { height: 4, borderRadius: 2 },
-  nextGoodRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 9 },
-  nextGoodText: { fontFamily: fonts.interSemi, fontSize: 11.5, flexShrink: 1 },
+  nextGoodRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 9, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 },
+  nextGoodText: { fontSize: 12, lineHeight: 18, flexShrink: 1 },
 
   // gold section header between blocks (Kundli SectionTitle treatment)
-  secTitleWrap: { marginBottom: 14 },
-  secTitleText: { fontFamily: fonts.cinzel, fontSize: 13, letterSpacing: 1.8, textTransform: 'uppercase' },
-  secTitleRule: { height: 1, marginTop: 7 },
+  secTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 9 },
+  sectionMark: { width: 33, height: 33, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  secTitleText: { flex: 1, minWidth: 0, fontSize: 16, lineHeight: 23, textTransform: 'uppercase' },
 
   phaseWrap: { flexDirection: 'row', gap: 4, padding: 4, borderWidth: 1, borderRadius: 12, marginBottom: 6 },
-  phaseBtn: { flex: 1, paddingVertical: 9, alignItems: 'center', justifyContent: 'center', borderRadius: 9, overflow: 'hidden' },
+  phaseBtn: { flex: 1, minHeight: 44, paddingVertical: 5, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', borderRadius: 9, overflow: 'hidden' },
   phaseLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  phaseBtnText: { fontFamily: fonts.interBold, fontSize: 13 },
+  phaseBtnText: { flexShrink: 1, fontSize: 14, lineHeight: 21 },
   phaseLiveDot: { width: 5, height: 5, borderRadius: 2.5 },
-  phaseHint: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', marginBottom: 10 },
+  phaseHint: { fontSize: 12, lineHeight: 18, textAlign: 'center', marginBottom: 9 },
   listCard: {
-    padding: 12,
-    borderRadius: 16,
+    padding: 10,
+    borderRadius: radii.xl,
     borderWidth: 1,
-    marginBottom: 24,
-    shadowColor: '#000',
-    shadowOpacity: 0.26,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
+    marginBottom: 16,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingRight: 10, paddingLeft: 14, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingRight: 7, paddingLeft: 9, borderRadius: 13, borderWidth: 1, overflow: 'hidden' },
   // 4px accent strip on the left edge — nature visible at a glance
-  rowEdge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
+  rowEdge: { position: 'absolute', left: 0, top: 7, bottom: 7, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   // active row's live progress along the bottom edge
   rowFill: { position: 'absolute', left: 0, bottom: 0, height: 3, borderRadius: 1.5, opacity: 0.6 },
-  num: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  numText: { fontFamily: fonts.interBold, fontSize: 10 },
-  rowIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  rowName: { fontFamily: fonts.interSemi, fontSize: 12.5, letterSpacing: 0.3 },
-  rowTime: { fontFamily: fonts.inter, fontSize: 10.5, marginTop: 2, fontVariant: ['tabular-nums'] },
-  rowTag: { fontFamily: fonts.interBold, fontSize: 9, letterSpacing: 0.5, textTransform: 'uppercase' },
-  locationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 16, marginBottom: 4 },
-  locationText: { fontFamily: fonts.inter, fontSize: 10 },
+  num: { minWidth: 18, minHeight: 18, paddingHorizontal: 2, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  numText: { fontFamily: fonts.interSemi, fontSize: 10 },
+  rowIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  rowName: { fontSize: 13, lineHeight: 18 },
+  rowTime: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 18, marginTop: 1, fontVariant: ['tabular-nums'] },
+  rowTag: { flexShrink: 1, maxWidth: '34%', fontSize: 10, lineHeight: 15, textTransform: 'uppercase', textAlign: 'center', borderRadius: 7, paddingHorizontal: 5, paddingVertical: 3, overflow: 'hidden' },
+  locationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 11, paddingTop: 9, borderTopWidth: 1 },
+  locationText: { flexShrink: 1, fontSize: 11.5, lineHeight: 17 },
 
   upGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 8 },
-  /* outer = all-side gold gradient border ring */
-  upBorder: {
-    flexGrow: 1, flexBasis: 100, minWidth: 100,
-    borderRadius: 18, padding: 1.5, overflow: 'hidden',
-    shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,
-  },
-  /* inner = premium dark-gold content area */
-  upInner: {
-    flex: 1, borderRadius: 16.5, alignItems: 'center',
-    paddingTop: 16, paddingHorizontal: 8, paddingBottom: 14,
-  },
+  upCard: { flexGrow: 1, flexBasis: 100, minWidth: 100, borderRadius: 16, borderWidth: 1, padding: 9, gap: 4 },
   upIcon: {
-    width: 44, height: 44, borderRadius: 22, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 10,
+    width: 35, height: 35, borderRadius: 11, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 3,
   },
-  upName: { fontFamily: fonts.interBold, fontSize: 13.5, letterSpacing: 1 },
-  upDivider: { width: 26, height: 1.5, borderRadius: 1, marginTop: 6, marginBottom: 1, opacity: 0.7 },
-  upTime: { fontFamily: fonts.interMed, fontSize: 10, marginTop: 5, alignSelf: 'stretch', textAlign: 'center' },
-  upBlurb: { fontFamily: fonts.interBold, fontSize: 9, letterSpacing: 0.4, textAlign: 'center', marginTop: 7, lineHeight: 13, minHeight: 26 },
+  upName: { fontSize: 15, lineHeight: 21 },
+  upTime: { fontFamily: fonts.interSemi, fontSize: 11, lineHeight: 16, fontVariant: ['tabular-nums'] },
+  upBlurb: { fontSize: 10.5, lineHeight: 16 },
 
   // AI Muhurat Finder CTA
-  muhuratCta: { flexDirection: 'row', alignItems: 'center', gap: 13, borderWidth: 1, borderRadius: 16, paddingVertical: 13, paddingHorizontal: 15, marginBottom: 24 },
-  muhuratIcon: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  muhuratTitle: { fontFamily: fonts.cinzelSemi, fontSize: 15, letterSpacing: 0.4 },
-  muhuratSub: { fontFamily: fonts.inter, fontSize: 11.5, lineHeight: 16, marginTop: 3 },
+  muhuratCta: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 18, padding: 12, marginBottom: 16 },
+  muhuratIcon: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  muhuratTitle: { fontSize: 17, lineHeight: 24 },
+  muhuratSub: { fontSize: 12, lineHeight: 18, marginTop: 2 },
 });
 
 /* Muhurat Finder bottom-sheet styles */
 const mh = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(2,3,10,0.6)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 24 },
-  handle: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: 'rgba(238,203,122,0.4)', marginBottom: 14 },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, paddingTop: 10, maxHeight: '90%', overflow: 'hidden' },
+  sheetContent: { paddingHorizontal: 15 },
+  handle: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, marginBottom: 12 },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  title: { fontFamily: fonts.cinzel, fontSize: 19, letterSpacing: 1 },
-  sub: { fontFamily: fonts.inter, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 17 },
+  title: { flexShrink: 1, fontSize: 19, lineHeight: 26, textAlign: 'center' },
+  sub: { fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 16 },
-  chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9 },
-  chipTxt: { fontFamily: fonts.interSemi, fontSize: 12.5 },
+  chip: { borderWidth: 1, borderRadius: 13, paddingHorizontal: 11, paddingVertical: 6, minHeight: 44, justifyContent: 'center', maxWidth: '100%' },
+  chipTxt: { fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
   loading: { alignItems: 'center', paddingVertical: 18 },
   loadingTxt: { fontFamily: fonts.interSemi, fontSize: 12.5 },
-  resultBorder: { borderRadius: 16, padding: 1.5, marginTop: 16 },
-  result: { borderRadius: 14.5, padding: 14, alignItems: 'center' },
-  resultLabel: { fontFamily: fonts.interSemi, fontSize: 9.5, letterSpacing: 0.8 },
+  result: { borderRadius: 16, padding: 12, alignItems: 'center', borderWidth: 1, marginTop: 14 },
+  resultLabel: { fontSize: 11, lineHeight: 16, textAlign: 'center' },
   resultNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 7 },
-  resultName: { fontFamily: fonts.interBold, fontSize: 21, letterSpacing: 0.5 },
+  resultName: { flexShrink: 1, fontSize: 21, lineHeight: 28, textAlign: 'center' },
   resultTime: { fontFamily: fonts.interSemi, fontSize: 13, marginTop: 4 },
   resultReason: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, textAlign: 'center', marginTop: 9 },
-  close: { alignSelf: 'center', marginTop: 16, paddingVertical: 6 },
-  closeTxt: { fontFamily: fonts.interSemi, fontSize: 13 },
+  close: { alignSelf: 'center', marginTop: 14, minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 13, borderWidth: 1 },
+  closeTxt: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
 });
 
-/* calendar modal styles — web .cg-cal values */
 const cgCal = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(2,3,10,0.66)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  borderRing: { borderRadius: 20, padding: 1, width: 320, maxWidth: '100%' },
-  card: { backgroundColor: '#030308', borderRadius: 19, paddingHorizontal: 14, paddingTop: 16, paddingBottom: 18 },
+  overlay: { flex: 1, backgroundColor: 'rgba(2,3,10,0.66)', alignItems: 'center', justifyContent: 'center', padding: 12 },
+  card: { borderRadius: radii.xl, borderWidth: 1, width: 334, maxWidth: '100%', padding: 11 },
 
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 12 },
-  title: { flex: 1, textAlign: 'center', fontFamily: fonts.cinzel, fontSize: 14, letterSpacing: 1.7, color: '#e6c277', textTransform: 'uppercase' },
+  title: { flex: 1, minWidth: 0, textAlign: 'center', fontFamily: fonts.cinzelSemi, fontSize: 14, lineHeight: 19, textTransform: 'uppercase' },
   navBtn: {
-    width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(238,203,122,0.08)', borderWidth: 1, borderColor: 'rgba(238,203,122,0.35)',
+    width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
 
   dowRow: { flexDirection: 'row', marginBottom: 6 },
-  dow: { flex: 1, textAlign: 'center', fontFamily: fonts.cinzel, fontSize: 9.5, letterSpacing: 1, color: '#b89a5b', paddingVertical: 4 },
+  dow: { flex: 1, textAlign: 'center', fontFamily: fonts.interSemi, fontSize: 9.5, paddingVertical: 4 },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, aspectRatio: 1, padding: 2 },
   day: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: 'transparent' },
-  dayToday: { borderColor: 'rgba(238,203,122,0.55)' },
-  dayText: { fontFamily: fonts.interMed, fontSize: 13, color: '#eeeeee' },
-  dayMuted: { flex: 1, textAlign: 'center', textAlignVertical: 'center', fontFamily: fonts.interMed, fontSize: 13, color: '#555555' },
+  dayText: { fontFamily: fonts.interMed, fontSize: 13 },
+  dayMuted: { flex: 1, textAlign: 'center', textAlignVertical: 'center', fontFamily: fonts.inter, fontSize: 12, opacity: 0.62 },
   daySel: { alignSelf: 'stretch', flex: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  daySelText: { fontFamily: fonts.interBold, fontSize: 13, color: '#2a1c00' },
+  daySelText: { fontFamily: fonts.interBold, fontSize: 13, color: choghadiyaButtonInk },
 
-  foot: { flexDirection: 'row', gap: 8, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(238,203,122,0.15)' },
+  foot: { flexDirection: 'row', gap: 8, marginTop: 11, paddingTop: 10, borderTopWidth: 1 },
   btn: {
-    flex: 1, minHeight: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: 'rgba(238,203,122,0.4)', backgroundColor: 'rgba(0,0,0,0.5)',
+    flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
-  btnText: { fontFamily: fonts.cinzel, fontSize: 11, letterSpacing: 1.3, color: '#e6c277', fontWeight: '700' },
-  btnPrimaryWrap: { flex: 1, borderRadius: 999, overflow: 'hidden' },
-  btnPrimary: { minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
-  btnPrimaryText: { fontFamily: fonts.cinzel, fontSize: 11, letterSpacing: 1.3, color: '#2a1c00', fontWeight: '700' },
+  btnText: { fontSize: 12, lineHeight: 18, textAlign: 'center', padding: 4 },
+  btnPrimaryWrap: { flex: 1, borderRadius: 12, overflow: 'hidden' },
+  btnPrimary: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

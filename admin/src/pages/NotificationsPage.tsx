@@ -21,6 +21,7 @@ import { BilingualFields } from '@/components/BilingualFields'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EmptyState, ErrorState, LoadingPanel } from '@/components/DataState'
 import { PageHeader } from '@/components/PageHeader'
+import { ExportPdfButton } from '@/components/ExportPdfButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/form'
@@ -41,6 +42,8 @@ import {
   type SentFilter,
 } from '@/lib/notificationsPage'
 import { cn, formatDateTime } from '@/lib/utils'
+import { fetchAllNotifications } from '@/lib/reportData'
+import { exportNotificationsReport } from '@/lib/reportBuilders'
 
 function PushPreview({ draft }: { draft: DraftNotification }) {
   const meta = typeMeta(draft.type || 'promo')
@@ -228,6 +231,18 @@ export default function NotificationsPage() {
   const sentOnPage = rows.filter((n) => n.sentAt).length
   const draftsOnPage = rows.filter((n) => !n.sentAt).length
 
+  const notifFiltersLabel = [
+    search ? `search "${search}"` : '',
+    typeFilter,
+    audienceFilter,
+    sentFilter ? `sent: ${sentFilter}` : '',
+  ].filter(Boolean).join(', ')
+
+  const exportNotifications = async () => {
+    const all = await fetchAllNotifications()
+    exportNotificationsReport(all.items, notifFiltersLabel || undefined)
+  }
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     const title = draft.translations?.en.title?.trim() || draft.title?.trim()
@@ -270,10 +285,13 @@ export default function NotificationsPage() {
         title="Notifications"
         description="Send push & in-app messages — predictions, offers, or account updates — to all users or a specific audience."
         action={
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-            <Bell className="size-3.5" />
-            Push + in-app inbox
-          </span>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <ExportPdfButton label="Export PDF" generate={exportNotifications} />
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+              <Bell className="size-3.5" />
+              Push + in-app inbox
+            </span>
+          </div>
         }
       />
 

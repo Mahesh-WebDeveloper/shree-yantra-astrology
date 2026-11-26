@@ -21,6 +21,10 @@ export interface Track {
   sub: string;
   color: TrackColor;
   source: number | string; // bundled asset or direct remote audio URL
+  artworkUrl?: string;
+  credit?: string;
+  artist?: string;
+  category?: 'mantra' | 'spiritual_music' | 'bhajan' | 'aarti' | 'meditation';
   loop?: boolean;          // ambient drones loop (default); long-form audio (chapters/bhajans) => false
 }
 

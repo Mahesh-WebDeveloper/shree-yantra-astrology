@@ -43,7 +43,7 @@ export function RamayanSargaScreen({ navigation, route }: any) {
 
           <View style={{ gap: 14, marginTop: 6 }}>
             {data.shlokas.map((v, i) => (
-              <View key={i} style={[styles.verseCard, { borderColor: theme.isDark ? 'rgba(201,150,46,0.26)' : 'rgba(176,115,22,0.2)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf7' }]}>
+              <View key={i} style={[styles.verseCard, { borderColor: theme.isDark ? 'rgba(201,150,46,0.26)' : 'rgba(176,115,22,0.2)', backgroundColor: theme.cardBg }]}>
                 <View style={styles.verseHead}>
                   <Text style={[styles.verseNo, { color: theme.gold1 }]}>{t('ram.shloka', 'Shloka')} {sargaNo}.{v.shloka}</Text>
                   <LinearGradient colors={['transparent', goldDivider, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.hr} />

@@ -21,6 +21,8 @@ export type WidgetRuntimeConfig = {
 };
 
 let initialized = false;
+let configRequest: Promise<WidgetRuntimeConfig> | null = null;
+let cachedConfig: { value: WidgetRuntimeConfig; expiresAt: number } | null = null;
 
 function assertConfigured() {
   if (!WIDGET_ID || !WIDGET_TOKEN) {
@@ -52,7 +54,13 @@ function accessToken(response: ProviderResponse | undefined, allowMessage = fals
   return null;
 }
 
-export async function initializeMsg91Widget(): Promise<WidgetRuntimeConfig> {
+export function initializeMsg91Widget(): Promise<WidgetRuntimeConfig> {
+  if (cachedConfig && cachedConfig.expiresAt > Date.now()) return Promise.resolve(cachedConfig.value);
+  if (!configRequest) configRequest = fetchWidgetConfig().finally(() => { configRequest = null; });
+  return configRequest;
+}
+
+async function fetchWidgetConfig(): Promise<WidgetRuntimeConfig> {
   assertConfigured();
   if (!initialized) {
     await OTPWidget.initializeWidget(WIDGET_ID, WIDGET_TOKEN);
@@ -63,17 +71,20 @@ export async function initializeMsg91Widget(): Promise<WidgetRuntimeConfig> {
   try {
     const response: any = await OTPWidget.getWidgetProcess();
     const data = response?.data?.data || response?.data || {};
-    if ((response?.status === 'success' || response?.type === 'success') && Number(data.mobileIntegration) !== 1) {
+    const success = isSuccess(response);
+    if (success && Number(data.mobileIntegration) !== 1) {
       throw new Error('MSG91 Mobile Integration is disabled for this OTP widget.');
     }
     const otpLength = Number(data.otpLength);
     const retryTime = Number(data.retryTime);
     const expiryMinutes = Number(data.expiryTime);
-    return {
+    const config = {
       otpLength: otpLength >= 4 && otpLength <= 8 ? otpLength : defaults.otpLength,
       resendAfterSeconds: retryTime >= 10 && retryTime <= 300 ? retryTime : defaults.resendAfterSeconds,
       expirySeconds: expiryMinutes >= 1 && expiryMinutes <= 60 ? expiryMinutes * 60 : defaults.expirySeconds,
     };
+    if (success) cachedConfig = { value: config, expiresAt: Date.now() + 5 * 60 * 1000 };
+    return config;
   } catch (error: any) {
     if (/Mobile Integration is disabled/i.test(String(error?.message || ''))) throw error;
     return defaults;

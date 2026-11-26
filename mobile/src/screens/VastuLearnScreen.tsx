@@ -1,3 +1,4 @@
+import { serviceSurfaces } from '../theme/serviceSurfaces';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -126,7 +127,7 @@ export function VastuLearnScreen({ navigation }: any) {
     return (
       <Page title={l === 'hi' ? 'वास्तु सीखें' : 'Learn Vastu'} onBack={() => { hTap(); navigation.goBack(); }} scrollRef={scrollRef}>
         <View>
-          <LinearGradient colors={theme.isDark ? ['#170f04', '#000000'] : ['#ffffff', '#fff3d6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderColor: theme.cardBorder }]}>
+          <LinearGradient colors={(theme.isDark ? serviceSurfaces.vastu.tint : serviceSurfaces.vastu.lightTint)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderColor: theme.cardBorder }]}>
             <View style={{ flex: 1.25, minWidth: 0 }}>
               <Text style={[styles.eyebrow, { color: theme.gold2 }]}>{l === 'hi' ? 'बिलकुल ज़ीरो से शुरू' : 'Starts from zero'}</Text>
               <GradientText style={styles.heroTitle}>{l === 'hi' ? 'वास्तु को कहानी की तरह सीखें' : 'Learn Vastu Like a Story'}</GradientText>
@@ -188,7 +189,7 @@ export function VastuLearnScreen({ navigation }: any) {
           </View>
         </View>
 
-        <LinearGradient colors={theme.isDark ? ['#170f04', '#000000'] : ['#ffffff', '#fff3d6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.readerHero, { borderColor: theme.cardBorder }]}>
+        <LinearGradient colors={(theme.isDark ? serviceSurfaces.vastu.tint : serviceSurfaces.vastu.lightTint)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.readerHero, { borderColor: theme.cardBorder }]}>
           <View style={styles.readerArt}><VastuArt art={c.art} dark={theme.isDark} width={170} height={128} /></View>
           <View style={styles.readerHeadRow}>
             <View style={[styles.levelChip, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : 'rgba(255,247,224,0.9)' }]}>

@@ -87,7 +87,7 @@ export function RemediesScreen({ navigation }: any) {
           </View>
 
           {!!ex?.summary && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Text style={[styles.summary, { color: theme.text }]}>{ex.summary}</Text>
               <View style={{ marginTop: 12 }}>
                 <SpeakButton text={[ex.summary, ex.gemWhy || '', ex.scriptureNote || '', ex.advice || '']} />
@@ -118,7 +118,7 @@ export function RemediesScreen({ navigation }: any) {
 
           {/* Dosha remedies */}
           {!!(data.remedies?.doshaRemedies || []).length && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'दोष व उनके उपाय' : 'Doshas & their Remedies'}</Text>
               <View style={{ gap: 11, marginTop: 8 }}>
                 {data.remedies.doshaRemedies.map((d) => <DoshaCard key={d.key} d={d} lang={lang} theme={theme} />)}
@@ -128,7 +128,7 @@ export function RemediesScreen({ navigation }: any) {
 
           {/* Navagraha mantras (collapsible) */}
           {!!(data.remedies?.planetMantras || []).length && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.8)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Pressable onPress={() => { hTap(); setShowMantras((s) => !s); }} style={styles.collapseHead}>
                 <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'नवग्रह बीज मंत्र' : 'Navagraha Beej Mantras'}</Text>
                 <Text style={[styles.collapseToggle, { color: theme.gold2 }]}>{showMantras ? (lang === 'hi' ? 'छिपाएँ' : 'Hide') : (lang === 'hi' ? 'देखें' : 'Show')}</Text>

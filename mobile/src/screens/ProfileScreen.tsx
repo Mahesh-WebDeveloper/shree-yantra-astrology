@@ -1,381 +1,367 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Image, Switch } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
+import { useFocusEffect } from '@react-navigation/native';
+import { useReducedMotion } from 'react-native-reanimated';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
-import { Theme, fonts, radii } from '../theme/tokens';
+import { fonts, radii } from '../theme/tokens';
 import { Screen } from '../components/Screen';
-import { Card } from '../components/Card';
 import { BrandHeader } from '../components/BrandHeader';
-import { GradientText } from '../components/GradientText';
 import {
-  UserGlyph, UserLine, CalendarIcon, ClockIcon, MapPinIcon, MailIcon,
+  UserGlyph, CalendarIcon, ClockIcon, MapPinIcon, MailIcon,
   EditIcon, BellLine, CrownIcon, BookmarkIcon, GlobeIcon, LockIcon, HelpIcon,
   CameraIcon, ChevronIcon,
 } from '../components/icons/ProfileIcons';
-import {
-  PROFILE, STATS, INFO, ACCOUNT, PREFERENCES, InfoItem, MenuItem, RowIcon,
-} from '../data/profile';
 import { openAppDrawer } from '../navigation/AppDrawerHost';
-import { useDialog } from '../components/DialogProvider';
+import { useDialog, type DialogButton } from '../components/DialogProvider';
 import { hTap, hSelect, hSuccess } from '../lib/haptics';
-import { useCurrentUser, updateStoredUser } from '../lib/auth';
+import { useCurrentUser, updateStoredUser, hasPremiumAccess } from '../lib/auth';
 import { uploadAvatar, removeAvatarApi, avatarUrl } from '../lib/api';
 import { useScreen } from '../context/AppConfigProvider';
 import { useLang } from '../i18n/LanguageProvider';
+import { useLibraryStore } from '../lib/libraryStore';
+import { useUnreadCount } from '../lib/notificationStore';
 
 const AVATAR_KEY = 'sy.avatar';
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-// '15-08-1995' → '15 Aug 1995'
-const fmtBirthDate = (ddmmyyyy?: string) => {
-  if (!ddmmyyyy) return 'Not set';
-  const [d, m, y] = ddmmyyyy.split('-');
-  if (!d || !m || !y) return ddmmyyyy;
-  return `${d} ${MON[(Number(m) || 1) - 1]} ${y}`;
-};
-// '06:42' → '06:42 AM'
-const fmt12h = (hhmm?: string) => {
-  if (!hhmm) return 'Not set';
-  const mt = hhmm.match(/^(\d{1,2}):(\d{2})/);
-  if (!mt) return hhmm;
-  let h = Number(mt[1]); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12; if (h === 0) h = 12;
-  return `${h < 10 ? '0' : ''}${h}:${mt[2]} ${ap}`;
-};
-const monthYear = (iso?: string) => {
-  if (!iso) return null;
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? null : `${MON[d.getMonth()]} ${d.getFullYear()}`;
-};
+const gold = ['#f9e5af', '#ecc177'] as const;
+const goldInk = '#392411';
+const ripple = { color: 'rgba(145, 95, 32, 0.2)', foreground: true } as const;
+const dark = {
+  hero: ['#36261b', '#211914', '#161312'], panel: '#1c1815', tile: '#31261d', inset: '#12100f', line: '#6a5238',
+  text: '#fff4e2', dim: '#d9c5ad', accent: '#f3ce87', purple: '#d7b9ed', purpleTile: '#34273b',
+} as const;
+const light = {
+  hero: ['#ffeac1', '#fff4e2', '#fffaf1'], panel: '#fff9ee', tile: '#f6e7cb', inset: '#fffdf7', line: '#d4bd97',
+  text: '#302419', dim: '#604d3b', accent: '#74460d', purple: '#664782', purpleTile: '#efe5f4',
+} as const;
+type ProfilePalette = typeof dark | typeof light;
+type Icon = typeof EditIcon;
+const hasHindi = (value: string) => /[\u0900-\u097F]/.test(value);
 
-const infoIcon = (k: InfoItem['icon'], color: string) => {
-  switch (k) {
-    case 'user': return <UserLine color={color} />;
-    case 'calendar': return <CalendarIcon color={color} />;
-    case 'clock': return <ClockIcon color={color} />;
-    case 'pin': return <MapPinIcon color={color} />;
-    case 'mail': return <MailIcon color={color} />;
-  }
-};
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const hindiMonths = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
 
-const menuIcon = (k: RowIcon, color: string) => {
-  switch (k) {
-    case 'edit': return <EditIcon color={color} />;
-    case 'bell': return <BellLine color={color} />;
-    case 'crown': return <CrownIcon color={color} size={18} />;
-    case 'bookmark': return <BookmarkIcon color={color} />;
-    case 'globe': return <GlobeIcon color={color} />;
-    case 'lock': return <LockIcon color={color} />;
-    case 'help': return <HelpIcon color={color} />;
-  }
-};
+function birthDate(value: string | undefined, hi: boolean) {
+  if (!value) return '';
+  const [first, month, last] = value.split('-');
+  const monthName = (hi ? hindiMonths : months)[Number(month) - 1];
+  if (!monthName || !first || !last) return value;
+  return first.length === 4 ? last + ' ' + monthName + ' ' + first : first + ' ' + monthName + ' ' + last;
+}
 
-/* shared gold-bordered icon tile */
-function IcCircle({ children, theme }: { children: React.ReactNode; theme: Theme }) {
+function birthTime(value?: string) {
+  if (!value) return '';
+  const match = value.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+  if (!match) return value;
+  const hour = Number(match[1]);
+  const period = match[3]?.toUpperCase() || (hour >= 12 ? 'PM' : 'AM');
+  return String(hour % 12 || 12).padStart(2, '0') + ':' + match[2] + ' ' + period;
+}
+
+function savedDate(value: string | null | undefined, hi: boolean, showDay: boolean) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const month = (hi ? hindiMonths : months)[date.getMonth()];
+  return [showDay ? date.getDate() : null, month, date.getFullYear()].filter(Boolean).join(' ');
+}
+
+function IconTile({ icon: Glyph, palette, purple }: { icon: Icon; palette: ProfilePalette; purple?: boolean }) {
   return (
-    <View style={[styles.icCircle, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.5)' : '#ffffff' }]}>
-      {children}
+    <View style={[styles.iconTile, { backgroundColor: purple ? palette.purpleTile : palette.tile }]} importantForAccessibility="no-hide-descendants">
+      <Glyph color={purple ? palette.purple : palette.accent} size={19} />
     </View>
+  );
+}
+
+function Detail({ icon, label, value, palette }: { icon: Icon; label: string; value: string; palette: ProfilePalette }) {
+  return (
+    <View style={styles.detail}>
+      <IconTile icon={icon} palette={palette} />
+      <View style={styles.copy}>
+        <Text style={[styles.detailLabel, hasHindi(label) && styles.hindi, { color: palette.dim }]}>{label}</Text>
+        <Text style={[styles.detailValue, hasHindi(value) && styles.hindi, { color: palette.text }]}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
+function ProfileSection({ title, palette, children }: { title: string; palette: ProfilePalette; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, hasHindi(title) && styles.hindi, { color: palette.text }]}>{title}</Text>
+      <View style={[styles.panel, { backgroundColor: palette.panel, borderColor: palette.line }]}>{children}</View>
+    </View>
+  );
+}
+
+function ActionRow({ icon, label, subtitle, palette, onPress, bordered, purple }: {
+  icon: Icon; label: string; subtitle: string; palette: ProfilePalette; onPress: () => void; bordered?: boolean; purple?: boolean;
+}) {
+  return (
+    <Pressable accessibilityRole="button" android_ripple={ripple} onPress={onPress}
+      style={[styles.actionRow, bordered && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line }]}>
+      <IconTile icon={icon} palette={palette} purple={purple} />
+      <View style={styles.copy}>
+        <Text style={[styles.actionTitle, hasHindi(label) && styles.hindi, { color: palette.text }]}>{label}</Text>
+        <Text style={[styles.actionSub, { color: palette.dim }]}>{subtitle}</Text>
+      </View>
+      <ChevronIcon color={palette.accent} size={18} />
+    </Pressable>
   );
 }
 
 export function ProfileScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const palette = theme.isDark ? dark : light;
+  const { fontScale } = useWindowDimensions();
+  const compact = fontScale >= 1.45;
+  const reduceMotion = useReducedMotion();
   const dialog = useDialog();
-  const openMenu = () => openAppDrawer();
   const user = useCurrentUser();
-  const pscr = useScreen('profile'); // admin-managed badges/labels
-
-  // live user → name / meta / info (warna static demo)
-  const displayName = user?.name || PROFILE.name;
-  const isPremium = user?.plan === 'premium' && user.subscription?.entitlementActive === true;
-  const since = monthYear(user?.createdAt);
-  const metaText = user
-    ? `${isPremium ? 'Premium Member' : 'Member'}${since ? ` · Since ${since}` : ''}`
-    : PROFILE.meta;
-  const infoItems: InfoItem[] = user
-    ? [
-        { icon: 'user', label: 'Full Name', value: user.name },
-        { icon: 'calendar', label: 'Date of Birth', value: fmtBirthDate(user.profile?.dob) },
-        { icon: 'clock', label: 'Time of Birth', value: fmt12h(user.profile?.tob) },
-        { icon: 'pin', label: 'Place of Birth', value: user.profile?.place || 'Not set' },
-        { icon: 'mail', label: user.email ? 'Email' : 'Mobile', value: user.email || user.phone || 'Not set' },
-      ]
-    : INFO;
-
-  const [avatar, setAvatar] = useState<string | null>(null);
-  const [notify, setNotify] = useState(true);
-  const { lang, setLang, t } = useLang();
+  const profileConfig = useScreen('profile');
+  const { lang, t } = useLang();
   const hi = lang === 'hi';
-  const langLabel = lang === 'hi' ? 'हिंदी' : 'English';
+  const { saved } = useLibraryStore();
+  const unread = useUnreadCount();
+  const [avatar, setAvatar] = useState<string | null>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingPhoto = useRef(false);
 
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    if (savingPhoto.current || !user?.id) return;
+    const remote = avatarUrl(user.profile?.avatar);
+    if (remote) setAvatar(remote);
+    else void AsyncStorage.getItem(AVATAR_KEY).then((uri) => { if (active) setAvatar(uri); }).catch(() => {});
+    return () => { active = false; };
+  }, [user?.id, user?.profile?.avatar]));
+
+  useEffect(() => { setPhotoFailed(false); }, [avatar]);
+  const entrance = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    AsyncStorage.getItem(AVATAR_KEY).then((v) => v && setAvatar(v));
-  }, []);
+    if (reduceMotion) return;
+    entrance.setValue(0);
+    const motion = Animated.timing(entrance, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false });
+    motion.start();
+    return () => motion.stop();
+  }, [entrance, reduceMotion]);
+  const enterStyle = reduceMotion ? undefined : { transform: [{ translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [9, 0] }) }] };
 
-  // server par saved avatar (dusre device par bhi dikhega) — local cache se win karta hai
-  useEffect(() => {
-    if (user?.profile?.avatar) setAvatar(avatarUrl(user.profile.avatar));
-  }, [user?.profile?.avatar]);
-
-  const applyAvatar = (uri: string) => {
-    setAvatar(uri); // turant local preview
-    AsyncStorage.setItem(AVATAR_KEY, uri).catch(() => {});
-    hSuccess();
-    // background me server par upload → kisi bhi device par sync
-    uploadAvatar(uri)
-      .then((r) => updateStoredUser({ profile: { avatar: r.avatar } }))
-      .catch((e) => dialog(hi ? 'अपलोड विफल' : 'Upload failed', e?.message || (hi ? 'फ़ोटो सहेजी नहीं जा सकी — कृपया अपना इंटरनेट जाँचें।' : 'Photo could not be saved — please check your internet.')));
-  };
-
-  const openCamera = async () => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      dialog(hi ? 'कैमरा अनुमति आवश्यक' : 'Camera permission needed', hi ? 'प्रोफ़ाइल फ़ोटो लेने के लिए सेटिंग्स में कैमरा एक्सेस की अनुमति दें।' : 'Allow camera access to take a profile photo from Settings.');
-      return;
+  const changePhoto = async (uri: string | null) => {
+    if (!user || savingPhoto.current) return;
+    const previous = avatar;
+    savingPhoto.current = true;
+    setSaving(true);
+    setAvatar(uri);
+    try {
+      if (uri) {
+        const result = await uploadAvatar(uri);
+        const remote = avatarUrl(result.avatar) || uri;
+        await updateStoredUser({ profile: { avatar: result.avatar } });
+        await AsyncStorage.setItem(AVATAR_KEY, remote).catch(() => {});
+        setAvatar(remote);
+      } else {
+        await removeAvatarApi();
+        await updateStoredUser({ profile: { avatar: undefined } });
+        await AsyncStorage.removeItem(AVATAR_KEY).catch(() => {});
+      }
+      hSuccess();
+    } catch {
+      setAvatar(previous);
+      dialog(hi ? 'फ़ोटो अपडेट नहीं हुई' : 'Photo couldn’t be updated',
+        hi ? 'इंटरनेट जाँचकर फिर कोशिश करें।' : 'Check your connection and try again.');
+    } finally {
+      savingPhoto.current = false;
+      setSaving(false);
     }
-    const res = await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], quality: 0.85 });
-    if (!res.canceled && res.assets?.[0]?.uri) applyAvatar(res.assets[0].uri);
   };
 
-  const openGallery = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      dialog(hi ? 'अनुमति आवश्यक' : 'Permission needed', hi ? 'प्रोफ़ाइल चित्र सेट करने के लिए फ़ोटो एक्सेस की अनुमति दें।' : 'Allow photo access to set a profile picture.');
-      return;
+  const choosePhoto = async (camera: boolean) => {
+    try {
+      if (camera) {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          dialog(hi ? 'कैमरा अनुमति आवश्यक' : 'Camera permission needed',
+            hi ? 'सेटिंग्स में कैमरा एक्सेस की अनुमति दें।' : 'Allow camera access in Settings to take a profile photo.');
+          return;
+        }
+      } else {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          dialog(hi ? 'फ़ोटो की अनुमति आवश्यक' : 'Photo access needed',
+            hi ? 'प्रोफ़ाइल फ़ोटो चुनने के लिए गैलरी की अनुमति दें।' : 'Allow photo access to choose a profile photo.');
+          return;
+        }
+      }
+      const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85 };
+      const result = await (camera ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options));
+      const uri = !result.canceled && result.assets[0]?.uri;
+      if (uri) await changePhoto(uri);
+    } catch {
+      dialog(hi ? 'फ़ोटो नहीं खुली' : 'Couldn’t open the photo picker', hi ? 'फिर कोशिश करें।' : 'Try again.');
     }
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85 });
-    if (!res.canceled && res.assets?.[0]?.uri) applyAvatar(res.assets[0].uri);
   };
 
-  // tap the camera badge → choose Camera or Gallery (themed dialog)
-  const pickAvatar = () => {
+  const showPhotoOptions = () => {
     hTap();
-    dialog(hi ? 'प्रोफ़ाइल फ़ोटो' : 'Profile Photo', hi ? 'आप अपनी फ़ोटो कैसे सेट करना चाहेंगे?' : 'How would you like to set your photo?', [
-      { text: hi ? 'फ़ोटो लें' : 'Take Photo', onPress: openCamera },
-      { text: hi ? 'गैलरी से चुनें' : 'Choose from Gallery', onPress: openGallery },
-      { text: hi ? 'रद्द करें' : 'Cancel', style: 'cancel' },
-    ]);
+    const options: DialogButton[] = [
+      { text: hi ? 'फ़ोटो लें' : 'Take Photo', onPress: () => { void choosePhoto(true); } },
+      { text: hi ? 'गैलरी से चुनें' : 'Choose from Gallery', onPress: () => { void choosePhoto(false); } },
+    ];
+    if (avatar) options.push({
+      text: hi ? 'फ़ोटो हटाएँ' : 'Remove Photo', style: 'destructive',
+      onPress: () => dialog(hi ? 'प्रोफ़ाइल फ़ोटो हटाएँ?' : 'Remove profile photo?', undefined, [
+        { text: hi ? 'रखें' : 'Keep', style: 'cancel' },
+        { text: hi ? 'हटाएँ' : 'Remove', style: 'destructive', onPress: () => { void changePhoto(null); } },
+      ]),
+    });
+    options.push({ text: hi ? 'रद्द करें' : 'Cancel', style: 'cancel' });
+    dialog(hi ? 'प्रोफ़ाइल फ़ोटो' : 'Profile Photo', undefined, options);
   };
 
-  const removeAvatar = () => {
-    if (!avatar) return;
-    hSelect();
-    dialog(hi ? 'प्रोफ़ाइल फ़ोटो हटाएँ?' : 'Remove profile photo?', hi ? 'इसके बजाय आपका डिफ़ॉल्ट अवतार दिखाया जाएगा।' : 'Your default avatar will be shown instead.', [
-      { text: hi ? 'रखें' : 'KEEP', style: 'cancel' },
-      {
-        text: hi ? 'हटाएँ' : 'REMOVE',
-        style: 'destructive',
-        onPress: () => {
-          setAvatar(null);
-          AsyncStorage.removeItem(AVATAR_KEY).catch(() => {});
-          removeAvatarApi()
-            .then(() => updateStoredUser({ profile: { avatar: undefined } }))
-            .catch(() => {});
-        },
-      },
-    ]);
-  };
-
-
-  const onMenuItem = (label: string) => {
-    hTap();
-    if (label === 'Edit Profile') navigation.navigate('EditProfile');
-    else if (label === 'Manage Subscription') navigation.navigate('ManageSubscription');
-    else if (label === 'Notifications') navigation.navigate('Notifications');
-    else if (label === 'Saved Library') navigation.navigate('Library');
-    else if (label === 'Help & Support') navigation.navigate('Help');
-    else if (label === 'Language') {
-      // dialog me future languages nahi samayengi — full slide-select screen kholo
-      navigation.navigate('LanguageSelect', { mode: 'settings' });
-    } else if (label === 'Privacy & Security') {
-      navigation.navigate('PrivacySecurity');
-    }
-  };
+  const open = (screen: string, params?: object) => { hTap(); navigation.navigate(screen, params); };
+  const displayName = user?.name?.trim() || (hi ? 'मेरी प्रोफ़ाइल' : 'My Profile');
+  const since = savedDate(user?.createdAt, hi, false);
+  const active = hasPremiumAccess(user);
+  const trial = active && (user?.access?.source === 'trial' ||
+    (!user?.access && !!user?.subscription?.trialEndsAt && new Date(user.subscription.trialEndsAt).getTime() > Date.now()));
+  const until = savedDate(user?.access ? user.access.expiresAt : user?.subscription?.accessUntil, hi, true);
+  const membership = trial ? (hi ? 'ट्रायल सक्रिय' : 'Trial active') : active
+    ? profileConfig.t('premiumBadge', hi ? 'प्रीमियम सदस्य' : 'Premium member')
+    : (hi ? 'मुफ़्त खाता' : 'Free account');
+  const membershipSub = active ? (until ? (hi ? until + ' तक पहुँच' : 'Access through ' + until) : (hi ? 'प्रीमियम सक्रिय है' : 'Premium is active'))
+    : (hi ? 'प्रीमियम प्लान देखें' : 'View premium plan');
+  const edit = t('profile.editProfile', 'Edit Profile');
+  const unset = hi ? 'जानकारी नहीं भरी' : 'Not set';
+  const details = [
+    { icon: MapPinIcon, label: t('profile.place', 'Place of Birth'), value: user?.profile?.place || unset },
+    { icon: MailIcon, label: user?.phone ? t('profile.mobile', 'Mobile') : t('profile.email', 'Email'), value: user?.phone || user?.email || unset },
+  ];
+  if (user?.phone && user?.email) details.push({ icon: MailIcon, label: t('profile.email', 'Email'), value: user.email });
 
   return (
-    <Screen header={<BrandHeader onMenu={openMenu} onBell={() => navigation.navigate('Notifications')} />}>
-
-      {/* HERO */}
-      <Card solidBlack style={styles.heroOuter} contentStyle={styles.hero}>
-        <View style={styles.avatarWrap}>
-          {/* delicate outer hairline ring (with a gap) — premium medallion frame */}
-          <View style={[styles.avatarOuterRing, { borderColor: theme.isDark ? 'rgba(233,184,80,0.28)' : 'rgba(176,115,22,0.28)' }]} />
-          <Pressable onLongPress={removeAvatar} delayLongPress={400}>
-            <LinearGradient
-              colors={['#fce8a8', '#e9b850', '#c9962e']}
-              start={{ x: 0.2, y: 0 }}
-              end={{ x: 0.8, y: 1 }}
-              style={styles.avatarRing}
-            >
-              <View style={[styles.avatarInner, { backgroundColor: theme.isDark ? '#07071a' : '#f6ead0' }]}>
-                {avatar ? (
-                  <Image source={{ uri: avatar }} style={styles.avatarImg} />
-                ) : (
-                  <UserGlyph color={theme.gold1} size={54} />
-                )}
-              </View>
-            </LinearGradient>
-          </Pressable>
-          <Pressable
-            onPress={pickAvatar}
-            style={({ pressed }) => [styles.avatarEdit, { backgroundColor: theme.isDark ? '#07071a' : '#fffdf7', borderColor: theme.gold1 }, pressed && { transform: [{ scale: 0.88 }] }]}
-            hitSlop={8}
-          >
-            <CameraIcon color={theme.gold1} size={14} />
-          </Pressable>
-        </View>
-
-        <GradientText style={styles.name}>{displayName}</GradientText>
-        <Text style={[styles.meta, { color: theme.textSoft }]}>{metaText}</Text>
-
-        {isPremium ? (
-          <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.premium}>
-            <CrownIcon color={theme.buttonInk} size={13} />
-            <Text style={[styles.premiumText, { color: theme.buttonInk }]}>{pscr.t('premiumBadge', hi ? 'प्रीमियम सदस्य' : 'PREMIUM MEMBER')}</Text>
-          </LinearGradient>
-        ) : (
-          <Pressable onPress={() => { hTap(); navigation.navigate('Subscribe'); }} style={({ pressed }) => [styles.premium, { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.gold1, opacity: pressed ? 0.9 : 1 }]}>
-            <CrownIcon color={theme.gold1} size={13} />
-            <Text style={[styles.premiumText, { color: theme.gold1 }]}>{hi ? 'प्रीमियम लें →' : 'GO PREMIUM →'}</Text>
-          </Pressable>
-        )}
-
-        <View style={styles.stats}>
-          {STATS.map((s) => (
-            <View
-              key={s.label}
-              style={[styles.statCell, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.45)' : 'rgba(176,115,22,0.06)' }]}
-            >
-              <GradientText style={styles.statNum}>{s.num}</GradientText>
-              <Text style={[styles.statLbl, { color: theme.textSoft }]}>{s.label}</Text>
+    <Screen header={<BrandHeader onMenu={openAppDrawer} onBell={() => open('Notifications')} />}>
+      <Animated.View style={[styles.heroWrap, enterStyle]}>
+        <LinearGradient colors={palette.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderColor: palette.line }]}>
+          {!compact && (
+            <View style={styles.ornament} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Svg width={151} height={151} viewBox="0 0 150 150" fill="none" stroke={palette.accent}>
+                <Circle cx={75} cy={75} r={72} strokeOpacity={0.24} /><Circle cx={75} cy={75} r={59} strokeOpacity={0.32} strokeDasharray="1.5 5" />
+                <Path d="M75 21l54 54-54 54-54-54zM75 47l4 24 24 4-24 4-4 24-4-24-24-4 24-4z" strokeOpacity={0.21} />
+              </Svg>
             </View>
-          ))}
-        </View>
-      </Card>
-
-      {/* MY INFORMATION */}
-      <Text style={[styles.section, { color: theme.goldText }]}>{t('profile.myInfo', 'My Information')}</Text>
-      <Card padded={false} solidBlack contentStyle={styles.listCard}>
-        {infoItems.map((it, i) => (
-          <View key={it.label} style={[styles.infoRow, { borderBottomColor: theme.line }, i === infoItems.length - 1 && styles.noBorder]}>
-            <IcCircle theme={theme}>{infoIcon(it.icon, theme.gold1)}</IcCircle>
-            <View style={styles.body}>
-              <Text style={[styles.infoLbl, { color: theme.goldText }]}>{it.label.toUpperCase()}</Text>
-              <Text style={[styles.infoVal, { color: theme.text }]}>{it.value}</Text>
+          )}
+          <View style={[styles.identity, compact && styles.identityStacked]}>
+            <Pressable onPress={showPhotoOptions} disabled={!user || saving} accessibilityRole="button" accessibilityState={{ busy: saving, disabled: !user || saving }}
+              accessibilityLabel={hi ? 'प्रोफ़ाइल फ़ोटो बदलें' : 'Change profile photo'} style={styles.avatar}>
+              <LinearGradient colors={gold} style={styles.avatarRim}>
+                <View style={[styles.avatarCenter, { backgroundColor: palette.inset }]}>
+                  {user && avatar && !photoFailed ? <Image source={{ uri: avatar }} style={styles.avatarImage} resizeMode="cover" resizeMethod="resize"
+                    fadeDuration={0} onError={() => setPhotoFailed(true)} /> : <UserGlyph color={palette.accent} size={43} />}
+                </View>
+              </LinearGradient>
+              <View style={[styles.camera, { backgroundColor: palette.inset, borderColor: palette.line }]}>
+                {saving ? <ActivityIndicator size="small" color={palette.accent} /> : <CameraIcon size={18} color={palette.accent} />}
+              </View>
+            </Pressable>
+            <View style={styles.copy}>
+              {!!user?.name?.trim() && <Text style={[styles.eyebrow, hi && styles.hindi, { color: palette.accent }]}>{hi ? 'मेरी प्रोफ़ाइल' : 'MY PROFILE'}</Text>}
+              <Text accessibilityRole="header" style={[styles.name, hasHindi(displayName) && styles.hindi, { color: palette.text }]}>{displayName}</Text>
+              {!!since && <Text style={[styles.since, { color: palette.dim }]}>{hi ? since + ' से सदस्य' : 'Member since ' + since}</Text>}
             </View>
           </View>
-        ))}
-      </Card>
+          {!!user && (
+            <Pressable accessibilityRole="button" android_ripple={ripple} style={styles.edit} onPress={() => open('EditProfile')}>
+              <LinearGradient colors={gold} style={styles.editFill}>
+                <EditIcon color={goldInk} size={18} />
+                <Text style={[styles.editLabel, hi && styles.hindi]}>{edit}</Text>
+                <ChevronIcon color={goldInk} size={17} />
+              </LinearGradient>
+            </Pressable>
+          )}
+        </LinearGradient>
+      </Animated.View>
 
-      {/* ACCOUNT */}
-      <Text style={[styles.section, { color: theme.goldText }]}>{t('profile.account', 'Account')}</Text>
-      <MenuCard items={ACCOUNT} theme={theme} onItem={onMenuItem} />
-
-      {/* PREFERENCES */}
-      <Text style={[styles.section, { color: theme.goldText }]}>{t('profile.preferences', 'Preferences')}</Text>
-      <Card padded={false} solidBlack contentStyle={styles.listCard}>
-        {PREFERENCES.map((it, i) => (
-          <Pressable
-            key={it.label}
-            onPress={() => !it.toggle && onMenuItem(it.label)}
-            disabled={it.toggle}
-            style={({ pressed }) => [
-              styles.menuRow,
-              { borderBottomColor: theme.line },
-              i === PREFERENCES.length - 1 && styles.noBorder,
-              pressed && !it.toggle && { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.06)' : 'rgba(176,115,22,0.06)' },
-            ]}
-          >
-            <IcCircle theme={theme}>{menuIcon(it.icon, theme.gold1)}</IcCircle>
-            <View style={styles.body}>
-              <Text style={[styles.mLbl, { color: theme.text }]}>{t(`menu.${it.label}`, it.label)}</Text>
-              <Text style={[styles.mSub, { color: theme.textMuted }]}>{it.label === 'Language' ? langLabel : it.sub}</Text>
+      {!!user && (
+        <>
+          <Pressable accessibilityRole="button" android_ripple={ripple} onPress={() => open(active ? 'ManageSubscription' : 'Subscribe')}
+            style={[styles.membership, { backgroundColor: active ? palette.tile : palette.panel, borderColor: palette.line }]}>
+            <IconTile icon={CrownIcon} palette={palette} />
+            <View style={styles.copy}>
+              <Text style={[styles.actionTitle, hasHindi(membership) && styles.hindi, { color: palette.text }]}>{membership}</Text>
+              <Text style={[styles.actionSub, { color: palette.dim }]}>{membershipSub}</Text>
             </View>
-            {it.toggle ? (
-              <Switch
-                value={notify}
-                onValueChange={(v) => { hSelect(); setNotify(v); }}
-                trackColor={{ false: 'rgba(150,150,150,0.4)', true: theme.gold2 }}
-                thumbColor="#fff"
-                ios_backgroundColor="rgba(150,150,150,0.4)"
-              />
-            ) : (
-              <ChevronIcon color={theme.gold2} size={18} />
-            )}
+            <ChevronIcon color={palette.accent} size={18} />
           </Pressable>
-        ))}
-      </Card>
+
+          <ProfileSection title={t('profile.myInfo', 'My Information')} palette={palette}>
+            <View style={[styles.detailGrid, compact && styles.detailGridStacked]}>
+              <Detail icon={CalendarIcon} label={t('profile.dob', 'Date of Birth')} value={birthDate(user.profile?.dob, hi) || unset} palette={palette} />
+              <Detail icon={ClockIcon} label={t('profile.tob', 'Time of Birth')} value={birthTime(user.profile?.tob) || unset} palette={palette} />
+            </View>
+            {details.map((item) => <View key={item.label} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line }}><Detail {...item} palette={palette} /></View>)}
+          </ProfileSection>
+
+          <ProfileSection title={t('profile.account', 'Account')} palette={palette}>
+            <ActionRow icon={BookmarkIcon} label={t('menu.Saved Library', 'Saved Library')} palette={palette} purple
+              subtitle={saved.length ? (hi ? saved.length + ' सहेजे हुए' : saved.length + ' saved') : (hi ? 'सहेजे हुए ग्रंथ और ऑडियो' : 'Saved books and audio')}
+              onPress={() => open('Library', { section: 'saved' })} />
+            <ActionRow icon={BellLine} label={t('menu.Notifications', 'Notifications')} palette={palette} bordered
+              subtitle={unread ? (hi ? unread + ' नई सूचनाएँ' : unread + ' unread') : (hi ? 'सूचनाएँ और राशिफल रिमाइंडर' : 'Alerts and daily reminders')}
+              onPress={() => open('Notifications')} />
+            {!active && <ActionRow icon={CrownIcon} label={t('menu.Manage Subscription', 'Manage Subscription')} palette={palette} bordered
+              subtitle={hi ? 'प्लान और भुगतान की जानकारी' : 'Plan and billing details'} onPress={() => open('ManageSubscription')} />}
+          </ProfileSection>
+        </>
+      )}
+
+      <ProfileSection title={t('profile.preferences', 'Preferences')} palette={palette}>
+        <ActionRow icon={GlobeIcon} label={t('menu.Language', 'Language')} subtitle={hi ? 'हिंदी' : 'English'} palette={palette}
+          onPress={() => open('LanguageSelect', { mode: 'settings' })} />
+        <ActionRow icon={LockIcon} label={t('menu.Privacy & Security', 'Privacy & Security')} palette={palette} bordered
+          subtitle={hi ? 'आपका खाता और जानकारी' : 'Your account and data'} onPress={() => open('PrivacySecurity')} />
+        <ActionRow icon={HelpIcon} label={t('menu.Help & Support', 'Help & Support')} palette={palette} bordered
+          subtitle={hi ? 'सवाल और सहायता' : 'Answers and support'} onPress={() => open('Help')} />
+      </ProfileSection>
     </Screen>
   );
 }
 
-function MenuCard({ items, theme, onItem }: { items: MenuItem[]; theme: Theme; onItem: (label: string) => void }) {
-  const t = useLang().t;
-  return (
-    <Card padded={false} solidBlack contentStyle={styles.listCard}>
-      {items.map((it, i) => (
-        // theme.name in the key: android_ripple + theme-driven borderBottomColor needs a
-        // native remount on theme switch (RN-Android ripple/background repaint bug)
-        <Pressable
-          key={`${it.label}-${theme.name}`}
-          onPress={() => onItem(it.label)}
-          android_ripple={{ color: theme.ripple }}
-          style={({ pressed }) => [
-            styles.menuRow,
-            { borderBottomColor: theme.line },
-            i === items.length - 1 && styles.noBorder,
-            pressed && { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.06)' : 'rgba(176,115,22,0.06)' },
-          ]}
-        >
-          <IcCircle theme={theme}>{menuIcon(it.icon, theme.gold1)}</IcCircle>
-          <View style={styles.body}>
-            <Text style={[styles.mLbl, { color: theme.text }]}>{t(`menu.${it.label}`, it.label)}</Text>
-            <Text style={[styles.mSub, { color: theme.textMuted }]}>{it.sub}</Text>
-          </View>
-          <ChevronIcon color={theme.gold2} size={18} />
-        </Pressable>
-      ))}
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
-  heroOuter: { marginTop: 14 },
-  hero: { alignItems: 'center', paddingVertical: 22, paddingHorizontal: 18 },
-  avatarWrap: { width: 120, height: 120, marginBottom: 12, alignItems: 'center', justifyContent: 'center' },
-  avatarOuterRing: { position: 'absolute', width: 120, height: 120, borderRadius: 60, borderWidth: 1 },
-  avatarRing: { width: 102, height: 102, borderRadius: 51, padding: 2, alignItems: 'center', justifyContent: 'center', shadowColor: '#e9b850', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 8 },
-  avatarInner: { width: '100%', height: '100%', borderRadius: 50, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImg: { width: '100%', height: '100%' },
-  avatarEdit: { position: 'absolute', right: 4, bottom: 6, width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-
-  name: { fontFamily: fonts.playfairBold, fontSize: 24, marginTop: 2 },
-  meta: { fontFamily: fonts.inter, fontSize: 12.5, marginTop: 4 },
-
-  premium: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.pill },
-  premiumText: { fontFamily: fonts.cinzel, fontSize: 10.5, letterSpacing: 1.6 },
-
-  stats: { flexDirection: 'row', gap: 8, marginTop: 18, alignSelf: 'stretch' },
-  statCell: { flex: 1, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1, alignItems: 'center' },
-  statNum: { fontFamily: fonts.playfairBold, fontSize: 22, lineHeight: 26 },
-  statLbl: { fontFamily: fonts.inter, fontSize: 9.5, letterSpacing: 1, marginTop: 4, textTransform: 'uppercase' },
-
-  section: { fontFamily: fonts.cinzelSemi, fontSize: 13, letterSpacing: 1.4, marginTop: 22, marginBottom: 10, marginLeft: 2 },
-  listCard: { paddingHorizontal: 14 },
-
-  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
-  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1 },
-  noBorder: { borderBottomWidth: 0 },
-
-  icCircle: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, minWidth: 0 },
-
-  infoLbl: { fontFamily: fonts.interSemi, fontSize: 10, letterSpacing: 1.4 },
-  infoVal: { fontFamily: fonts.interMed, fontSize: 14, marginTop: 2 },
-
-  mLbl: { fontFamily: fonts.interMed, fontSize: 14.5 },
-  mSub: { fontFamily: fonts.inter, fontSize: 11.5, marginTop: 2 },
-
-
+  heroWrap: { marginTop: 8 },
+  hero: { padding: 16, borderRadius: radii.xl, borderWidth: 1, overflow: 'hidden' },
+  ornament: { position: 'absolute', top: -41, right: -36 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  identityStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  avatar: { width: 93, height: 88, justifyContent: 'center', alignItems: 'flex-start' },
+  avatarRim: { width: 80, height: 80, borderRadius: 40, padding: 2 },
+  avatarCenter: { flex: 1, borderRadius: 38, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatarImage: { width: '100%', height: '100%' },
+  camera: { position: 'absolute', right: 0, bottom: 0, width: 44, height: 44, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, minWidth: 0 },
+  eyebrow: { fontFamily: fonts.interBold, fontSize: 10.5, letterSpacing: 1.1 },
+  name: { fontFamily: fonts.playfairBold, fontSize: 26, marginTop: 2 },
+  since: { fontFamily: fonts.inter, fontSize: 12, marginTop: 3 },
+  hindi: { fontFamily: fonts.devanagariBold, letterSpacing: 0 },
+  edit: { marginTop: 14, borderRadius: 13, overflow: 'hidden' },
+  editFill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, paddingHorizontal: 12, paddingVertical: 7 },
+  editLabel: { color: goldInk, fontFamily: fonts.interBold, fontSize: 13.5, flexShrink: 1 },
+  membership: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: radii.lg, minHeight: 67, padding: 11, marginTop: 10, overflow: 'hidden' },
+  section: { marginTop: 19 },
+  sectionTitle: { fontFamily: fonts.playfairBold, fontSize: 18, marginBottom: 8, marginHorizontal: 3 },
+  panel: { borderWidth: 1, borderRadius: radii.lg, overflow: 'hidden' },
+  detailGrid: { flexDirection: 'row' },
+  detailGridStacked: { flexDirection: 'column' },
+  detail: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 10 },
+  detailLabel: { fontFamily: fonts.interSemi, fontSize: 11 },
+  detailValue: { fontFamily: fonts.interSemi, fontSize: 13.5, marginTop: 2 },
+  iconTile: { width: 35, height: 35, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  actionRow: { flexDirection: 'row', alignItems: 'center', minHeight: 62, gap: 10, paddingHorizontal: 11, paddingVertical: 9 },
+  actionTitle: { fontFamily: fonts.interBold, fontSize: 14 },
+  actionSub: { fontFamily: fonts.inter, fontSize: 12, marginTop: 2 },
 });

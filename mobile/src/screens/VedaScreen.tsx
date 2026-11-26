@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import Svg, { Polyline } from 'react-native-svg';
+import Svg, { Path, Polyline } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radii } from '../theme/tokens';
+import { libraryPalette, libraryRipple } from '../theme/library';
 import { Page } from '../components/Page';
 import { GradientText } from '../components/GradientText';
 import { OmGlyph } from '../components/icons/OmGlyph';
@@ -18,6 +19,7 @@ const Chevron = ({ c }: { c: string }) => (
 
 export function VedaScreen({ navigation, route }: any) {
   const { theme } = useTheme();
+  const palette = libraryPalette(theme);
   const { lang } = useLang();
   const veda: string = route?.params?.veda || 'atharvaveda';
   const cfg = vedaCfg(veda);
@@ -41,7 +43,7 @@ export function VedaScreen({ navigation, route }: any) {
   return (
     <Page title={L(cfg.title)} onBack={() => { hTap(); navigation.goBack(); }}>
       <View style={styles.hero}>
-        <View style={[styles.omCircle, { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.5)' : '#ffffff' }]}>
+        <View style={[styles.omCircle, { borderColor: theme.isDark ? 'rgba(201,150,46,0.5)' : theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
           <OmGlyph size={40} />
         </View>
         <GradientText style={styles.heroTitle}>{L(cfg.title)}</GradientText>
@@ -52,18 +54,19 @@ export function VedaScreen({ navigation, route }: any) {
       {veda === 'mahabharata' && (
         <Pressable
           onPress={() => { hTap(); navigation.navigate('AudioPlaylist', { subCategory: 'mahabharat_audio', title: lang === 'hi' ? 'महाभारत ऑडियो' : 'Mahabharat Audio', attribution: 'Mahabharat · Fever FM / HT Smartcast (Vijay Raaz)' }); }}
-          style={({ pressed }) => [
-            styles.audioBtn,
-            { borderColor: theme.gold2, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.12)' : 'rgba(176,115,22,0.07)' },
-            pressed && { opacity: 0.9 },
-          ]}
+          accessibilityRole="button" android_ripple={libraryRipple}
+          style={[styles.audioBtn, { borderColor: palette.border, backgroundColor: palette.paper }]}
         >
-          <Text style={styles.audioIcon}>🎧</Text>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.audioTitle, { color: theme.goldText }]} numberOfLines={1}>{lang === 'hi' ? 'महाभारत ऑडियो कथा' : 'Mahabharat Audio Katha'}</Text>
-            <Text style={[styles.audioSub, { color: theme.textMuted }]} numberOfLines={1}>{lang === 'hi' ? 'हिंदी · सुनें (100 episodes)' : 'Hindi · Listen (100 episodes)'}</Text>
+          <View style={[styles.audioIcon, { backgroundColor: palette.tile }]}>
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={palette.gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M3 14v-2a9 9 0 0 1 18 0v2M3 14a2 2 0 0 1 2-2h2v7H5a2 2 0 0 1-2-2Zm18 0a2 2 0 0 0-2-2h-2v7h2a2 2 0 0 0 2-2Z" />
+            </Svg>
           </View>
-          <Chevron c={theme.gold2} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[styles.audioTitle, { color: palette.ink, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.interSemi }]}>{lang === 'hi' ? 'महाभारत ऑडियो कथा' : 'Mahabharat Audio Katha'}</Text>
+            <Text style={[styles.audioSub, { color: palette.dim }]}>{lang === 'hi' ? 'हिंदी में अध्याय सुनें' : 'Listen to chapters in Hindi'}</Text>
+          </View>
+          <Chevron c={palette.gold} />
         </Pressable>
       )}
 
@@ -77,7 +80,7 @@ export function VedaScreen({ navigation, route }: any) {
             onPress={() => openBook(b)}
             style={({ pressed }) => [
               styles.card,
-              { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf7' },
+              { borderColor: theme.isDark ? 'rgba(201,150,46,0.28)' : 'rgba(176,115,22,0.22)', backgroundColor: theme.cardBg },
               pressed && { transform: [{ scale: 0.99 }], borderColor: theme.gold2 },
             ]}
           >
@@ -105,8 +108,8 @@ const styles = StyleSheet.create({
   heroSub: { fontFamily: fonts.interSemi, fontSize: 12, letterSpacing: 1, marginTop: 6 },
   center: { paddingVertical: 40, alignItems: 'center' },
   err: { fontFamily: fonts.inter, fontSize: 13, textAlign: 'center', paddingVertical: 30 },
-  audioBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radii.lg, borderWidth: 1, marginBottom: 16 },
-  audioIcon: { fontSize: 22 },
+  audioBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radii.lg, borderWidth: 1, marginBottom: 16, overflow: 'hidden' },
+  audioIcon: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   audioTitle: { fontFamily: fonts.interSemi, fontSize: 14 },
   audioSub: { fontFamily: fonts.inter, fontSize: 11.5, marginTop: 2 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: radii.lg, borderWidth: 1 },

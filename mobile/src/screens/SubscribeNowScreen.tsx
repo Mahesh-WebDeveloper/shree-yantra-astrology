@@ -1,5 +1,7 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, Image, TextInput, Dimensions } from 'react-native';
+import { BrandLogo } from '../components/BrandLogo';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { AppState, View, Text, StyleSheet, Pressable, Image, TextInput, Dimensions, ActivityIndicator } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScroll, useKeyboardAwareFocus } from '../components/KeyboardAwareScroll';
 import Svg, { Path, Circle, Polyline, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +12,8 @@ import { IMAGES } from '../assets/images';
 import { hPress, hSuccess } from '../lib/haptics';
 import { useScreen, useBranding } from '../context/AppConfigProvider';
 import { useT, useLang } from '../i18n/LanguageProvider';
-import { getPaymentSubscription } from '../lib/api';
+import { getMe, getPaymentConfig, getPaymentSubscription } from '../lib/api';
+import { getStoredUser, hasPremiumAccess, isProfileComplete, updateStoredUser } from '../lib/auth';
 
 /* exact palette from pages/subscribenow-page/styles.css */
 const C = {
@@ -125,16 +128,55 @@ export function SubscribeNowScreen({ navigation, route }: any) {
   const { lang } = useLang();
   const hi = lang === 'hi';
   const [trialEligible, setTrialEligible] = useState(true);
+  const [monthlyAmountPaise, setMonthlyAmountPaise] = useState(19900);
+  const [checkingAccess, setCheckingAccess] = useState(true);
+
+  useFocusEffect(useCallback(() => {
+    let mounted = true;
+    let latestCheck = 0;
+    const continueIfEntitled = (user: Awaited<ReturnType<typeof getStoredUser>>) => {
+      if (!mounted) return;
+      if (hasPremiumAccess(user)) {
+        navigation.replace(isProfileComplete(user) ? 'Main' : 'BirthDetails');
+      } else {
+        setCheckingAccess(false);
+      }
+    };
+    const checkAccess = () => {
+      const checkId = ++latestCheck;
+      getMe().then(async ({ user }) => {
+        if (!mounted || checkId !== latestCheck) return;
+        await updateStoredUser(user);
+        continueIfEntitled(user);
+      }).catch(async () => {
+        if (!mounted || checkId !== latestCheck) return;
+        continueIfEntitled(await getStoredUser());
+      });
+    };
+    checkAccess();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') checkAccess();
+    });
+    return () => { mounted = false; appState.remove(); };
+  }, [navigation]));
 
   useEffect(() => {
+    if (checkingAccess) return;
     let mounted = true;
     getPaymentSubscription()
       .then((result) => {
         if (mounted) setTrialEligible(result.subscription.trialEligible !== false);
       })
       .catch(() => {});
+    getPaymentConfig()
+      .then((result) => {
+        if (mounted && result.monthlyAmountPaise > 0) setMonthlyAmountPaise(result.monthlyAmountPaise);
+      })
+      .catch(() => {});
     return () => { mounted = false; };
-  }, []);
+  }, [checkingAccess]);
+
+  const monthlyPrice = `₹${(monthlyAmountPaise / 100).toLocaleString('en-IN')}`;
 
   // Birth details (name / DOB / place) are collected AFTER payment (SubscriptionActivated →
   // BirthDetails), so this screen no longer asks for them — it is purely the subscribe CTA.
@@ -143,6 +185,12 @@ export function SubscribeNowScreen({ navigation, route }: any) {
     hSuccess();
     navigation.navigate('Payment');
   };
+
+  if (checkingAccess) {
+    return <View style={[styles.root, { backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }]}>
+      <ActivityIndicator color={C.gold300} size="large" />
+    </View>;
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: C.bg }]}>
@@ -167,8 +215,7 @@ export function SubscribeNowScreen({ navigation, route }: any) {
         </View>
 
         <View style={styles.swastikWrap}>
-          <RadialGlow size={300} opacity={0.5} />
-          <Image source={IMAGES.swastik} style={styles.swastik} resizeMode="contain" />
+          <BrandLogo size={148} />
         </View>
 
         <Text style={styles.tagline}>{hi ? 'प्राचीन वैदिक ज्ञान के साथ' : 'Discover the path of Divine Guidance'}{'\n'}{hi ? 'दिव्य मार्गदर्शन का मार्ग खोजें' : 'with Ancient Vedic Wisdom'}</Text>
@@ -189,7 +236,7 @@ export function SubscribeNowScreen({ navigation, route }: any) {
             <Text style={styles.trialHead}>
               {trialEligible
                 ? (hi ? '₹1 में 7 दिनों का Premium ट्रायल शुरू करें' : 'Start your 7-day Premium trial for ₹1')
-                : (hi ? '₹499 प्रति माह में Premium फिर शुरू करें' : 'Restart Premium for ₹499 per month')}
+                : (hi ? `${monthlyPrice} प्रति माह में Premium फिर शुरू करें` : `Restart Premium for ${monthlyPrice} per month`)}
             </Text>
             <Text style={styles.trialTiny}>
               {trialEligible
@@ -236,7 +283,6 @@ const styles = StyleSheet.create({
   dashArrow: { position: 'absolute', top: 1, width: 6, height: 6, borderTopWidth: 1, borderRightWidth: 1, borderColor: C.lineStrong, transform: [{ rotate: '45deg' }] },
 
   swastikWrap: { width: 184, maxWidth: '54%', aspectRatio: 1, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginTop: 2, marginBottom: 4 },
-  swastik: { width: '88%', height: '88%' },
 
   tagline: { fontFamily: fonts.cormorantR, fontSize: 16.5, lineHeight: 23, color: '#f3e6c2', textAlign: 'center', marginTop: 2 },
 

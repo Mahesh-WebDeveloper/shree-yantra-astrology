@@ -35,7 +35,7 @@ export function DailyShlokaScreen({ navigation, route }: any) {
   const boxBorder = theme.isDark ? 'rgba(201,150,46,0.22)' : 'rgba(176,115,22,0.16)';
   const Section = ({ label, text }: { label: string; text: string }) =>
     !text ? null : (
-      <View style={[styles.sec, { borderColor: boxBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf7' }]}>
+      <View style={[styles.sec, { borderColor: boxBorder, backgroundColor: theme.cardBg }]}>
         <Text style={[styles.secLabel, { color: theme.gold2 }]}>{label}</Text>
         <Text style={[styles.secText, { color: theme.text }]}>{text}</Text>
       </View>

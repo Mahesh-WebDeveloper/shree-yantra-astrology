@@ -1,3 +1,4 @@
+import { serviceSurfaces } from '../theme/serviceSurfaces';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -132,12 +133,12 @@ export function NumerologyScreen({ navigation }: any) {
     finally { setCheckBusy(false); }
   };
 
-  const relColor = (r?: NumRelation) => (r?.key === 'friend' ? '#3ec77a' : r?.key === 'enemy' ? '#e06a5a' : theme.textMuted);
+  const relColor = (r?: NumRelation) => (r?.key === 'friend' ? theme.green : r?.key === 'enemy' ? theme.red : theme.textMuted);
 
   return (
     <Page title={hi ? 'अंकशास्त्र' : 'Numerology'} onBack={() => { hTap(); navigation.goBack(); }} scrollRef={scrollRef}>
       {/* ── intro / input ── */}
-      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: (theme.isDark ? serviceSurfaces.numerology.tint : serviceSurfaces.numerology.lightTint)[2] }]}>
         <GradientText style={styles.h1}>{hi ? 'अंक ज्योतिष विश्लेषण' : 'Numerology Analysis'}</GradientText>
         <Text style={[styles.sub, { color: theme.textMuted }]}>
           {hi ? 'मूलांक, भाग्यांक, नामांक (चेल्डियन), लो-शु ग्रिड, शुभ अंक और मोबाइल/गाड़ी नंबर मिलान — 100% सटीक गणना।'
@@ -145,7 +146,7 @@ export function NumerologyScreen({ navigation }: any) {
         </Text>
         <View style={{ gap: 11, marginTop: 12 }}>
           <TextField icon={<UserLine color={theme.gold2} size={19} />} label={hi ? 'पूरा नाम' : 'Full name'} value={name} onChangeText={setName} placeholder={hi ? 'जैसे: अमित शर्मा (अंग्रेज़ी में)' : 'Eg. Amit Sharma'} autoCapitalize="words" />
-          <Pressable onPress={() => { hTap(); setShowDate(true); }} style={[styles.picker, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fff' }]}>
+          <Pressable onPress={() => { hTap(); setShowDate(true); }} style={[styles.picker, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <CalendarIcon color={theme.gold2} size={19} />
             <View style={{ marginLeft: 12 }}>
               <Text style={[styles.pLabel, { color: theme.goldText }]}>{hi ? 'जन्म तिथि' : 'DATE OF BIRTH'}</Text>
@@ -232,7 +233,7 @@ export function NumerologyScreen({ navigation }: any) {
             </View>
             {profile.loShu.missing.length > 0 && (
               <Text style={[styles.gMiss, { color: theme.textMuted }]}>
-                {hi ? 'अनुपस्थित अंक: ' : 'Missing numbers: '}<Text style={{ color: '#e06a5a', fontFamily: fonts.interBold }}>{profile.loShu.missing.join(', ')}</Text>
+                {hi ? 'अनुपस्थित अंक: ' : 'Missing numbers: '}<Text style={{ color: theme.red, fontFamily: fonts.interBold }}>{profile.loShu.missing.join(', ')}</Text>
               </Text>
             )}
             {profile.loShu.presentArrows.length > 0 && (
@@ -252,7 +253,7 @@ export function NumerologyScreen({ navigation }: any) {
 
           {/* ── Core compatibility (Driver ↔ Conductor ↔ Name) ── */}
           <Text style={[styles.section, { color: theme.goldText }]}>{hi ? 'अंकों का आपसी तालमेल' : 'Core Number Harmony'}</Text>
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <CompatRow theme={theme} hi={hi} a={hi ? 'मूलांक' : 'Mulank'} an={profile.mulank.final} b={hi ? 'भाग्यांक' : 'Bhagyank'} bn={profile.bhagyank.final} rel={profile.coreCompatibility.driverConductor} relColor={relColor} L={L} />
             <CompatRow theme={theme} hi={hi} a={hi ? 'मूलांक' : 'Mulank'} an={profile.mulank.final} b={hi ? 'नामांक' : 'Namank'} bn={profile.namank.final} rel={profile.coreCompatibility.driverName} relColor={relColor} L={L} />
             <CompatRow theme={theme} hi={hi} a={hi ? 'भाग्यांक' : 'Bhagyank'} an={profile.bhagyank.final} b={hi ? 'नामांक' : 'Namank'} bn={profile.namank.final} rel={profile.coreCompatibility.conductorName} relColor={relColor} L={L} />
@@ -260,7 +261,7 @@ export function NumerologyScreen({ navigation }: any) {
 
           {/* ── Lucky ── */}
           {profile.lucky && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Text style={[styles.cardH, { color: theme.gold1 }]}>{hi ? '🍀 आपके शुभ तत्व' : '🍀 Your Lucky Elements'}</Text>
               <LuckyRow theme={theme} k={hi ? 'अंक' : 'Numbers'} v={profile.lucky.numbers.join(', ')} />
               <LuckyRow theme={theme} k={hi ? 'रंग' : 'Colours'} v={LL(profile.lucky.colors).join(', ')} />
@@ -271,7 +272,7 @@ export function NumerologyScreen({ navigation }: any) {
 
           {/* ── Number checker ── */}
           <Text style={[styles.section, { color: theme.goldText }]}>{hi ? 'मोबाइल / गाड़ी नंबर मिलान' : 'Mobile / Vehicle Number Match'}</Text>
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <Text style={[styles.sub, { color: theme.textMuted, marginBottom: 8 }]}>
               {hi ? `आपके मूलांक ${profile.mulank.final} से नंबर की मित्रता जाँचें।` : `Check a number's friendship with your Mulank ${profile.mulank.final}.`}
             </Text>
@@ -279,7 +280,7 @@ export function NumerologyScreen({ navigation }: any) {
               <TextInput
                 value={numInput} onChangeText={setNumInput} keyboardType="number-pad"
                 placeholder={hi ? 'जैसे: 98765 43210' : 'Eg. 98765 43210'} placeholderTextColor={theme.textMuted}
-                style={[styles.numInput, { borderColor: theme.cardBorder, color: theme.text, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.2)' : '#fff' }]}
+                style={[styles.numInput, { borderColor: theme.cardBorder, color: theme.text, backgroundColor: theme.cardBg2 }]}
               />
               <Pressable onPress={runCheck} style={[styles.checkBtn, { backgroundColor: theme.gold1 }]}>
                 <Text style={[styles.checkBtnTxt, { color: theme.goldInk }]}>{checkBusy ? '…' : (hi ? 'जाँचें' : 'Check')}</Text>
@@ -359,9 +360,9 @@ function Trinity({ theme, hi, label, tag, plain, data, focus }: { theme: any; hi
   const LL = (o?: { en: string[]; hi: string[] } | null) => (o ? (hi ? o.hi : o.en) : []);
   const m = data.meaning;
   return (
-    <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+    <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: (theme.isDark ? serviceSurfaces.numerology.tint : serviceSurfaces.numerology.lightTint)[2] }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <LinearGradient colors={['#fce8a8', '#e9b850']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.numCircle}>
+        <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.numCircle}>
           <Text style={styles.numBig}>{data.final}</Text>
         </LinearGradient>
         <View style={{ flex: 1, marginLeft: 16 }}>
@@ -399,8 +400,8 @@ function Trinity({ theme, hi, label, tag, plain, data, focus }: { theme: any; hi
             <>
               <Text style={[styles.meaningTxt, { color: theme.text }]}>{L(m.nature)}</Text>
               <View style={styles.scRow}>
-                <Text style={[styles.scTxt, { color: '#3ec77a' }]}>✓ {L(m.strength)}</Text>
-                <Text style={[styles.scTxt, { color: '#e0a92e' }]}>⚠ {L(m.caution)}</Text>
+                <Text style={[styles.scTxt, { color: theme.green }]}>✓ {L(m.strength)}</Text>
+                <Text style={[styles.scTxt, { color: theme.goldText }]}>⚠ {L(m.caution)}</Text>
               </View>
             </>
           )}
@@ -411,7 +412,7 @@ function Trinity({ theme, hi, label, tag, plain, data, focus }: { theme: any; hi
   );
 }
 function Badge({ theme, txt, gold, warn }: any) {
-  const c = warn ? '#e06a5a' : gold ? theme.gold1 : theme.textMuted;
+  const c = warn ? theme.red : gold ? theme.gold1 : theme.textMuted;
   return <View style={[styles.badge, { borderColor: c + '77' }]}><Text style={[styles.badgeTxt, { color: c }]}>{txt}</Text></View>;
 }
 function MiniStat({ theme, label, n, highlight }: any) {
@@ -444,7 +445,7 @@ function CompatRow({ theme, a, an, b, bn, rel, relColor, L }: any) {
 function GuideItem({ theme, icon, title, body }: { theme: any; icon: string; title: string; body: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Pressable onPress={() => { hTap(); setOpen((o) => !o); }} style={[styles.guideItem, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+    <Pressable onPress={() => { hTap(); setOpen((o) => !o); }} style={[styles.guideItem, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
       <View style={styles.guideHead}>
         <Text style={[styles.guideTitle, { color: theme.text }]}>{icon}  {title}</Text>
         <Text style={[styles.guideChevron, { color: theme.gold1 }]}>{open ? '−' : '+'}</Text>

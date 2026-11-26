@@ -9,13 +9,12 @@ import { SpeakButton } from './SpeakButton';
 import { SaralVivaran } from './SaralVivaran';
 import { aArea, aAstroText } from '../i18n/astro';
 
-const DEFAULT_BIRTH = { dob: '01-01-2000', tob: '06:42', tz: '+05:30', place: 'Jaipur' };
 const barColor = (s: number) => (s >= 70 ? '#3ec77a' : s >= 50 ? '#e0a92e' : '#e06a5a');
 
 function AreaCard({ a, theme, lang }: { a: PeriodPrediction['areas'][0]; theme: Theme; lang: 'en' | 'hi' }) {
   const col = barColor(a.score);
   return (
-    <View style={[styles.area, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+    <View style={[styles.area, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
       <View style={styles.areaHead}>
         <Text style={[styles.areaTitle, { color: theme.text }]}>{aArea(a.title, lang)}</Text>
         <Text style={[styles.areaScore, { color: col }]}>{a.score}%</Text>
@@ -41,7 +40,8 @@ export function PeriodForecast({ period }: { period: PredPeriod }) {
     setLoading(true); setErr(false); setData(null);
     (async () => {
       const b = await birthFromProfile().catch(() => null);
-      const birth = b || DEFAULT_BIRTH;
+      if (!b) { if (on) { setErr(true); setLoading(false); } return; }
+      const birth = b;
       try {
         const r = await getPeriodPrediction({ ...(birth as any), name: (b as any)?.name }, period);
         if (on) setData(r);
@@ -100,7 +100,7 @@ export function PeriodForecast({ period }: { period: PredPeriod }) {
 
       {/* phases (month / year) */}
       {!!phases.length && (
-        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
           <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'अवधि-वार' : 'Phase by phase'}</Text>
           {phases.map((p, i) => (
             <View key={i} style={[styles.phase, { borderTopColor: theme.line }]}>
@@ -113,7 +113,7 @@ export function PeriodForecast({ period }: { period: PredPeriod }) {
 
       {/* highlights */}
       {!!highlights.length && (
-        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
           <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'मुख्य बातें' : 'Highlights'}</Text>
           {highlights.map((hl, i) => (
             <View key={i} style={styles.hlRow}>
@@ -126,7 +126,7 @@ export function PeriodForecast({ period }: { period: PredPeriod }) {
 
       {/* best days / major dates */}
       {!!(bestDays.length || majorDates.length) && (
-        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
           <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'शुभ दिन / तिथियाँ' : 'Good Days / Key Dates'}</Text>
           {[...bestDays, ...majorDates].map((d, i) => (
             <Text key={i} style={[styles.dateLine, { color: theme.textSoft }]}>•  {aAstroText(d, lang)}</Text>
@@ -136,7 +136,7 @@ export function PeriodForecast({ period }: { period: PredPeriod }) {
 
       {/* remedies */}
       {!!remedies.length && (
-        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+        <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
           <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'उपाय' : 'Remedies'}</Text>
           {remedies.map((r, i) => (
             <View key={i} style={styles.remedy}>

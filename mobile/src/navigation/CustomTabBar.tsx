@@ -1,28 +1,22 @@
 import React, { useEffect } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Animated, {
-  useSharedValue, useAnimatedStyle, withSpring, withTiming, interpolate,
+  useSharedValue, useAnimatedStyle, useReducedMotion, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Defs, RadialGradient, Stop, Ellipse } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useTheme } from '../theme/ThemeProvider';
-import { useT } from '../i18n/LanguageProvider';
+import { useLang, useT } from '../i18n/LanguageProvider';
 import { fonts } from '../theme/tokens';
-import { GradientText } from '../components/GradientText';
 import { hTap } from '../lib/haptics';
 import { usePlayer } from '../audio/PlayerProvider';
 import {
-  HomeIcon, ChoghadiyaIcon, KundliIcon, LibraryIcon, ProfileIcon, IconProps,
+  HomeIcon, ChoghadiyaIcon, KundliIcon, LibraryIcon, ProfileIcon, type IconProps,
 } from '../components/icons/NavIcons';
 
-/** Height of the nav bar's content area ABOVE the safe-area inset. The docked
-    NowPlayingBar sits exactly `insets.bottom + NAV_CONTENT_HEIGHT` from the screen
-    bottom, so player + nav bar read as ONE continuous card. */
+// The mini-player uses these same dimensions to dock flush above the tabs.
 export const NAV_CONTENT_HEIGHT = 74;
-/** Rounded top corners of the unified bottom card — owned by the nav bar when idle,
-    handed to the docked NowPlayingBar while music plays. */
 export const NAV_TOP_RADIUS = 20;
 
 const ICONS: Record<string, (p: IconProps) => React.ReactElement> = {
@@ -33,173 +27,119 @@ const ICONS: Record<string, (p: IconProps) => React.ReactElement> = {
   Profile: ProfileIcon,
 };
 
-/** Active-tab glow: sirf soft radial gold aura — user ki pasand par ring circle
-    aur underline hata diye; highlight ab icon ki tint + ye halka glow hai.
-    Pure static SVG — only its wrapper's opacity animates. */
-function Medallion({ dark }: { dark: boolean }) {
-  return (
-    <Svg width={52} height={44} viewBox="0 0 52 44">
-      <Defs>
-        <RadialGradient id="navGlow" cx="50%" cy="48%" rx="50%" ry="50%">
-          <Stop offset="0%" stopColor={dark ? '#fce8a8' : '#e0a52e'} stopOpacity={dark ? 0.38 : 0.4} />
-          <Stop offset="55%" stopColor="#e9b850" stopOpacity={0.11} />
-          <Stop offset="82%" stopColor="#e9b850" stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Ellipse cx={26} cy={21} rx={26} ry={21} fill="url(#navGlow)" />
-    </Svg>
-  );
-}
+const DARK = {
+  surface: '#171116', dockSurface: '#1c131c', highlight: '#f0c98b',
+  selectedInk: '#362115', selectedLabel: '#f7d99e', inactive: '#d3c4c0',
+  line: '#e3b372', ripple: '#f3ce9029',
+};
+const LIGHT = {
+  surface: '#fffbf6', dockSurface: '#fff8ed', highlight: '#f5dfbd',
+  selectedInk: '#603613', selectedLabel: '#633715', inactive: '#69584e',
+  line: '#9d6338', ripple: '#82552f20',
+};
 
-/** One tab. All motion lives in Reanimated worklets on the UI THREAD, so the glow and
-    icon spring stay perfectly smooth even while the tab press mounts a heavy screen and
-    blocks JS — which is exactly when the old JS-driven traveling indicator stuttered.
-    (No traveling indicator here, ever: each tab's glow fades IN PLACE.) */
 function TabItem({
-  focused, label, Icon, onPress, isDark, activeColor, inactiveColor,
+  focused, label, accessibilityLabel, testID, Icon, onPress, onLongPress, palette, hindi, reducedMotion,
 }: {
-  focused: boolean;
-  label: string;
-  Icon: (p: IconProps) => React.ReactElement;
-  onPress: () => void;
-  isDark: boolean;
-  activeColor: string;
-  inactiveColor: string;
+  focused: boolean; label: string; accessibilityLabel: string; testID?: string;
+  Icon: (p: IconProps) => React.ReactElement; onPress: () => void; onLongPress: () => void;
+  palette: typeof DARK; hindi: boolean; reducedMotion: boolean;
 }) {
   const focus = useSharedValue(focused ? 1 : 0);
   const press = useSharedValue(0);
 
   useEffect(() => {
-    focus.value = withSpring(focused ? 1 : 0, { damping: 14, stiffness: 180, mass: 0.6 });
-  }, [focused, focus]);
+    const next = focused ? 1 : 0;
+    focus.value = reducedMotion ? next : withTiming(next, { duration: 185 });
+  }, [focus, focused, reducedMotion]);
 
-  const glowStyle = useAnimatedStyle(() => ({ opacity: focus.value }));
-  const iconStyle = useAnimatedStyle(() => ({
+  const indicator = useAnimatedStyle(() => ({
+    opacity: focus.value,
+    transform: [{ scaleX: 0.72 + 0.28 * focus.value }],
+  }));
+  const iconMotion = useAnimatedStyle(() => ({
     transform: [
-      { translateY: interpolate(focus.value, [0, 1], [0, -3]) },
-      { scale: interpolate(focus.value, [0, 1], [1, 1.12]) * interpolate(press.value, [0, 1], [1, 0.86]) },
+      { translateY: -2 * focus.value },
+      { scale: (1 + 0.045 * focus.value) * (1 - 0.12 * press.value) },
     ],
   }));
-  const labelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolate(focus.value, [0, 1], [1, -1]) }],
-  }));
+  const iconColor = focused ? palette.selectedInk : palette.inactive;
+  const labelColor = focused ? palette.selectedLabel : palette.inactive;
+  const fontFamily = hindi
+    ? (focused ? fonts.devanagariBold : fonts.devanagari)
+    : (focused ? fonts.interBold : fonts.interSemi);
 
   return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={() => { press.value = withTiming(1, { duration: 80 }); }}
-      onPressOut={() => { press.value = withSpring(0, { damping: 12, stiffness: 240 }); }}
-      hitSlop={4}
-      accessibilityRole="tab"
-      accessibilityState={{ selected: focused }}
-      accessibilityLabel={label}
-      style={styles.item}
-    >
-      <View style={styles.iconZone}>
-        <Animated.View style={[styles.glowWrap, glowStyle]} pointerEvents="none">
-          <Medallion dark={isDark} />
-        </Animated.View>
-        <Animated.View style={iconStyle}>
-          <Icon
-            color={focused ? activeColor : inactiveColor}
-            size={26}
-            fillOpacity={focused ? 0.2 : 0.1}
-          />
+    <Pressable onPress={onPress} onLongPress={onLongPress}
+      onPressIn={() => { if (!reducedMotion) press.value = withTiming(1, { duration: 75 }); }}
+      onPressOut={() => { press.value = reducedMotion ? 0 : withSpring(0, { stiffness: 265, damping: 19 }); }}
+      android_ripple={{ color: palette.ripple, foreground: true }}
+      accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={accessibilityLabel}
+      testID={testID} style={styles.item}>
+      <View style={styles.iconZone} importantForAccessibility="no-hide-descendants">
+        <Animated.View pointerEvents="none"
+          style={[styles.indicator, { backgroundColor: palette.highlight }, indicator]} />
+        <Animated.View style={iconMotion}>
+          <Icon color={iconColor} size={24} fillOpacity={focused ? 0.19 : 0} />
         </Animated.View>
       </View>
-
-      <Animated.View style={labelStyle}>
-        {focused ? (
-          <GradientText style={styles.label}>{label}</GradientText>
-        ) : (
-          <Text style={[styles.label, { color: inactiveColor }]} numberOfLines={1}>{label}</Text>
-        )}
-      </Animated.View>
-
+      <Text numberOfLines={2} maxFontSizeMultiplier={1.35} style={[styles.label, { color: labelColor, fontFamily }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
-/** Bottom nav — an edge-to-edge card FLUSH with the screen bottom: square bottom
-    corners, safe-area inset padded INSIDE, rounded top corners with a fading gold
-    hairline along the top edge. When music plays the NowPlayingBar docks directly
-    on top: it takes over the rounded corners + hairline while our top squares off
-    (UI-thread timing on borderRadius/opacity), so the two read as one card. */
 export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const isDark = theme.isDark;
+  const { lang } = useLang();
   const t = useT();
-
-  // usePlayer() is the COLD context (discrete events only, never position ticks),
-  // so this re-renders only when a track starts/stops — cheap.
+  const reducedMotion = useReducedMotion();
   const { track } = usePlayer();
   const docked = !!track;
-
+  const palette = theme.isDark ? DARK : LIGHT;
   const dock = useSharedValue(docked ? 1 : 0);
-  useEffect(() => {
-    dock.value = withTiming(docked ? 1 : 0, { duration: 160 });
-  }, [docked, dock]);
 
-  // corner + hairline handoff — pure UI-thread, no layout work
+  useEffect(() => {
+    const next = docked ? 1 : 0;
+    dock.value = reducedMotion ? next : withTiming(next, { duration: 160 });
+  }, [dock, docked, reducedMotion]);
+
   const cornerStyle = useAnimatedStyle(() => ({
-    borderTopLeftRadius: interpolate(dock.value, [0, 1], [NAV_TOP_RADIUS, 0]),
-    borderTopRightRadius: interpolate(dock.value, [0, 1], [NAV_TOP_RADIUS, 0]),
+    borderTopLeftRadius: NAV_TOP_RADIUS * (1 - dock.value),
+    borderTopRightRadius: NAV_TOP_RADIUS * (1 - dock.value),
   }));
-  const hairlineStyle = useAnimatedStyle(() => ({ opacity: 1 - dock.value }));
+  const edgeStyle = useAnimatedStyle(() => ({ opacity: 1 - dock.value }));
 
   return (
-    <Animated.View
-      style={[
-        styles.host,
-        {
-          backgroundColor: isDark ? '#0a0912' : '#ffffff',
-          paddingBottom: insets.bottom, // safe area lives INSIDE the bar → flush to the edge
-        },
-        cornerStyle,
-      ]}
-    >
-      {/* gold top hairline + soft inner sheen — hidden while the player owns the top edge */}
-      <Animated.View style={[styles.hairlineWrap, hairlineStyle]} pointerEvents="none">
-        <LinearGradient
-          colors={isDark
-            ? ['rgba(252,232,168,0)', 'rgba(252,232,168,0.85)', 'rgba(233,184,80,0.55)', 'rgba(252,232,168,0)']
-            : ['rgba(146,64,14,0)', 'rgba(146,64,14,0.55)', 'rgba(146,64,14,0.32)', 'rgba(146,64,14,0)']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.hairline}
-        />
-        <LinearGradient
-          colors={isDark
-            ? ['rgba(233,184,80,0.09)', 'rgba(233,184,80,0)']
-            : ['rgba(146,64,14,0.05)', 'rgba(146,64,14,0)']}
-          style={styles.sheen}
-        />
+    <Animated.View style={[
+      styles.host, {
+        backgroundColor: docked ? palette.dockSurface : palette.surface,
+        paddingBottom: insets.bottom,
+      }, cornerStyle,
+    ]}>
+      <Animated.View style={[styles.edge, edgeStyle]} pointerEvents="none">
+        <LinearGradient colors={[palette.line + '00', palette.line + 'A6', palette.line + '00']}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.edgeLine} />
       </Animated.View>
-
-      <View style={styles.row}>
+      <View style={[styles.row, { paddingLeft: 5 + insets.left, paddingRight: 5 + insets.right }]} accessibilityRole="tablist">
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const { options } = descriptors[route.key];
-          const label = (options.tabBarLabel as string) ?? t(`tab.${route.name.toLowerCase()}`, route.name);
-          const Icon = ICONS[route.name] ?? HomeIcon;
-
-          const onPress = () => {
-            hTap();
-            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
-          };
+          const label = typeof options.tabBarLabel === 'string'
+            ? options.tabBarLabel : t(`tab.${route.name.toLowerCase()}`, options.title || route.name);
 
           return (
-            <TabItem
-              key={route.key}
-              focused={focused}
-              label={label}
-              Icon={Icon}
-              onPress={onPress}
-              isDark={isDark}
-              activeColor={isDark ? '#f6d27a' : theme.gold1}
-              inactiveColor={isDark ? 'rgba(214,176,92,0.92)' : theme.navInactive}
+            <TabItem key={route.key} focused={focused} label={label}
+              accessibilityLabel={options.tabBarAccessibilityLabel || label} testID={options.tabBarButtonTestID}
+              Icon={ICONS[route.name] ?? HomeIcon} palette={palette} hindi={lang === 'hi'} reducedMotion={reducedMotion}
+              onPress={() => {
+                hTap();
+                const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+              }}
+              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
             />
           );
         })}
@@ -209,35 +149,16 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
 }
 
 const styles = StyleSheet.create({
-  /* edge-to-edge card, flush with the physical bottom: square bottom corners,
-     rounded top corners (animated off while the player is docked above) */
   host: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    shadowColor: '#000000',
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: -8 },
-    elevation: 14,
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    shadowColor: '#2b1817', shadowOpacity: 0.24, shadowRadius: 13,
+    shadowOffset: { width: 0, height: -4 }, elevation: 9,
   },
-  row: {
-    flexDirection: 'row',
-    height: NAV_CONTENT_HEIGHT,
-    paddingHorizontal: 8,
-    paddingTop: 2,
-  },
-
-  /* top-edge gold accent: 1.5px fading hairline + a whisper of gold sheen below it */
-  hairlineWrap: { position: 'absolute', top: 0, left: 0, right: 0, height: 26 },
-  hairline: { height: 1.5 },
-  sheen: { flex: 1 },
-
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  iconZone: { width: 48, height: 34, alignItems: 'center', justifyContent: 'center' },
-  glowWrap: { position: 'absolute', top: -5, alignItems: 'center', justifyContent: 'center' },
-
-
-  label: { fontSize: 9.5, lineHeight: 12, letterSpacing: 0.1, fontFamily: fonts.cinzel, fontWeight: '600' },
+  row: { flexDirection: 'row', height: NAV_CONTENT_HEIGHT, paddingTop: 3, paddingBottom: 2 },
+  edge: { position: 'absolute', top: 0, left: 14, right: 14 },
+  edgeLine: { height: 1.2 },
+  item: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14, overflow: 'hidden' },
+  iconZone: { width: 46, height: 31, alignItems: 'center', justifyContent: 'center' },
+  indicator: { position: 'absolute', width: 46, height: 29, borderRadius: 15, top: 0 },
+  label: { fontSize: 10, lineHeight: 13, textAlign: 'center', paddingHorizontal: 2, alignSelf: 'stretch' },
 });

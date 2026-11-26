@@ -36,7 +36,7 @@ export function ChartExplainModal({ view, lang, onClose }: { view: ExplainView |
                 {view.chips.length > 0 && (
                   <View style={styles.chips}>
                     {view.chips.map((c, i) => (
-                      <View key={i} style={[styles.chip, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.3)' : '#fff' }]}>
+                      <View key={i} style={[styles.chip, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
                         <DigDot d={c.dignity} />
                         <Text style={[styles.chipTxt, { color: theme.text }]}>{c.label}</Text>
                       </View>

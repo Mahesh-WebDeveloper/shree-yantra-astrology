@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { addUtcMonths, calculateAccessUntil, requiredUpfrontAmount, toClient } = require('./payment.service');
+const { addUtcMonths, calculateAccessUntil, isLegacyOneTimeCheckout, isProviderSyncDue, providerPlanMatches, requiredUpfrontAmount, toClient } = require('./payment.service');
+const { refreshUserEntitlement } = require('./payment.service');
+const PaymentSubscription = require('../models/PaymentSubscription');
+const User = require('../models/User');
 
 test('verified authenticated subscription grants access until trial end', () => {
   const now = new Date('2026-08-01T00:00:00.000Z');
@@ -18,10 +21,16 @@ test('unverified checkout never grants trial access', () => {
 test('active subscription grants access only through current period end', () => {
   const now = new Date('2026-08-01T00:00:00.000Z');
   const periodEnd = new Date('2026-09-01T00:00:00.000Z');
-  const active = calculateAccessUntil({ status: 'active', currentPeriodEnd: periodEnd }, now);
-  const expired = calculateAccessUntil({ status: 'active', currentPeriodEnd: new Date('2026-07-01T00:00:00.000Z') }, now);
+  const active = calculateAccessUntil({ status: 'active', checkoutVerifiedAt: now, currentPeriodEnd: periodEnd }, now);
+  const expired = calculateAccessUntil({ status: 'active', checkoutVerifiedAt: now, currentPeriodEnd: new Date('2026-07-01T00:00:00.000Z') }, now);
   assert.equal(active.toISOString(), periodEnd.toISOString());
   assert.equal(expired, null);
+});
+
+test('provider active status alone cannot unlock an unverified checkout', () => {
+  const now = new Date('2026-08-01T00:00:00.000Z');
+  const periodEnd = new Date('2026-09-01T00:00:00.000Z');
+  assert.equal(calculateAccessUntil({ status: 'active', currentPeriodEnd: periodEnd }, now), null);
 });
 
 test('cancelled and halted subscriptions do not grant access', () => {
@@ -33,11 +42,56 @@ test('cancelled and halted subscriptions do not grant access', () => {
 
 test('trial is offered once and returning subscribers owe the monthly amount upfront', () => {
   assert.equal(requiredUpfrontAmount({ initialPeriodType: 'trial' }), 100);
-  assert.equal(requiredUpfrontAmount({ initialPeriodType: 'paid' }), 49900);
+  assert.equal(requiredUpfrontAmount({ initialPeriodType: 'paid' }), 19900);
   assert.equal(toClient({ status: 'cancelled', trialConsumedAt: new Date() }).trialEligible, false);
 });
 
 test('paid introductory period advances by one calendar month', () => {
   const result = addUtcMonths(new Date('2027-01-31T12:30:00.000Z'), 1);
   assert.equal(result.toISOString(), '2027-02-28T12:30:00.000Z');
+});
+
+test('an existing subscription remains manageable after the configured plan changes', () => {
+  assert.equal(providerPlanMatches('plan_legacy', { providerPlanId: 'plan_legacy' }), true);
+  assert.equal(providerPlanMatches('plan_unrelated', { providerPlanId: 'plan_legacy' }), false);
+});
+
+test('legacy one-time Razorpay orders are not treated as recurring subscriptions', () => {
+  assert.equal(isLegacyOneTimeCheckout({ providerSubscriptionId: 'order_legacy' }), true);
+  assert.equal(isLegacyOneTimeCheckout({ providerSubscriptionId: 'checkout_legacy' }), true);
+  assert.equal(isLegacyOneTimeCheckout({ providerSubscriptionId: 'sub_recurring' }), false);
+});
+
+test('authenticated mandate is synced when its first monthly charge becomes due', () => {
+  const due = new Date('2026-11-09T10:33:01.000Z');
+  const subscription = { providerSubscriptionId: 'sub_live', status: 'authenticated', nextChargeAt: due };
+  assert.equal(isProviderSyncDue(subscription, new Date(due.getTime() - 1)), false);
+  assert.equal(isProviderSyncDue(subscription, due), true);
+  assert.equal(isProviderSyncDue({ ...subscription, status: 'cancelled' }, due), false);
+  assert.equal(isProviderSyncDue({ ...subscription, providerSubscriptionId: 'sub_test_1' }, due), false);
+});
+
+test('manual premium remains active when the Razorpay subscription has expired', async (t) => {
+  const subscription = {
+    status: 'expired', entitlementActive: false, accessUntil: null,
+    currentPeriodEnd: new Date('2026-01-01T00:00:00Z'),
+  };
+  t.mock.method(PaymentSubscription, 'findOne', async () => subscription);
+  t.mock.method(User, 'updateOne', async () => ({}));
+  const user = {
+    _id: '507f1f77bcf86cd799439011', plan: 'free', role: 'user',
+    manualPremium: { enabled: true, expiresAt: null },
+  };
+  assert.equal(await refreshUserEntitlement(user), true);
+  assert.equal(user.plan, 'premium');
+});
+
+test('public user exposes manual access even when stored plan is stale', () => {
+  const user = new User({ name: 'Guest', plan: 'free', manualPremium: { enabled: true } });
+  const publicUser = user.toPublic();
+  assert.equal(publicUser.plan, 'premium');
+  assert.equal(publicUser.access.source, 'manual');
+  assert.equal(publicUser.subscription.provider, 'manual');
+  assert.equal(publicUser.subscription.entitlementActive, true);
+  assert.equal(user.subscription, undefined);
 });

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shree Yantra — Razorpay Standard Checkout</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: #08070d;
+      color: #f7eed7;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: #14121b;
+      border: 1px solid #2b2538;
+      border-radius: 16px;
+      max-width: 440px;
+      width: 100%;
+      padding: 32px 28px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(212, 168, 67, 0.15);
+      border: 1px solid rgba(212, 168, 67, 0.4);
+      color: #f2cb73;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+    p.desc {
+      font-size: 14px;
+      color: #a49cb5;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+    .pricing {
+      background: #0a0910;
+      border: 1px solid #221e2c;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pricing .label {
+      font-size: 14px;
+      color: #c9c3d6;
+    }
+    .pricing .amount {
+      font-size: 26px;
+      font-weight: 800;
+      color: #f2cb73;
+    }
+    .features {
+      text-align: left;
+      font-size: 13px;
+      color: #c9c3d6;
+      margin-bottom: 24px;
+      line-height: 2;
+    }
+    .features li {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .features li::before {
+      content: "✓";
+      color: #52c41a;
+      font-weight: bold;
+    }
+    button.btn-pay {
+      width: 100%;
+      background: linear-gradient(135deg, #e3b34c 0%, #b88621 100%);
+      color: #0b0803;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 15px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px rgba(212, 168, 67, 0.3);
+    }
+    button.btn-pay:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(212, 168, 67, 0.45);
+    }
+    button.btn-pay:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .status-box {
+      margin-top: 20px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      word-break: break-all;
+    }
+    .status-box.success {
+      display: block;
+      background: rgba(82, 196, 26, 0.12);
+      border: 1px solid rgba(82, 196, 26, 0.4);
+      color: #73d13d;
+    }
+    .status-box.error {
+      display: block;
+      background: rgba(255, 77, 79, 0.12);
+      border: 1px solid rgba(255, 77, 79, 0.4);
+      color: #ff7875;
+    }
+    .status-box.info {
+      display: block;
+      background: rgba(24, 144, 255, 0.12);
+      border: 1px solid rgba(24, 144, 255, 0.4);
+      color: #69c0ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">SHREE YANTRA ASTROLOGY</div>
+    <h1>सुरक्षित भुगतान (Secure Checkout)</h1>
+    <p class="desc">UPI (PhonePe, GPay, Paytm), QR Code, Cards, Net Banking समर्थित हैं।</p>
+
+    <div class="pricing">
+      <div class="label">7 दिन का Premium ट्रायल</div>
+      <div class="amount">₹1.00</div>
+    </div>
+
+    <ul class="features">
+      <li>सभी उन्नत कुंडली, पंचांग एवं मुहूर्त फीचर्स</li>
+      <li>AI ज्योतिषी मार्गदर्शन एवं सटीक गणना</li>
+      <li>UPI, QR Scanner, Cards 100% सुरक्षित भुगतान</li>
+    </ul>
+
+    <div style="background: rgba(212,168,67,0.08); border: 1px dashed rgba(212,168,67,0.35); border-radius: 8px; padding: 12px; margin-bottom: 20px; font-size: 12px; text-align: left; line-height: 1.6;">
+      <div style="color: #f2cb73; font-weight: 700; margin-bottom: 4px;">🛠 Razorpay Sandbox Onboarding Test Details:</div>
+      <div>💳 <b>Test Card:</b> <code style="color:#ffd591;">4100 2800 0000 1007</code></div>
+      <div>📅 <b>Expiry:</b> <code style="color:#ffd591;">12/26</code> &nbsp;|&nbsp; 🔒 <b>CVV:</b> <code style="color:#ffd591;">123</code></div>
+      <div>⚡ <b>Test UPI:</b> <code style="color:#ffd591;">test@razorpay</code></div>
+    </div>
+
+    <button id="pay-btn" class="btn-pay" onclick="handleCheckout()">
+      ₹1 Pay to Start Trial
+    </button>
+
+    <div id="status-box" class="status-box"></div>
+  </div>
+
+  <script>
+    function showStatus(type, message) {
+      const box = document.getElementById('status-box');
+      box.className = 'status-box ' + type;
+      box.textContent = message;
+    }
+
+    async function handleCheckout() {
+      const btn = document.getElementById('pay-btn');
+      btn.disabled = true;
+      btn.textContent = 'सत्र तैयार हो रहा है...';
+      showStatus('info', 'Creating order with server...');
+
+      try {
+        // STEP 1: BACKEND - Create Order
+        const res = await fetch('/api/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: 100, currency: 'INR' })
+        });
+
+        const orderData = await res.json().catch(() => ({}));
+        const keyId = orderData.key_id || orderData.keyId || 'rzp_live_Tmw3M2H0a7ylsi';
+        const amount = orderData.amount || 100;
+        const currency = orderData.currency || 'INR';
+
+        showStatus('info', orderData.order_id 
+          ? 'Opening Razorpay modal for Order: ' + orderData.order_id 
+          : 'Opening Razorpay checkout session...');
+
+        // STEP 2: FRONTEND - Open Razorpay Checkout Modal
+        const options = {
+          key: keyId,
+          amount: amount,
+          currency: currency,
+          name: 'Shree Yantra Astrology',
+          description: '7-day Premium Trial (₹1)',
+          theme: { color: '#b88621' },
+          handler: async function (response) {
+            showStatus('info', 'Verifying payment with backend HMAC SHA256...');
+            try {
+              // STEP 3: BACKEND - Verify Signature
+              const verifyRes = await fetch('/api/verify-payment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_order_id: response.razorpay_order_id || orderData.order_id,
+                  razorpay_signature: response.razorpay_signature
+                })
+              });
+              const verifyData = await verifyRes.json();
+              if (verifyRes.ok && verifyData.success) {
+                showStatus('success', 'भुगतान सफल! (Payment Verified Successfully). Payment ID: ' + response.razorpay_payment_id);
+                btn.textContent = 'भुगतान सफल ✓';
+              } else {
+                throw new Error(verifyData.error || 'Payment signature verification failed.');
+              }
+            } catch (vErr) {
+              showStatus('error', 'सत्यापन विफल: ' + vErr.message);
+              btn.disabled = false;
+              btn.textContent = 'Retry Payment';
+            }
+          },
+          modal: {
+            ondismiss: function () {
+              showStatus('error', 'Payment cancelled by user.');
+              btn.disabled = false;
+              btn.textContent = '₹1 Pay to Start Trial';
+            }
+          }
+        };
+
+        if (orderData.order_id) {
+          options.order_id = orderData.order_id;
+        }
+
+        const rzp = new Razorpay(options);
+        rzp.on('payment.failed', function (response) {
+          showStatus('error', 'Payment failed: ' + (response.error.description || response.error.reason));
+          btn.disabled = false;
+          btn.textContent = 'Retry Payment';
+        });
+        rzp.open();
+
+      } catch (err) {
+        showStatus('error', 'त्रुटि (Error): ' + err.message);
+        btn.disabled = false;
+        btn.textContent = '₹1 Pay to Start Trial';
+      }
+    }
+  </script>
+</body>
+</html>

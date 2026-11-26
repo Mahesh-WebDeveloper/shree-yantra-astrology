@@ -27,7 +27,7 @@ export function KundliExploreScreen({ navigation }: any) {
 
   return (
     <Page title={hi ? 'कुंडली सीखें' : 'Learn Kundli'} onBack={() => { hTap(); navigation.goBack(); }}>
-      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
         <GradientText style={styles.h1}>{hi ? 'कुंडली में 12 खाने का मतलब' : 'What the 12 houses mean'}</GradientText>
         <Text style={[styles.sub, { color: theme.textMuted }]}>
           {hi ? 'कुंडली में 12 खाने (भाव) होते हैं — हर एक जीवन का एक अलग हिस्सा दर्शाता है। किसी भी खाने पर टैप करके उसका सरल अर्थ जानें। साथ ही सभी 16 वर्ग-चार्ट भी समझें।'
@@ -98,7 +98,7 @@ export function KundliExploreScreen({ navigation }: any) {
                 : 'A kundli is not one chart — each life-area has its own "divisional" chart. D1 whole life, D9 marriage, D10 career… traditionally read for kings.'}
           </Text>
           {VARGAS.map((v) => (
-            <View key={v.code} style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)', marginTop: 12 }]}>
+            <View key={v.code} style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg, marginTop: 12 }]}>
               <View style={styles.vHead}>
                 <View style={[styles.vCode, { borderColor: theme.gold2 + '66', backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : 'rgba(255,247,224,0.9)' }]}>
                   <Text style={[styles.vCodeTxt, { color: theme.gold1 }]}>{v.code}</Text>

@@ -40,7 +40,7 @@ function BoxCard({ chart, box, l, index }: { chart: ExampleChart; box: ChartBox;
             {box.planets.length === 0 ? (
               <Text style={[styles.emptyTxt, { color: theme.textMuted }]}>{l === 'hi' ? 'खाली' : 'empty'}</Text>
             ) : box.planets.map((bp) => (
-              <View key={bp.planet} style={[styles.grahaChip, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.3)' : '#fff' }]}>
+              <View key={bp.planet} style={[styles.grahaChip, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
                 <DignityDot dignity={bp.dignity} />
                 <Text style={[styles.grahaChipTxt, { color: theme.text }]}>{grahaLabel(bp.planet, l)}</Text>
                 {!!bp.dignity && <Text style={[styles.digTxt, { color: bp.dignity === 'debil' ? '#d98a8a' : theme.gold2 }]}>{dignityLabel(bp.dignity, l)}</Text>}

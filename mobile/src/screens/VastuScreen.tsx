@@ -1,12 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { serviceSurfaces } from '../theme/serviceSurfaces';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, Share, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Page } from '../components/Page';
 import { GradientText } from '../components/GradientText';
 import { GoldButton } from '../components/GoldButton';
 import { TextField } from '../components/TextField';
-import { UserLine } from '../components/icons/ProfileIcons';
 import { ServiceIcon } from '../components/icons/ServiceIcons';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
@@ -30,23 +30,27 @@ type RoomPick = Partial<Record<VastuRoomType, VastuDirectionKey | ''>>;
 
 const DIRS: { key: VastuDirectionKey; en: string; hi: string }[] = [
   { key: 'N', en: 'N', hi: 'उत्तर' },
-  { key: 'NE', en: 'NE', hi: 'ईशान' },
+  { key: 'NE', en: 'NE', hi: 'उत्तर-पूर्व' },
   { key: 'E', en: 'E', hi: 'पूर्व' },
-  { key: 'SE', en: 'SE', hi: 'अग्नि' },
+  { key: 'SE', en: 'SE', hi: 'दक्षिण-पूर्व' },
   { key: 'S', en: 'S', hi: 'दक्षिण' },
-  { key: 'SW', en: 'SW', hi: 'नैऋत्य' },
+  { key: 'SW', en: 'SW', hi: 'दक्षिण-पश्चिम' },
   { key: 'W', en: 'W', hi: 'पश्चिम' },
-  { key: 'NW', en: 'NW', hi: 'वायव्य' },
+  { key: 'NW', en: 'NW', hi: 'उत्तर-पश्चिम' },
   { key: 'CENTER', en: 'Center', hi: 'केंद्र' },
 ];
 
-const ROOM_FIELDS: { key: VastuRoomType; en: string; hi: string; required?: boolean }[] = [
-  { key: 'mainEntrance', en: 'Main entrance', hi: 'मुख्य प्रवेश', required: true },
-  { key: 'kitchen', en: 'Kitchen', hi: 'रसोई', required: true },
-  { key: 'masterBedroom', en: 'Master bedroom', hi: 'मुख्य शयनकक्ष', required: true },
+const ROOM_FIELDS: { key: VastuRoomType; en: string; hi: string }[] = [
+  { key: 'mainEntrance', en: 'Main entrance', hi: 'मुख्य प्रवेश' },
+  { key: 'kitchen', en: 'Kitchen', hi: 'रसोई' },
+  { key: 'masterBedroom', en: 'Master bedroom', hi: 'मुख्य शयनकक्ष' },
   { key: 'pujaRoom', en: 'Puja room', hi: 'पूजा कक्ष' },
   { key: 'toilet', en: 'Toilet', hi: 'शौचालय' },
   { key: 'staircase', en: 'Staircase', hi: 'सीढ़ियां' },
+  { key: 'bedroom', en: 'Other bedroom', hi: 'दूसरा बेडरूम' },
+  { key: 'livingRoom', en: 'Living room', hi: 'बैठक' },
+  { key: 'studyRoom', en: 'Study', hi: 'पढ़ाई का कमरा' },
+  { key: 'cashLocker', en: 'Cash locker', hi: 'तिजोरी' },
   { key: 'overheadWaterTank', en: 'Overhead tank', hi: 'ऊपरी टंकी' },
   { key: 'undergroundWater', en: 'Underground water', hi: 'भूमिगत जल' },
 ];
@@ -107,12 +111,12 @@ function DirectionPicker({
       {list.map((d) => {
         const on = value === d.key;
         return (
-          <Pressable key={d.key} onPress={() => { hSelect(); onChange(on ? '' : d.key); }}>
+          <Pressable key={d.key} accessibilityRole="button" accessibilityState={{selected:on}} onPress={() => { hSelect(); onChange(on ? '' : d.key); }}>
             <View style={[
               styles.dirChip,
               {
                 borderColor: on ? theme.gold2 : theme.cardBorder,
-                backgroundColor: on ? theme.gold1 : (theme.isDark ? 'rgba(255,255,255,0.03)' : '#fff'),
+                backgroundColor: on ? theme.gold1 : (theme.cardBg2),
               },
             ]}>
               <Text style={[styles.dirTxt, { color: on ? theme.goldInk : theme.gold1 }]}>{hi ? d.hi : d.en}</Text>
@@ -160,8 +164,8 @@ function PlanDiagram({ plan }: { plan: VastuPlan }) {
   const { lang } = useLang();
   const hi = lang === 'hi';
   const ink = theme.isDark ? '#fce8a8' : '#26190a';
-  const muted = theme.isDark ? 'rgba(252,232,168,0.62)' : '#5f3808';
-  const bg = theme.isDark ? '#040404' : '#fffaf0';
+  const muted = theme.textSoft;
+  const bg = theme.cardBg2;
   return (
     <View style={[styles.planBox, { borderColor: theme.cardBorder, backgroundColor: bg }]}>
       <Svg width="100%" height={330} viewBox="0 0 100 112">
@@ -232,14 +236,14 @@ function HouseGrid({ analysis }: { analysis: VastuAnalysisResponse }) {
     return d ? (hi ? d.hi : d.en) : k;
   };
   return (
-    <View style={[styles.planBox, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#040404' : '#fffaf0' }]}>
+    <View style={[styles.planBox, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
       <Svg width="100%" height={330} viewBox="0 0 100 110">
         <SvgText x={50} y={5} textAnchor="middle" fontSize={4} fontWeight="700" fill={theme.gold1}>{hi ? '↑ उत्तर' : '↑ NORTH'}</SvgText>
         <Rect x={2} y={8} width={96} height={96} rx={2.5} fill="none" stroke={theme.gold2} strokeWidth={0.7} />
         {GRID_ZONES.map((z) => {
           const x0 = 2 + z.col * CELL; const y0 = 8 + z.row * CELL;
           const items = byDir[z.key] || [];
-          const worst = items.some((i) => i.status === 'problem') ? 'problem' : items.some((i) => i.status === 'ok' || i.status === 'neutral' || i.status === 'unknown') && !items.some((i) => i.status === 'good') ? 'ok' : items.length ? 'good' : null;
+          const worst = items.some((i) => i.status === 'problem') ? 'problem' : items.some((i) => i.status !== 'good') ? 'ok' : items.length ? 'good' : null;
           return (
             <G key={z.key}>
               <Rect x={x0} y={y0} width={CELL} height={CELL} fill={worst ? statusColor(worst === 'ok' ? 'ok' : worst) + (theme.isDark ? '22' : '1d') : 'transparent'} stroke={theme.cardBorder} strokeWidth={0.35} />
@@ -251,13 +255,14 @@ function HouseGrid({ analysis }: { analysis: VastuAnalysisResponse }) {
                   </SvgText>
                 </G>
               ))}
+              {items.length > 3 && <SvgText x={x0+2} y={y0+30} fontSize={2.8} fill={theme.textSoft}>{hi ? `और ${items.length-3}` : `+${items.length-3} more`}</SvgText>}
               {z.key === 'CENTER' && items.length === 0 && (
                 <SvgText x={x0 + CELL / 2} y={y0 + CELL / 2 + 2} textAnchor="middle" fontSize={3} fill={theme.isDark ? 'rgba(252,232,168,0.5)' : '#8a6a3a'}>{hi ? 'खुला रखें' : 'keep open'}</SvgText>
               )}
             </G>
           );
         })}
-        <SvgText x={50} y={109} textAnchor="middle" fontSize={2.9} fill={theme.isDark ? 'rgba(252,232,168,0.62)' : '#5f3808'}>
+        <SvgText x={50} y={109} textAnchor="middle" fontSize={2.9} fill={theme.textSoft}>
           {hi ? '✓ सही जगह  ·  ~ ठीक-ठाक  ·  ✕ सुधार चाहिए' : '✓ right place  ·  ~ acceptable  ·  ✕ needs fixing'}
         </SvgText>
       </Svg>
@@ -270,14 +275,14 @@ function FindingCard({ item }: { item: VastuFinding }) {
   const { lang } = useLang();
   const hi = lang === 'hi';
   const danger = item.status === 'problem';
-  const ok = item.status === 'good' || item.status === 'ok';
-  const color = danger ? '#e06a5a' : ok ? '#3ec77a' : theme.gold1;
+  const ok = item.status === 'good';
+  const color = danger ? theme.red : ok ? theme.green : theme.goldText;
   return (
-    <View style={[styles.finding, { borderColor: danger ? '#e06a5a88' : theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.025)' : '#fffdf8' }]}>
+    <View style={[styles.finding, { borderColor: danger ? '#e06a5a88' : theme.cardBorder, backgroundColor: theme.cardBg }]}>
       <View style={styles.findingHead}>
         <View style={[styles.statusDot, { backgroundColor: color }]} />
         <Text style={[styles.findingTitle, { color: theme.text }]}>{L(item.title, hi)}</Text>
-        <Text style={[styles.severity, { color }]}>{item.severity.toUpperCase()}</Text>
+        <Text style={[styles.severity, { color }]}>{hi ? ({positive:'अनुकूल',low:'ठीक',medium:'ध्यान दें',high:'प्राथमिकता'}[item.severity]) : item.severity.toUpperCase()}</Text>
       </View>
       <Text style={[styles.findingText, { color: theme.textSoft }]}>{L(item.finding, hi)}</Text>
       <Text style={[styles.findingWhy, { color: theme.textMuted }]}>{L(item.recommendation, hi)}</Text>
@@ -292,7 +297,13 @@ export function VastuScreen({ navigation }: any) {
   const dialog = useDialog();
 
   const [propertyType, setPropertyType] = useState('home');
-  const [facing, setFacing] = useState<VastuDirectionKey>('E');
+  const [facing, setFacing] = useState<VastuDirectionKey | ''>('');
+  const [openRoom, setOpenRoom] = useState<VastuRoomType | null>('mainEntrance');
+  const [section, setSection] = useState<'actions' | 'maps' | 'guide'>('actions');
+  const [map, setMap] = useState<'current' | 'suggested'>('current');
+  const [showAll, setShowAll] = useState(false);
+  const requestId = useRef(0);
+  useEffect(() => () => { requestId.current++; }, []);
   const [width, setWidth] = useState('30');
   const [length, setLength] = useState('45');
   const [bedrooms, setBedrooms] = useState(2);
@@ -306,31 +317,55 @@ export function VastuScreen({ navigation }: any) {
   const [compassFor, setCompassFor] = useState<'facing' | VastuRoomType | null>(null);
 
   const input = useMemo(() => {
-    const cleanRooms: any = {};
-    Object.entries(rooms).forEach(([k, v]) => { if (v) cleanRooms[k] = v; });
+    const cleanRooms: RoomPick = {};
+    Object.entries(rooms).forEach(([k, v]) => { if (v) cleanRooms[k as VastuRoomType] = v; });
     return {
       propertyType,
       facing,
-      plot: { width: Number(width) || 30, length: Number(length) || 45, unit: 'ft' },
+      plot: { width: Number(width), length: Number(length), unit: 'ft' },
       rooms: cleanRooms,
       requirements: { bedrooms, floors: 1, includePujaRoom: true, includeStudy: bedrooms <= 2 },
     };
   }, [propertyType, facing, width, length, rooms, bedrooms]);
 
+  const roomCount = Object.keys(input.rooms).length;
+  const commercial = propertyType === 'shop' || propertyType === 'office';
+  const roomFields = commercial
+    ? [...ROOM_FIELDS.filter(r => r.key === 'mainEntrance' || r.key === 'cashLocker'), ...ROOM_FIELDS.filter(r => r.key !== 'mainEntrance' && r.key !== 'cashLocker')]
+    : ROOM_FIELDS;
+  const editDetails = () => {
+    requestId.current++;
+    setAnalysis(null);
+    setAi(null);
+    setAsking(false);
+    setQuestion('');
+  };
   const runAnalyze = async () => {
     if (busy) return;
+    if (!facing || ![input.plot.width,input.plot.length].every(n => Number.isFinite(n) && n > 0)) {
+      dialog(hi ? 'जानकारी पूरी करें' : 'Check your details', !facing
+        ? (hi ? 'मुख्य दरवाज़े की दिशा चुनें या कंपास से मापें।' : 'Choose the facing direction or measure it with the compass.')
+        : (hi ? 'लंबाई और चौड़ाई फीट में भरें। दोनों शून्य से अधिक होनी चाहिए।' : 'Enter a positive length and width in feet.'));
+      return;
+    }
     hTap();
+    const id = ++requestId.current;
     setBusy(true);
     setAi(null);
     try {
       const res = await analyzeVastu(input);
+      if (id !== requestId.current) return;
+      setSection(roomCount ? 'actions' : 'maps');
+      setMap(roomCount ? 'current' : 'suggested');
+      setShowAll(false);
       setAnalysis(res);
       hSuccess();
     } catch (e: any) {
+      if (id !== requestId.current) return;
       hError();
       dialog(hi ? 'त्रुटि' : 'Error', e?.message || (hi ? 'वास्तु जांच पूरी नहीं हो पाई।' : 'Could not check Vastu.'));
     } finally {
-      setBusy(false);
+      if (id === requestId.current) setBusy(false);
     }
   };
 
@@ -338,17 +373,20 @@ export function VastuScreen({ navigation }: any) {
     const q = (override || question).trim();
     if (!q || asking) return;
     hTap();
+    const id = ++requestId.current;
     setAsking(true);
     try {
-      const res = await askVastu({ ...input, question: q, analysis: analysis || undefined });
+      const res = await askVastu({ ...input, question: q });
+      if (id !== requestId.current) return;
       setAi(res);
-      if (!analysis) setAnalysis(res.analysis);
+
       setQuestion('');
     } catch (e: any) {
+      if (id !== requestId.current) return;
       hError();
       dialog(hi ? 'उत्तर नहीं मिला' : 'No answer', e?.message || (hi ? 'कृपया फिर प्रयास करें।' : 'Please try again.'));
     } finally {
-      setAsking(false);
+      if (id === requestId.current) setAsking(false);
     }
   };
 
@@ -356,14 +394,16 @@ export function VastuScreen({ navigation }: any) {
     setRooms((prev) => ({ ...prev, [key]: value }));
   };
 
+  const firstFinding = analysis?.priority[0] ?? analysis?.findings[0];
   const quickQuestions = hi
-    ? ['मेरे घर की सबसे बड़ी गलती क्या है?', 'बिना तोड़-फोड़ रसोई कैसे ठीक करूं?', 'इस प्लॉट के लिए सही नक्शा समझाएं']
-    : ['What is the biggest issue in my home?', 'How do I fix the kitchen without demolition?', 'Explain the best map for this plot'];
+    ? [...(firstFinding ? [`${firstFinding.room.hi} के बारे में मेरी रिपोर्ट क्या कहती है?`, 'बिना तोड़-फोड़ कौन सा सुधार पहले करूँ?'] : []), 'इस नक्शे की दिशाएँ कैसे समझूँ?']
+    : [...(firstFinding ? [`What does my report say about the ${firstFinding.room.en.toLowerCase()}?`, 'Which change can I make first without remodelling?'] : []), 'How do I read the directions on this map?'];
 
   return (
-    <Page title={hi ? 'वास्तु शास्त्र' : 'Vastu Shastra'} onBack={() => { hTap(); navigation.goBack(); }}>
+    <Page key={analysis ? 'report' : 'form'} title={hi ? 'वास्तु शास्त्र' : 'Vastu Shastra'} onBack={() => { hTap(); navigation.goBack(); }}>
+      {!analysis && <View pointerEvents={busy ? 'none' : 'auto'}>
       <LinearGradient
-        colors={theme.isDark ? ['#171005', '#000000'] : ['#ffffff', '#fff4dc']}
+        colors={(theme.isDark ? serviceSurfaces.vastu.tint : serviceSurfaces.vastu.lightTint)}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[styles.hero, { borderColor: theme.cardBorder }]}
@@ -371,15 +411,15 @@ export function VastuScreen({ navigation }: any) {
         <View style={[styles.heroIcon, { borderColor: theme.gold2 + '66', backgroundColor: theme.isDark ? 'rgba(233,184,80,0.08)' : '#fff' }]}>
           <VastuGlyph color={theme.gold1} size={34} />
         </View>
-        <GradientText style={styles.heroTitle}>{hi ? 'घर, दुकान और ऑफिस का वास्तु ऑडिट' : 'Home, Shop and Office Vastu Audit'}</GradientText>
+        <GradientText style={styles.heroTitle}>{hi ? 'अपनी जगह का वास्तु जानें' : 'Explore your space'}</GradientText>
         <Text style={[styles.heroSub, { color: theme.textSoft }]}>
           {hi
-            ? 'दिशा, कमरे और प्लॉट साइज से स्रोत-आधारित जांच, सुधार और सुझाया गया सुंदर नक्शा। व्याख्या केवल rule-engine result पर आधारित है।'
-            : 'Source-cited checking from directions, rooms and plot size, with corrections and a suggested zoning map. Explanations are based only on the rule-engine result.'}
+            ? 'पहले मुख्य दरवाज़े की दिशा चुनें। फिर अपने कमरे जोड़ें और नक्शे पर देखें कि कहाँ क्या सुधार कर सकते हैं।'
+            : 'Choose the direction your entrance faces, add the rooms you know and explore your layout and suggested changes.'}
         </Text>
       </LinearGradient>
 
-      {/* CTA → learn Vastu from zero (chapter-wise course) */}
+      {/* Chapter-by-chapter Vastu course */}
       <Pressable
         onPress={() => { hTap(); navigation.navigate('VastuLearn'); }}
         style={({ pressed }) => [styles.learnCta, { borderColor: theme.gold1, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : 'rgba(255,247,224,0.95)', opacity: pressed ? 0.9 : 1 }]}
@@ -393,13 +433,13 @@ export function VastuScreen({ navigation }: any) {
         <Text style={[styles.learnCtaArrow, { color: theme.gold1 }]}>›</Text>
       </Pressable>
 
-      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.9)' }]}>
+      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
         <Text style={[styles.section, { color: theme.goldText }]}>{hi ? 'मूल जानकारी' : 'Basic Details'}</Text>
         <View style={styles.typeRow}>
           {PROPERTY_TYPES.map((p) => {
             const on = propertyType === p.key;
             return (
-              <Pressable key={p.key} onPress={() => { hSelect(); setPropertyType(p.key); }} style={{ flex: 1 }}>
+              <Pressable key={p.key} accessibilityRole="button" accessibilityState={{selected:on}} onPress={() => { hSelect(); setPropertyType(p.key); }} style={{ flex: 1 }}>
                 <View style={[styles.typeChip, { backgroundColor: on ? theme.gold1 : 'transparent', borderColor: on ? theme.gold1 : theme.cardBorder }]}>
                   <Text style={[styles.typeTxt, { color: on ? theme.goldInk : theme.gold1 }]}>{hi ? p.hi : p.en}</Text>
                 </View>
@@ -408,20 +448,21 @@ export function VastuScreen({ navigation }: any) {
           })}
         </View>
         <View style={styles.labelRow}>
-          <Text style={[styles.label, { color: theme.goldText }]}>{hi ? 'घर का मुँह किस दिशा में है?' : 'Which way does the house face?'}</Text>
+          <Text style={[styles.label, { color: theme.goldText }]}>{hi ? 'मुख्य दरवाज़े से बाहर देखते समय दिशा क्या है?' : 'Which way do you face looking out of the main door?'}</Text>
           <Pressable onPress={() => { hTap(); setCompassFor('facing'); }} style={[styles.compassBtn, { borderColor: theme.gold2, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : 'rgba(255,247,224,0.95)' }]}>
             <Text style={[styles.compassBtnTxt, { color: theme.gold1 }]}>🧭 {hi ? 'दिशा पता नहीं? कंपास खोलें' : "Don't know? Open compass"}</Text>
           </Pressable>
         </View>
-        <DirectionPicker value={facing} onChange={(v) => v && setFacing(v)} />
+        <DirectionPicker value={facing} onChange={(v) => setFacing(v)} />
         <View style={styles.dimRow}>
           <View style={{ flex: 1 }}>
-            <TextField icon={<UserLine color={theme.gold2} size={19} />} label={hi ? 'चौड़ाई ft' : 'Width ft'} value={width} onChangeText={setWidth} keyboardType="numeric" placeholder="30" />
+            <TextField icon={<Text style={{color:theme.goldText,fontSize:20}}>↔</Text>} label={hi ? 'चौड़ाई ft' : 'Width ft'} value={width} onChangeText={setWidth} keyboardType="numeric" placeholder="30" />
           </View>
           <View style={{ flex: 1 }}>
-            <TextField icon={<UserLine color={theme.gold2} size={19} />} label={hi ? 'लंबाई ft' : 'Length ft'} value={length} onChangeText={setLength} keyboardType="numeric" placeholder="45" />
+            <TextField icon={<Text style={{color:theme.goldText,fontSize:20}}>↕</Text>} label={hi ? 'लंबाई ft' : 'Length ft'} value={length} onChangeText={setLength} keyboardType="numeric" placeholder="45" />
           </View>
         </View>
+        {!commercial && <>
         <Text style={[styles.label, { color: theme.goldText }]}>{hi ? 'बेडरूम' : 'Bedrooms'}</Text>
         <View style={styles.dirWrap}>
           {[1, 2, 3, 4, 5].map((n) => (
@@ -432,27 +473,27 @@ export function VastuScreen({ navigation }: any) {
             </Pressable>
           ))}
         </View>
+        </>}
       </View>
 
-      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.9)' }]}>
-        <Text style={[styles.section, { color: theme.goldText }]}>{hi ? 'मौजूदा घर की दिशा भरें' : 'Enter Current Room Directions'}</Text>
-        <Text style={[styles.helper, { color: theme.textMuted }]}>
-          {hi ? 'जो जानकारी पता हो वही भरें। खाली छोड़ने पर वह कमरा audit score में नहीं जोड़ा जाएगा।' : 'Fill only what you know. Blank rooms are not counted in the audit score.'}
-        </Text>
-        {ROOM_FIELDS.map((r) => (
-          <View key={r.key} style={styles.roomBlock}>
-            <View style={styles.roomTitleRow}>
-              <Text style={[styles.roomTitle, { color: theme.text }]}>{hi ? r.hi : r.en}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {r.required && <Text style={[styles.req, { color: theme.gold2 }]}>{hi ? 'मुख्य' : 'core'}</Text>}
-                <Pressable onPress={() => { hTap(); setCompassFor(r.key); }} hitSlop={8}>
-                  <Text style={[styles.compassMini, { color: theme.gold1 }]}>🧭</Text>
-                </Pressable>
-              </View>
-            </View>
-            <DirectionPicker value={rooms[r.key] || ''} onChange={(v) => setRoomDir(r.key, v)} allowCenter={r.key !== 'mainEntrance'} />
-          </View>
-        ))}
+      <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
+        <Text style={[styles.section, {color:theme.goldText}]}>{hi ? 'कमरे और उनकी दिशाएँ' : 'Rooms and directions'}</Text>
+        <Text style={[styles.helper,{color:theme.textSoft}]}>{hi ? 'एक कमरा चुनें। जगह के बीच में खड़े होकर उस कमरे की दिशा दर्ज करें।' : 'Select a room. From the centre of the property, enter the direction towards it.'}</Text>
+        <Text accessibilityLiveRegion="polite" style={[styles.roomTitle,{color:theme.goldText}]}>{hi ? `दिशाएँ दर्ज · ${roomCount}` : `Directions added · ${roomCount}`}</Text>
+        {roomFields.map(r => {
+          const open = openRoom === r.key;
+          const direction = DIRS.find(d => d.key === rooms[r.key]);
+          return <View key={r.key} style={[styles.roomPanel,{borderColor:open ? theme.gold2 : theme.cardBorder,backgroundColor:open ? theme.cardBg2 : theme.cardBg}]}>
+            <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>{hSelect();setOpenRoom(open ? null : r.key);}} style={styles.roomToggle}>
+              <Text style={[styles.roomTitle,{flex:1,color:theme.text}]}>{L(r,hi)}</Text>
+              <Text style={{color:direction ? theme.goldText : theme.textMuted,flexShrink:1}}>{direction ? L(direction,hi) : (hi ? 'दिशा चुनें' : 'Set direction')}</Text>
+              <Text style={{color:theme.goldText}}>{open ? '−' : '+'}</Text>
+            </Pressable>
+            {open && <View style={styles.roomChoices}><DirectionPicker value={rooms[r.key]} onChange={v=>setRoomDir(r.key,v)} allowCenter={r.key !== 'mainEntrance'}/>
+              <Pressable accessibilityRole="button" onPress={()=>setCompassFor(r.key)} style={styles.measure}><Text style={{color:theme.goldText}}>🧭 {hi ? 'कंपास से मापें' : 'Measure with compass'}</Text></Pressable>
+            </View>}
+          </View>;
+        })}
         <Pressable
           onPress={runAnalyze}
           disabled={busy}
@@ -467,12 +508,12 @@ export function VastuScreen({ navigation }: any) {
               </View>
             )}
             <View style={{ flex: 1 }}>
-              <Text style={[styles.auditCtaTitle, { color: theme.buttonInk }]} numberOfLines={1}>
-                {busy ? (hi ? 'जांच हो रही है…' : 'Checking…') : (hi ? 'वास्तु ऑडिट बनाएँ' : 'Create Vastu Audit')}
+              <Text style={[styles.auditCtaTitle, { color: theme.buttonInk }]} >
+                {busy ? (hi ? 'जांच हो रही है…' : 'Checking…') : (roomCount ? (hi ? 'मेरी वास्तु रिपोर्ट देखें' : 'See my Vastu report') : (hi ? 'उदाहरण नक्शा देखें' : 'View example plan'))}
               </Text>
               {!busy && (
-                <Text style={[styles.auditCtaSub, { color: theme.buttonInk }]} numberOfLines={1}>
-                  {hi ? 'स्कोर, सुधार व आदर्श नक्शा' : 'Score, fixes & ideal map'}
+                <Text style={[styles.auditCtaSub, { color: theme.buttonInk }]} >
+                  {roomCount ? (hi ? 'कमरों की जाँच, सुधार और नक्शा' : 'Findings, changes and map') : (hi ? 'कमरे जोड़ने पर स्कोर भी मिलेगा' : 'Add rooms for a score')}
                 </Text>
               )}
             </View>
@@ -481,6 +522,7 @@ export function VastuScreen({ navigation }: any) {
         </Pressable>
       </View>
 
+      </View>}
       {analysis && (
         <View style={{ gap: 14, marginTop: 14 }}>
           <View style={[styles.card, styles.resultCard, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.04)' : 'rgba(255,250,236,0.95)' }]}>
@@ -488,13 +530,29 @@ export function VastuScreen({ navigation }: any) {
             <View style={{ flex: 1 }}>
               <GradientText style={styles.resultTitle}>{L(analysis.summary.title, hi)}</GradientText>
               <Text style={[styles.resultText, { color: theme.textSoft }]}>{L(analysis.summary.text, hi)}</Text>
-              <Text style={[styles.resultNote, { color: theme.textMuted }]}>{L(analysis.summary.note, hi)}</Text>
+              <Text style={[styles.resultNote, { color: theme.textSoft }]}>{hi ? `जाँची गई जगहें · ${analysis.summary.auditedRooms}` : `Areas checked · ${analysis.summary.auditedRooms}`}</Text>
+              <Text style={[styles.resultNote, { color: theme.textMuted }]}>{hi ? 'यह स्कोर पारंपरिक वास्तु नियमों पर आधारित है।' : 'This score reflects traditional Vastu rules.'}</Text>
             </View>
           </View>
 
-          {Object.keys(analysis.roomInputs || {}).length > 0 && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf8' }]}>
-              <Text style={[styles.section, { color: theme.goldText, marginTop: 0 }]}>{hi ? 'आपका मौजूदा घर — नक्शे पर' : 'Your Current Home — On The Map'}</Text>
+          <View style={styles.reportTools}>
+            <Pressable accessibilityRole="button" onPress={editDetails} style={[styles.tool,{borderColor:theme.cardBorder}]}><Text style={{color:theme.goldText}}>{hi ? 'विवरण बदलें' : 'Edit details'}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={async()=>{
+              const lines = [hi ? 'मेरी वास्तु रिपोर्ट' : 'My Vastu report', L(analysis.summary.title,hi),
+                ...(analysis.summary.score == null ? [] : [`${hi ? 'स्कोर' : 'Score'} · ${analysis.summary.score}/100`]),
+                ...analysis.findings.map(f => L(f.title,hi)+' — '+L(f.recommendation,hi)), L(analysis.summary.note,hi)];
+              try {await Share.share({message:lines.join('\n\n')});} catch {dialog(hi ? 'शेयर नहीं हुआ' : 'Could not share',hi ? 'कृपया फिर कोशिश करें।' : 'Please try again.');}
+            }} style={[styles.tool,{borderColor:theme.cardBorder}]}><Text style={{color:theme.goldText}}>{hi ? 'रिपोर्ट शेयर करें' : 'Share report'}</Text></Pressable>
+          </View>
+          <View accessibilityRole="tablist" style={styles.reportTools}>{([
+            ['actions','सुधार','Findings'],['maps','नक्शा','Maps'],['guide','पूछें','Ask']
+          ] as const).map(([id,h,e])=><Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:section===id}} onPress={()=>setSection(id)} style={[styles.tab,{borderColor:theme.cardBorder,backgroundColor:section===id?theme.gold1:theme.cardBg}]}>
+            <Text style={{textAlign:'center',color:section===id?theme.goldInk:theme.text}}>{hi?h:e}</Text></Pressable>)}</View>
+          {section==='maps' && <>
+          {roomCount>0 && <View style={styles.reportTools}>{(['current','suggested'] as const).map(id=><Pressable accessibilityRole="button" accessibilityState={{selected:map===id}} key={id} onPress={()=>setMap(id)} style={[styles.tool,{borderColor:map===id?theme.gold2:theme.cardBorder}]}><Text style={{color:theme.goldText}}>{id==='current' ? (hi?'मेरी जगह':'My layout') : (hi?'उदाहरण नक्शा':'Example plan')}</Text></Pressable>)}</View>}
+          {map === 'current' && roomCount > 0 && (
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
+              <Text style={[styles.section, { color: theme.goldText, marginTop: 0 }]}>{hi ? 'आपकी जगह का नक्शा' : 'Your current layout'}</Text>
               <Text style={[styles.helper, { color: theme.textMuted }]}>
                 {hi ? 'हर कमरा उसी दिशा के खाने में दिखाया गया है जो आपने भरी — हरा ✓ मतलब सही जगह, लाल ✕ मतलब सुधार चाहिए।'
                     : 'Each room is drawn in the direction you entered — green ✓ means right place, red ✕ means it needs fixing.'}
@@ -503,10 +561,10 @@ export function VastuScreen({ navigation }: any) {
             </View>
           )}
 
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf8' }]}>
+          {map==='suggested' && <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <View style={styles.sectionLine}>
               <ServiceIcon name="vastu" color={theme.gold1} size={24} />
-              <Text style={[styles.section, { color: theme.goldText, marginTop: 0 }]}>{hi ? 'आपके लिए आदर्श नक्शा' : 'Ideal Map For You'}</Text>
+              <Text style={[styles.section, { color: theme.goldText, marginTop: 0 }]}>{hi ? 'आवासीय वास्तु का उदाहरण' : 'Example residential zoning plan'}</Text>
             </View>
             <Text style={[styles.helper, { color: theme.textMuted }]}>{L(analysis.suggestedPlan.subtitle, hi)}</Text>
             <PlanDiagram plan={analysis.suggestedPlan} />
@@ -516,26 +574,32 @@ export function VastuScreen({ navigation }: any) {
                 {L(n.text, hi)}
               </Text>
             ))}
-          </View>
-
-          {analysis.priority.length > 0 && (
-            <View style={{ gap: 10 }}>
-              <Text style={[styles.section, { color: theme.goldText }]}>{hi ? 'पहले ये सुधार करें' : 'Fix These First'}</Text>
-              {analysis.priority.map((f) => <FindingCard key={f.id} item={f} />)}
-            </View>
-          )}
-
-          {analysis.findings.length > 0 && (
-            <View style={{ gap: 10 }}>
-              <Text style={[styles.section, { color: theme.goldText }]}>{hi ? 'पूरा ऑडिट' : 'Full Audit'}</Text>
-              {analysis.findings.map((f) => <FindingCard key={f.id} item={f} />)}
-            </View>
-          )}
-
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf8' }]}>
+          </View>}
+          </>}
+          {section==='actions' && <>
+            {analysis.priority.length>0 && <View style={{gap:10}}>
+              <Text style={[styles.section,{color:theme.goldText}]}>{hi?'पहले यहाँ ध्यान दें':'Start here'}</Text>
+              {analysis.priority.map(f=><FindingCard key={f.id} item={f}/>)}
+            </View>}
+            {analysis.suggestedPlan.correctionsForExisting.length>0 && <View style={[styles.card,{borderColor:theme.cardBorder,backgroundColor:theme.cardBg2}]}>
+              <Text style={[styles.section,{color:theme.goldText}]}>{hi?'बिना तोड़-फोड़ के उपाय':'Changes without remodelling'}</Text>
+              {analysis.suggestedPlan.correctionsForExisting.map(c=><View key={c.roomType} style={[styles.learnItem,{borderColor:theme.cardBorder}]}>
+                <Text style={[styles.roomTitle,{color:theme.text}]}>{L(c.room,hi)} · {L(c.current,hi)}</Text>
+                <Text style={[styles.findingText,{color:theme.textSoft}]}>{L(c.nonDemolition,hi)}</Text>
+              </View>)}
+            </View>}
+            {analysis.findings.length>0 ? <>
+              <Pressable accessibilityRole="button" accessibilityState={{expanded:showAll || !analysis.priority.length}} onPress={()=>setShowAll(!showAll)} disabled={!analysis.priority.length} style={[styles.tool,{borderColor:theme.cardBorder}]}>
+                <Text style={{color:theme.goldText}}>{hi?'कमरेवार रिपोर्ट':'Room-by-room report'} · {analysis.findings.length} {analysis.priority.length ? (showAll?'−':'+') : ''}</Text>
+              </Pressable>
+              {(showAll || !analysis.priority.length) && analysis.findings.map(f=><FindingCard key={f.id} item={f}/>)}
+            </> : <Text style={[styles.resultText,{color:theme.textSoft}]}>{hi?'कमरे की जाँच के लिए विवरण बदलें और उसकी दिशा जोड़ें।':'Edit details and add a room direction to see its findings.'}</Text>}
+          </>}
+          {section==='guide' && <>
+          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <Text style={[styles.section, { color: theme.goldText, marginTop: 0 }]}>{hi ? 'वास्तु मार्गदर्शन' : 'Vastu Guide'}</Text>
             <Text style={[styles.helper, { color: theme.textMuted }]}>
-              {hi ? 'उत्तर केवल आपके audit result, map और source data के आधार पर दिए जाते हैं।' : 'Answers come only from your audit result, map and source data.'}
+              {hi ? 'अपनी रिपोर्ट में दिख रहे किसी कमरे या उपाय के बारे में पूछें।' : 'Answers come only from your audit result, map and source data.'}
             </Text>
             <View style={styles.quickRow}>
               {quickQuestions.map((q) => (
@@ -552,7 +616,7 @@ export function VastuScreen({ navigation }: any) {
               placeholder={hi ? 'अपना वास्तु प्रश्न लिखें...' : 'Ask your Vastu question...'}
               placeholderTextColor={theme.textMuted}
               multiline
-              style={[styles.askInput, { color: theme.text, borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.45)' : '#fff' }]}
+              style={[styles.askInput, { color: theme.text, borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}
             />
             <GoldButton label={asking ? (hi ? 'उत्तर बन रहा है...' : 'Preparing...') : (hi ? 'मार्गदर्शन से पूछें' : 'Ask the Guide')} onPress={() => sendAsk()} variant="ghost" />
             {asking && <ActivityIndicator color={theme.gold1} style={{ marginTop: 12 }} />}
@@ -573,7 +637,7 @@ export function VastuScreen({ navigation }: any) {
             )}
           </View>
 
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf8' }]}>
+          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <Text style={[styles.section, { color: theme.goldText, marginTop: 0 }]}>{hi ? 'वास्तु सीखें' : 'Learn Vastu'}</Text>
             {analysis.learn.map((topic) => (
               <View key={topic.id} style={[styles.learnItem, { borderColor: theme.cardBorder }]}>
@@ -583,7 +647,7 @@ export function VastuScreen({ navigation }: any) {
             ))}
           </View>
 
-          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : '#fffdf8' }]}>
+          <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
             <Text style={[styles.section, { color: theme.goldText, marginTop: 0 }]}>{hi ? 'विश्वसनीय स्रोत' : 'Trusted Sources'}</Text>
             {analysis.sourcesUsed.map((s) => (
               <Text key={s.id} style={[styles.source, { color: theme.textMuted }]}>
@@ -593,6 +657,7 @@ export function VastuScreen({ navigation }: any) {
             ))}
             <Text style={[styles.safety, { color: theme.textMuted }]}>{L(analysis.safety.text, hi)}</Text>
           </View>
+          </>}
         </View>
       )}
 
@@ -600,11 +665,11 @@ export function VastuScreen({ navigation }: any) {
       <VastuCompass
         visible={compassFor != null}
         title={compassFor === 'facing'
-          ? (hi ? 'घर की फेसिंग दिशा' : 'House Facing Direction')
+          ? (hi ? 'मुख्य दरवाज़े की दिशा' : 'Facing direction')
           : `${hi ? (ROOM_FIELDS.find((r) => r.key === compassFor)?.hi || '') : (ROOM_FIELDS.find((r) => r.key === compassFor)?.en || '')} ${hi ? 'की दिशा' : 'direction'}`}
         instruction={compassFor === 'facing'
           ? (hi ? 'मुख्य दरवाज़े के अंदर खड़े होकर बाहर (गली/सड़क) की ओर मुँह करें।' : 'Stand inside the main door and face outside (toward the street).')
-          : (hi ? 'घर के बीचों-बीच खड़े होकर उस कमरे की ओर मुँह करें।' : 'Stand at the centre of the house and face toward that room.')}
+          : (hi ? 'जगह के बीचों-बीच खड़े होकर उस कमरे की ओर मुँह करें।' : 'Stand at the centre of the property and face toward that room.')}
         onPick={(d: CompassDir) => {
           if (compassFor === 'facing') setFacing(d);
           else if (compassFor) setRoomDir(compassFor, d);
@@ -617,6 +682,13 @@ export function VastuScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+  reportTools:{flexDirection:'row', flexWrap:'wrap', gap:8},
+  tab:{flexGrow:1,minWidth:72,alignItems:'center',justifyContent:'center',minHeight:46,paddingHorizontal:10,borderWidth:1,borderRadius:16},
+  tool:{alignItems:'center',justifyContent:'center',minHeight:44,paddingHorizontal:14,borderWidth:1,borderRadius:16},
+  roomPanel:{marginTop:8,borderWidth:1,borderRadius:14},
+  roomToggle:{flexDirection:'row',alignItems:'center',gap:8,minHeight:48,paddingHorizontal:12},
+  roomChoices:{padding:12,paddingTop:0,gap:6},
+  measure:{minHeight:44,justifyContent:'center',alignSelf:'flex-start'},
   hero: { borderWidth: 1, borderRadius: 22, padding: 18, overflow: 'hidden', alignItems: 'center' },
   heroIcon: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   heroTitle: { fontFamily: fonts.playfairBold, fontSize: 24, lineHeight: 30, textAlign: 'center' },
@@ -625,7 +697,7 @@ const styles = StyleSheet.create({
   section: { fontFamily: fonts.cinzelSemi, fontSize: 13.5, letterSpacing: 1, marginTop: 2, marginBottom: 10 },
   sectionLine: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 6 },
   typeRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  typeChip: { minHeight: 38, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  typeChip: { minHeight: 44, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   typeTxt: { fontFamily: fonts.interSemi, fontSize: 12 },
   label: { fontFamily: fonts.interSemi, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', marginTop: 12, marginBottom: 8 },
   labelRow: { flexDirection: 'column', gap: 6 },
@@ -647,7 +719,7 @@ const styles = StyleSheet.create({
   helper: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 17, marginBottom: 10 },
   dimRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
   dirWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  dirChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 8, minWidth: 45, alignItems: 'center' },
+  dirChip: { minHeight:44,justifyContent:'center',borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 8, minWidth: 45, alignItems: 'center' },
   dirTxt: { fontFamily: fonts.interSemi, fontSize: 11.5 },
   roomBlock: { marginTop: 14 },
   roomTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
@@ -665,7 +737,7 @@ const styles = StyleSheet.create({
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   findingTitle: { flex: 1, fontFamily: fonts.interBold, fontSize: 13.2 },
   severity: { fontFamily: fonts.interBold, fontSize: 9.5, letterSpacing: 0.8 },
-  findingText: { fontFamily: fonts.inter, fontSize: 12.4, lineHeight: 18, marginTop: 8 },
+  findingText: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 21, marginTop: 8 },
   findingWhy: { fontFamily: fonts.inter, fontSize: 11.4, lineHeight: 16.5, marginTop: 6 },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
   quickChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 7 },

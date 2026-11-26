@@ -90,7 +90,7 @@ export function VedicReadingScreen({ navigation }: any) {
 
           {/* janma details */}
           {!!j && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'जन्म विवरण' : 'Birth Profile'}</Text>
               <View style={styles.chipRow}>
                 <Chip label={lang === 'hi' ? 'गण' : 'Gana'} value={L(j.gana)} theme={theme} />
@@ -107,7 +107,7 @@ export function VedicReadingScreen({ navigation }: any) {
 
           {/* Naamakshar (naming syllable) */}
           {!!data.naamakshar && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'नामाक्षर' : 'Naming Syllable (Naamakshar)'}</Text>
               <View style={styles.namRow}>
                 <GradientText style={styles.namSyl}>{data.naamakshar.syllable}</GradientText>
@@ -118,7 +118,7 @@ export function VedicReadingScreen({ navigation }: any) {
 
           {/* Birth Panchang */}
           {!!data.birthPanchang && (
-            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+            <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
               <Text style={[styles.h, { color: theme.gold1 }]}>{lang === 'hi' ? 'जन्म पंचांग' : 'Birth Panchang'}</Text>
               <View style={styles.chipRow}>
                 <Chip label={lang === 'hi' ? 'तिथि' : 'Tithi'} value={`${lang === 'hi' ? (data.birthPanchang.tithi.hi || data.birthPanchang.tithi.name) : data.birthPanchang.tithi.name} (${lang === 'hi' ? data.birthPanchang.tithi.pakshaHi : data.birthPanchang.tithi.paksha})`} theme={theme} />
@@ -143,7 +143,7 @@ export function VedicReadingScreen({ navigation }: any) {
           {grouped.map((g) => {
             const c = CAT[g.cat] || CAT.personality;
             return (
-              <View key={g.cat} style={[styles.card, { borderColor: c.color + '55', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.85)' }]}>
+              <View key={g.cat} style={[styles.card, { borderColor: c.color + '55', backgroundColor: theme.cardBg }]}>
                 <Text style={[styles.h, { color: c.color }]}>{c.icon}  {lang === 'hi' ? c.hi : c.en}</Text>
                 <View style={{ gap: 11, marginTop: 8 }}>
                   {g.items.map((p) => <PredCard key={p.key} p={p} lang={lang} theme={theme} />)}

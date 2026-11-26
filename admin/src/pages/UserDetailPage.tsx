@@ -83,9 +83,14 @@ export default function UserDetailPage() {
   const [tab, setTab] = useState<Tab>('overview')
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [grantDays, setGrantDays] = useState('30')
+  const [grantNote, setGrantNote] = useState('')
 
   useEffect(() => {
-    if (userQuery.data) setDraft(userQuery.data)
+    if (userQuery.data) {
+      setDraft(userQuery.data)
+      setGrantNote(userQuery.data.manualPremium?.note || '')
+    }
   }, [userQuery.data])
 
   const invalidate = () => {
@@ -99,7 +104,7 @@ export default function UserDetailPage() {
   }
 
   const updateMutation = useMutation({
-    mutationFn: (payload: Partial<User>) => endpoints.updateUser(id!, payload),
+    mutationFn: (payload: Parameters<typeof endpoints.updateUser>[1]) => endpoints.updateUser(id!, payload),
     onSuccess: (updated) => {
       setDraft(updated)
       setDirty(false)
@@ -123,10 +128,16 @@ export default function UserDetailPage() {
     if (!draft) return
     updateMutation.mutate({
       name: draft.name,
-      plan: draft.plan,
       role: draft.role,
       blocked: draft.blocked,
     })
+  }
+
+  const changeManualAccess = (enabled: boolean) => {
+    const days = Number(grantDays)
+    updateMutation.mutate({ manualPremium: enabled
+      ? { enabled: true, expiresAt: Number.isFinite(days) && days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null, note: grantNote }
+      : { enabled: false } })
   }
 
   const patch = (next: Partial<User>) => {
@@ -271,12 +282,46 @@ export default function UserDetailPage() {
               <Field label="Display name">
                 <Input value={draft.name} onChange={(e) => patch({ name: e.target.value })} />
               </Field>
-              <Field label="Plan">
-                <Select value={draft.plan} onChange={(e) => patch({ plan: e.target.value as User['plan'] })}>
-                  <option value="free">Free</option>
-                  <option value="premium">Premium</option>
-                </Select>
-              </Field>
+              <div className="rounded-lg border border-border bg-background p-4">
+                <p className="flex items-center gap-2 font-medium"><Crown className="size-4 text-amber-600" /> Premium access</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {draft.access?.active
+                    ? `Active via ${draft.access.source}${draft.access.expiresAt ? ` until ${formatDateTime(draft.access.expiresAt)}` : ''}.`
+                    : 'No active premium access.'}
+                </p>
+                {draft.manualPremium?.enabled ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Manual grant {draft.manualPremium.active ? 'active' : 'expired'}
+                    {draft.manualPremium.expiresAt ? ` · ends ${formatDateTime(draft.manualPremium.expiresAt)}` : ' · no expiry'}.
+                  </p>
+                ) : null}
+                <p className="mt-3 text-xs text-muted-foreground">Grant access without a Razorpay payment. Existing paid subscriptions keep their own billing schedule.</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Field label="Grant duration">
+                    <Select value={grantDays} onChange={(e) => setGrantDays(e.target.value)}>
+                      <option value="7">7 days</option>
+                      <option value="30">30 days</option>
+                      <option value="90">90 days</option>
+                      <option value="0">No expiry</option>
+                    </Select>
+                  </Field>
+                  <Field label="Internal note (optional)">
+                    <Input value={grantNote} maxLength={300} onChange={(e) => setGrantNote(e.target.value)} placeholder="Reason for this grant" />
+                  </Field>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button type="button" size="sm" disabled={dirty || updateMutation.isPending} onClick={() => changeManualAccess(true)}>
+                    {updateMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Crown className="size-4" />}
+                    {draft.manualPremium?.active ? 'Extend access' : 'Grant premium access'}
+                  </Button>
+                  {draft.manualPremium?.enabled ? (
+                    <Button type="button" variant="secondary" size="sm" disabled={dirty || updateMutation.isPending} onClick={() => changeManualAccess(false)}>
+                      Revoke manual access
+                    </Button>
+                  ) : null}
+                </div>
+                {dirty ? <p className="mt-2 text-xs text-muted-foreground">Save account changes before changing access.</p> : null}
+              </div>
               <Field label="Role">
                 <Select value={draft.role} onChange={(e) => patch({ role: e.target.value as User['role'] })}>
                   <option value="user">User</option>

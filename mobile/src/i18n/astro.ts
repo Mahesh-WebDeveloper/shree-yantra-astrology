@@ -5,7 +5,7 @@
  */
 import { Lang } from './strings';
 
-const normalizeTerm = (name: string) => name
+const normalizeTerm = (name: string) => String(name || '')
   .replace(/([a-z])([A-Z])/g, '$1 $2')
   .replace(/\d+[A-Z]?$/i, '')
   .replace(/\s+/g, ' ')
@@ -14,9 +14,10 @@ const normalizeTerm = (name: string) => name
 const pick = (map: Record<string, string>, name: string | undefined, lang: Lang) => {
   if (!name) return name || '';
   if (lang !== 'hi') return name;
-  const clean = normalizeTerm(name);
-  const foundKey = Object.keys(map).find((key) => key.toLowerCase() === clean.toLowerCase());
-  return map[name] || map[name.trim()] || map[clean] || (foundKey ? map[foundKey] : name);
+  const str = String(name);
+  const clean = normalizeTerm(str);
+  const foundKey = Object.keys(map || {}).find((key) => key.toLowerCase() === clean.toLowerCase());
+  return (map && (map[str] || map[str.trim()] || map[clean] || (foundKey ? map[foundKey] : str))) || str;
 };
 
 const YOGA_WORD_HI: Record<string, string> = {
@@ -149,13 +150,13 @@ const PANCHANG_LABEL: Record<string, string> = {
 };
 // Choghadiya period descriptions
 const PERIOD_DESC: Record<string, string> = {
-  Amrit: 'सबसे शुभ समय — किसी भी पवित्र या महत्वपूर्ण कार्य के लिए उत्तम।',
-  Shubh: 'पूजा, नए कार्यों और शुभ कामों के लिए उत्कृष्ट।',
-  Labh: 'व्यापार, लेन-देन, सौदे और खरीदारी के लिए अच्छा समय।',
-  Char: 'चलायमान समय — यात्रा और जल्दी के कामों के लिए उपयुक्त।',
-  Udveg: 'नए कार्यों से बचें — केवल सामान्य कामों के लिए ठीक।',
-  Kaal: 'अशुभ समय — महत्वपूर्ण शुरुआत टाल दें।',
-  Rog: 'विवाद और रोग से जुड़ा — मुख्य कार्यों से बचें।',
+  Amrit: 'यह पूजा या किसी ज़रूरी काम की शुरुआत के लिए अच्छा समय है।',
+  Shubh: 'इस समय आप पूजा कर सकते हैं या कोई नया काम शुरू कर सकते हैं।',
+  Labh: 'यह समय खरीदारी, पैसों के लेन-देन और व्यापार की बातचीत के लिए अच्छा माना जाता है।',
+  Char: 'इस समय यात्रा शुरू करना या बाहर के छोटे काम निपटाना ठीक माना जाता है।',
+  Udveg: 'रोज़ के काम जारी रखें। नया काम शुरू करने के लिए अगले शुभ समय का इंतज़ार करें।',
+  Kaal: 'अभी ज़रूरी काम की तैयारी कर लें। उसकी शुरुआत अगले शुभ समय में करें।',
+  Rog: 'रोज़ के काम कर सकते हैं। ज़रूरी काम की शुरुआत अगले शुभ समय के लिए रखें।',
 };
 const BLURB: Record<string, string> = {
   Amrit: 'अत्यंत शुभ समय', Shubh: 'महत्वपूर्ण कार्यों के लिए', Labh: 'धन-संबंधी कार्यों के लिए',

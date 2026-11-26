@@ -1,13 +1,18 @@
-import React from 'react';
-import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, Text, StyleSheet, Pressable, useWindowDimensions, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NAV_CONTENT_HEIGHT, NAV_TOP_RADIUS } from '../navigation/CustomTabBar';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
-import { usePlayer, usePlayerTime, SHEET_SPRING } from './PlayerProvider';
+import { libraryPalette, libraryGold, libraryGoldInk, libraryRipple } from '../theme/library';
+import { usePlayer, usePlayerTime } from './PlayerProvider';
+import { usePlayerSheetGesture } from './usePlayerSheetGesture';
+import { PlayerCover } from './PlayerCover';
+import { PlayerOm } from './PlayerOm';
+import { useT } from '../i18n/LanguageProvider';
 import { PlayIcon, PauseIcon, PrevIcon, NextIcon, CloseIcon, EqBars, BookmarkIcon } from './PlayerIcons';
 import { toggleSaved, useLibraryStore } from '../lib/libraryStore';
 import { hSelect } from '../lib/haptics';
@@ -26,70 +31,49 @@ function ProgressLine({ trackColor, fillColor }: { trackColor: string; fillColor
 
 export function NowPlayingBar({ hasBottomNav = true }: { hasBottomNav?: boolean }) {
   const { theme } = useTheme();
+  const palette = libraryPalette(theme);
   const insets = useSafeAreaInsets();
-  const { track, isPlaying, toggle, next, prev, stop, setExpanded, openSheet, sheetY, screenH } = usePlayer();
+  const t = useT();
+  const {
+    track, isPlaying, loading, toggle, next, prev, canStep, stop, openSheet, artworkUrl, expanded,
+    setDockHeight, setDockBottom, sheetProgress,
+  } = usePlayer();
   const { width } = useWindowDimensions();
   const { saved } = useLibraryStore();
-  const compact = width < 380;
-
-  // whole-bar spring press feedback (UI-thread transform only)
-  const barScale = useSharedValue(1);
-  const barPressStyle = useAnimatedStyle(() => ({ transform: [{ scale: barScale.value }] }));
-
-  // Big-music-player style: bar docked rehti hai; swipe UP par PURA full player finger ke
-  // saath upar uthta (height grow) hai aur release par smooth spring se khulta hai.
-  const pan = Gesture.Pan()
-    .activeOffsetY([-10, 10])
-    .failOffsetX([-28, 28])
-    .onStart(() => {
-      // mount the full player just off-screen so it can follow the finger up
-      sheetY.value = screenH;
-      runOnJS(setExpanded)(true);
-    })
-    .onUpdate((event) => {
-      // drag up (translationY < 0) raises the sheet from the bottom, interactively
-      sheetY.value = Math.max(0, Math.min(screenH, screenH + event.translationY));
-    })
-    .onEnd((event) => {
-      const open = event.translationY < -screenH * 0.16 || event.velocityY < -650;
-      if (open) {
-        sheetY.value = withSpring(0, { ...SHEET_SPRING, velocity: event.velocityY });
-      } else {
-        sheetY.value = withTiming(screenH, { duration: 200 }, (finished) => {
-          if (finished) runOnJS(setExpanded)(false);
-        });
-      }
-    });
-
-  if (!track) return null;
-
-  // DOCKED (tab screens): the bar sits DIRECTLY on the nav bar — same edge-to-edge
-  // width, rounded top corners + gold hairline (taken over from the nav bar, whose
-  // top squares off underneath) → the two read as one continuous card.
-  // FLOATING (screens without the bottom nav): the classic bordered pill.
+  const compact = width < 365;
   const docked = hasBottomNav;
   const dockBottom = insets.bottom + (docked ? NAV_CONTENT_HEIGHT : 14);
+  const pan = usePlayerSheetGesture(true);
+  const dockAnimation = useAnimatedStyle(() => ({
+    opacity: interpolate(sheetProgress.value, [0, 0.55, 1], [1, 0.55, 0], Extrapolation.CLAMP),
+  }));
+
+  useEffect(() => { setDockBottom(dockBottom); }, [dockBottom, setDockBottom]);
+
+  if (!track) return null;
   const isSaved = saved.includes(track.id);
 
   return (
     <View
       style={[styles.wrap, docked ? styles.wrapDocked : styles.wrapFloating, { bottom: dockBottom }]}
       pointerEvents="box-none"
+      accessibilityElementsHidden={expanded}
+      aria-hidden={expanded}
+      importantForAccessibility={expanded ? "no-hide-descendants" : "auto"}
     >
       <GestureDetector gesture={pan}>
         <Animated.View
           collapsable={false}
+          onLayout={(event) => setDockHeight(event.nativeEvent.layout.height)}
           style={[
             styles.bar,
             docked ? styles.barDocked : styles.barFloating,
             compact && styles.barCompact,
             {
-              // fully opaque: this surface lives inside a transform-animated wrapper
-              // (press scale) — translucency would white-composite on Android
-              backgroundColor: theme.isDark ? '#0e0e16' : '#fffbf3',
-              borderColor: theme.cardBorder,
+              backgroundColor: palette.paper,
+              borderColor: palette.border,
             },
-            barPressStyle,
+            dockAnimation,
           ]}
         >
           {docked ? (
@@ -104,45 +88,60 @@ export function NowPlayingBar({ hasBottomNav = true }: { hasBottomNav?: boolean 
               pointerEvents="none"
             />
           ) : null}
-          <View style={[styles.handle, { backgroundColor: theme.cardBorder }]} />
-          <ProgressLine trackColor={theme.line} fillColor={theme.gold1} />
+          <View style={[styles.handle, { backgroundColor: palette.border }]} />
+          <ProgressLine trackColor={palette.border} fillColor={palette.gold} />
 
           <Pressable
-            style={styles.expandZone}
+            style={({ pressed }) => [styles.expandZone, pressed && styles.pressed]}
             onPress={openSheet}
-            onPressIn={() => { barScale.value = withSpring(0.985, { damping: 22, stiffness: 420, mass: 0.6 }); }}
-            onPressOut={() => { barScale.value = withSpring(1, { damping: 15, stiffness: 300, mass: 0.7 }); }}
-            hitSlop={4}
+            android_ripple={libraryRipple}
+            accessibilityRole="button"
+            accessibilityLabel={track.title}
+            accessibilityHint={t('player.expand', 'Expand music player')}
           >
-            <View style={[styles.art, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.12)' : 'rgba(176,115,22,0.10)' }]}>
-              <Text style={[styles.om, { color: theme.gold1, opacity: isPlaying ? 0.28 : 1 }]}>ॐ</Text>
-              {isPlaying ? (
-                <View style={styles.artEq} pointerEvents="none">
-                  <EqBars color={theme.gold1} playing height={13} barWidth={2.5} gap={2} />
+            <PlayerCover compact uri={artworkUrl} size={42} fallback={
+              <View style={[styles.art, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#352517' : '#f5e5cb' }]}>
+                <View style={{ opacity: isPlaying && !expanded ? 0.25 : 1 }}>
+                  <PlayerOm size={22} color={palette.gold} />
                 </View>
-              ) : null}
-            </View>
+                {isPlaying && !expanded && (
+                  <View style={styles.artEq} pointerEvents="none">
+                    <EqBars color={theme.gold1} playing height={13} barWidth={2.5} gap={2} />
+                  </View>
+                )}
+              </View>
+            } />
             <View style={styles.info}>
-              <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{track.title}</Text>
-              <Text style={[styles.sub, { color: theme.textMuted }]} numberOfLines={1}>{track.sub}</Text>
+              <Text style={[styles.title, { color: palette.ink }]} numberOfLines={1}>{track.title}</Text>
+              <Text style={[styles.sub, { color: palette.dim }]} numberOfLines={1}>{track.sub}</Text>
             </View>
           </Pressable>
 
-          {!compact ? <Pressable onPress={prev} hitSlop={8} style={styles.btn}><PrevIcon color={theme.goldText} /></Pressable> : null}
-          <Pressable onPress={toggle} hitSlop={8} style={styles.playBtn}>
-            <View style={[styles.playInner, { backgroundColor: theme.gold1 }]}>
-              {isPlaying ? <PauseIcon color={theme.goldInk} size={16} /> : <PlayIcon color={theme.goldInk} size={16} />}
-            </View>
+          {width >= 425 && canStep && (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('player.previous', 'Previous track')} onPress={prev} style={styles.btn}>
+              <PrevIcon color={theme.goldText} />
+            </Pressable>
+          )}
+          <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? t('player.pause', 'Pause') : t('player.play', 'Play')} onPress={toggle} style={styles.btn}>
+            <LinearGradient colors={libraryGold} style={styles.playInner}>
+              {loading ? <ActivityIndicator size="small" color={libraryGoldInk} /> :
+                isPlaying ? <PauseIcon color={libraryGoldInk} size={16} /> : <PlayIcon color={libraryGoldInk} size={16} />}
+            </LinearGradient>
           </Pressable>
-          {!compact ? <Pressable onPress={next} hitSlop={8} style={styles.btn}><NextIcon color={theme.goldText} /></Pressable> : null}
-          <Pressable
-            onPress={() => { hSelect(); toggleSaved(track.id); }}
-            hitSlop={8}
-            style={[styles.btn, isSaved && { backgroundColor: 'rgba(233,184,80,0.16)', borderRadius: 15 }]}
-          >
-            <BookmarkIcon color={isSaved ? theme.gold1 : theme.textMuted} active={isSaved} />
+          {width >= 425 && canStep && (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('player.next', 'Next track')} onPress={next} style={styles.btn}>
+              <NextIcon color={theme.goldText} />
+            </Pressable>
+          )}
+          {!compact && (
+            <Pressable accessibilityRole="button" accessibilityLabel={isSaved ? t('player.unsave', 'Remove bookmark') : t('player.save', 'Bookmark track')}
+              onPress={() => { hSelect(); toggleSaved(track.id); }} style={styles.btn}>
+              <BookmarkIcon color={isSaved ? theme.gold1 : theme.textMuted} active={isSaved} />
+            </Pressable>
+          )}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('player.close', 'Close player')} onPress={stop} style={styles.btn}>
+            <CloseIcon color={theme.textMuted} />
           </Pressable>
-          <Pressable onPress={stop} hitSlop={8} style={styles.btn}><CloseIcon color={theme.textMuted} /></Pressable>
         </Animated.View>
       </GestureDetector>
     </View>
@@ -170,21 +169,20 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: -8 },
     elevation: 0,
   },
-  barCompact: { gap: 6, paddingHorizontal: 8 },
+  barCompact: { gap: 4, paddingHorizontal: 8 },
+  pressed: { opacity: 0.78 },
   topHairline: { position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 },
-  handle: { position: 'absolute', top: 5, alignSelf: 'center', width: 36, height: 3, borderRadius: 2, opacity: 0.9 },
+  handle: { position: 'absolute', top: 5, left: '50%', marginLeft: -18, width: 36, height: 3, borderRadius: 2, opacity: 0.9 },
   /* progress line lives at the BOTTOM edge — in docked mode it doubles as the fine
      seam between player and nav bar within the unified card */
   progress: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 2 },
   progressFill: { height: 2 },
   expandZone: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
-  art: { width: 38, height: 38, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  om: { fontSize: 18, fontFamily: fonts.devanagari },
+  art: { width: 42, height: 42, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   artEq: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, minWidth: 0 },
   title: { fontFamily: fonts.interSemi, fontSize: 13 },
   sub: { fontFamily: fonts.inter, fontSize: 10.5, marginTop: 1 },
-  btn: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  playBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  playInner: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  btn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  playInner: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
