@@ -1,3 +1,4 @@
+import { openLegalPage } from '../lib/legalLinks';
 import { BrandLogo } from '../components/BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -427,7 +428,7 @@ export function PhoneAuthScreen({ navigation }: any) {
                 <Text style={styles.primaryText}>{operation === 'send' ? t('auth.sending', 'SENDING…') : t('auth.sendOtp', 'SEND OTP')}</Text>
               </LinearGradient>
             </Pressable>
-            <Text style={[styles.terms, { color: palette.muted }]}>{t('auth.terms', 'By continuing you agree to our Terms & Privacy Policy.')}</Text>
+            <Text style={[styles.terms, { color: palette.muted }]}>{hi ? 'जारी रखने पर आप ' : 'By continuing, you agree to our '}<Text accessibilityRole="link" style={{ textDecorationLine: 'underline' }} onPress={() => openLegalPage('terms', hi)}>{hi ? 'सेवा की शर्तों' : 'Terms of Service'}</Text>{hi ? ' और ' : ' and '}<Text accessibilityRole="link" style={{ textDecorationLine: 'underline' }} onPress={() => openLegalPage('privacy', hi)}>{hi ? 'गोपनीयता नीति' : 'Privacy Policy'}</Text>{hi ? ' से सहमत हैं।' : '.'}</Text>
           </View>
         )}
 

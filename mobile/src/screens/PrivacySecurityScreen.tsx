@@ -1,3 +1,4 @@
+import { openLegalPage } from '../lib/legalLinks';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Switch } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -129,9 +130,9 @@ export function PrivacySecurityScreen({ navigation }: any) {
 
       <SectionLabel text={hi ? 'नीतियाँ' : 'Policies'} theme={theme} />
       <Card padded={false} contentStyle={styles.listCard}>
-        {/* full documents live in-app (LegalScreen) — no dead external URLs */}
-        <ActionRow icon="doc" title={hi ? 'गोपनीयता नीति' : 'Privacy Policy'} sub={hi ? 'हम आपकी जानकारी कैसे संभालते हैं' : 'How we handle your information'} onPress={() => { hTap(); navigation.navigate('Legal', { doc: 'privacy' }); }} theme={theme} />
-        <ActionRow icon="doc" title={hi ? 'सेवा की शर्तें' : 'Terms of Service'} sub={hi ? 'हमारे नियम व शर्तें' : 'Our terms & conditions'} onPress={() => { hTap(); navigation.navigate('Legal', { doc: 'terms' }); }} theme={theme} />
+        <ActionRow icon="doc" title={hi ? 'गोपनीयता नीति' : 'Privacy Policy'} sub={hi ? 'हम आपकी जानकारी कैसे संभालते हैं' : 'How we handle your information'} onPress={() => { hTap(); openLegalPage('privacy', hi); }} theme={theme} />
+        <ActionRow icon="doc" title={hi ? 'सेवा की शर्तें' : 'Terms of Service'} sub={hi ? 'हमारे नियम व शर्तें' : 'Our terms & conditions'} onPress={() => { hTap(); openLegalPage('terms', hi); }} theme={theme} />
+        <ActionRow icon="trash" title={hi ? 'खाता और डेटा हटाएँ' : 'Delete account and data'} sub={hi ? 'वेबसाइट पर अनुरोध भेजें' : 'Request deletion on our website'} onPress={() => { hTap(); openLegalPage('delete-account', hi); }} theme={theme} />
         <ActionRow icon="mail" title={hi ? 'डेटा अनुरोध / शिकायत' : 'Data Request / Grievance'} sub={hi ? 'डेटा की प्रति, सुधार या हटाने हेतु सहायता से संपर्क करें' : 'Contact support for a copy, correction or deletion of your data'} onPress={() => { hTap(); navigation.navigate('Help'); }} theme={theme} last />
       </Card>
 

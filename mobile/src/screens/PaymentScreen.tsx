@@ -1,3 +1,4 @@
+import { openLegalPage } from '../lib/legalLinks';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -333,7 +334,7 @@ export function PaymentScreen({ navigation }: any) {
           </Text>
         </View>
 
-        <Pressable onPress={() => navigation.navigate('Legal')} style={styles.termsLink}>
+        <Pressable onPress={() => openLegalPage('terms', hi)} style={styles.termsLink}>
           <Text style={[styles.termsText, { color: theme.goldText }]}>{hi ? 'सदस्यता और रद्द करने की शर्तें पढ़ें' : 'Read subscription and cancellation terms'}</Text>
         </Pressable>
 

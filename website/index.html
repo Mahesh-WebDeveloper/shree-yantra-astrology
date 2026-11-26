@@ -41,6 +41,12 @@
     <title>Shree Yantra Astrology — Modern Vedic Astrology App for Kundli and Panchang</title>
   </head>
   <body>
+    <!-- Netlify registers the matching React form at deploy time. -->
+    <form name="account-deletion" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input name="form-name" value="account-deletion" />
+      <input name="bot-field" />
+      <input name="account-contact" />
+    </form>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

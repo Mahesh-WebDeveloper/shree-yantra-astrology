@@ -35,6 +35,7 @@ const COLUMNS: Col[] = [
       { label: { hi: 'सामान्य प्रश्न', en: 'FAQ' }, hash: '#faq' },
       { label: { hi: 'गोपनीयता नीति', en: 'Privacy policy' }, to: '/privacy' },
       { label: { hi: 'सेवा की शर्तें', en: 'Terms of service' }, to: '/terms' },
+      { label: { hi: 'खाता हटाएँ', en: 'Delete account' }, to: '/delete-account' },
       { label: { hi: 'अस्वीकरण', en: 'Disclaimer' }, to: '/disclaimer' },
     ],
   },

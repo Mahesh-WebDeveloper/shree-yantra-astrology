@@ -8,6 +8,7 @@ const LINKS = [
   { to: '/#features', en: 'Features', hi: 'सुविधाएँ' },
   { to: '/#method', en: 'Methodology', hi: 'गणना पद्धति' },
   { to: '/help', en: 'Help', hi: 'सहायता' },
+  { to: '/delete-account', en: 'Delete account', hi: 'खाता हटाएँ' },
   { to: '/legal', en: 'Privacy and terms', hi: 'गोपनीयता और शर्तें' },
 ]
 

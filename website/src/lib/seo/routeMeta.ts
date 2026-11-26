@@ -94,6 +94,7 @@ export const PAGE_SEO: PageSeo[] = [
     'Privacy policy and terms of service for Shree Yantra Astrology app and website.',
     { priority: 0.4, changefreq: 'yearly' },
   ),
+  featureMeta('/delete-account', 'Delete your account — Shree Yantra Astrology', 'Request deletion of your Shree Yantra Astrology account and associated data.', { priority: 0.4 }),
   featureMeta('/privacy', 'Privacy Policy — Shree Yantra Astrology', 'How Shree Yantra Astrology collects, uses and protects your personal data.', {
     priority: 0.4,
     changefreq: 'yearly',

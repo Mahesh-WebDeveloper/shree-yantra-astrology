@@ -18,6 +18,7 @@ const PATHS = [
   { loc: '/disclaimer', priority: '0.5', changefreq: 'yearly' },
   { loc: '/help', priority: '0.65', changefreq: 'monthly' },
   { loc: '/legal', priority: '0.4', changefreq: 'yearly' },
+  { loc: '/delete-account', priority: '0.4', changefreq: 'yearly' },
   { loc: '/privacy', priority: '0.4', changefreq: 'yearly' },
   { loc: '/terms', priority: '0.4', changefreq: 'yearly' },
   { loc: '/services', priority: '0.85', changefreq: 'monthly' },

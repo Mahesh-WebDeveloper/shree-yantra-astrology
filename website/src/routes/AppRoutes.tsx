@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { HomePage } from '@/pages/HomePage'
 
+const DeleteAccountPage = lazy(() => import('@/pages/DeleteAccountPage').then((m) => ({ default: m.DeleteAccountPage })))
 const LegalPage = lazy(() => import('@/pages/LegalPage').then((m) => ({ default: m.LegalPage })))
 const HelpPage = lazy(() => import('@/pages/HelpPage').then((m) => ({ default: m.HelpPage })))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
@@ -89,6 +90,7 @@ export function AppRoutes() {
           <Route path="/shree-yantra" element={<ShreeYantraGuidePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/disclaimer" element={<DisclaimerPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
           <Route path="/legal" element={<LegalPage />} />
           <Route path="/privacy" element={<LegalPage />} />
           <Route path="/privacy-security" element={<LegalPage />} />

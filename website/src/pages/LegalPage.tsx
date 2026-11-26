@@ -1,23 +1,19 @@
-import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { LEGAL_CONTACT, LEGAL_PRIVACY, LEGAL_TERMS, LEGAL_UPDATED } from '@/data/legal'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { useLang } from '@/i18n/LangProvider'
 
 function tabFromPath(pathname: string): 'privacy' | 'terms' {
-  if (pathname === '/terms') return 'terms'
+  if (pathname.replace(/\/+$/, '') === '/terms') return 'terms'
   return 'privacy'
 }
 
 export function LegalPage() {
   const { hi } = useLang()
   const { pathname } = useLocation()
-  const [tab, setTab] = useState<'privacy' | 'terms'>(() => tabFromPath(pathname))
+  const tab = tabFromPath(pathname)
   const sections = tab === 'privacy' ? LEGAL_PRIVACY : LEGAL_TERMS
 
-  useEffect(() => {
-    setTab(tabFromPath(pathname))
-  }, [pathname])
 
   return (
     <div className="page-shell showcase-page min-h-screen">
@@ -35,21 +31,22 @@ export function LegalPage() {
               : 'Terms of Service'}
         </h1>
         <div className="mt-6 flex gap-2">
-          <button
-            type="button"
+          <Link
+            to="/privacy"
             className={`showcase-tab ${tab === 'privacy' ? 'showcase-tab--on' : ''}`}
-            onClick={() => setTab('privacy')}
           >
             {hi ? 'गोपनीयता' : 'Privacy'}
-          </button>
-          <button
-            type="button"
+          </Link>
+          <Link
+            to="/terms"
             className={`showcase-tab ${tab === 'terms' ? 'showcase-tab--on' : ''}`}
-            onClick={() => setTab('terms')}
           >
             {hi ? 'शर्तें' : 'Terms'}
-          </button>
+          </Link>
         </div>
+        <Link className="mt-4 inline-block text-[var(--sy-accent)] underline" to="/delete-account">
+          {hi ? 'खाता और डेटा हटाने का अनुरोध' : 'Request account and data deletion'}
+        </Link>
         <p className="mt-4 text-xs text-[var(--sy-text-muted)]">{hi ? LEGAL_UPDATED.hi : LEGAL_UPDATED.en}</p>
         <div className="mt-8 space-y-8">
           {sections.map((sec, i) => (

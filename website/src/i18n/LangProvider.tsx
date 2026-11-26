@@ -12,6 +12,8 @@ const LangContext = createContext<LangContextValue | null>(null)
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<ApiLang>(() => {
     try {
+      const requested = new URLSearchParams(window.location.search).get('lang')
+      if (requested === 'hi' || requested === 'en') return requested
       const s = localStorage.getItem('sy.lang')
       return s === 'hi' ? 'hi' : 'en'
     } catch {
