@@ -60,7 +60,8 @@ export function SignInScreen({ navigation }: any) {
       const { token, user } = await loginUser({ identifier: id.trim(), password: pw });
       await saveAuth(token, user);
       hSuccess();
-      navigation.replace(routeAfterSignIn(user));
+      const nextScreen = routeAfterSignIn(user);
+      navigation.replace(nextScreen, nextScreen === 'Subscribe' ? { authScreen: 'SignIn' } : undefined);
     } catch (err: any) {
       hError();
       dialog(hi ? 'साइन इन विफल' : 'Sign in failed', err?.message || 'Galat email/mobile ya password.', [{ text: hi ? 'ठीक है' : 'OK' }]);

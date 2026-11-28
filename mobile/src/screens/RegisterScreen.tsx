@@ -161,7 +161,8 @@ export function RegisterScreen({ navigation }: any) {
       });
       await saveAuth(token, user);
       hSuccess();
-      navigation.replace(routeAfterSignIn(user));
+      const nextScreen = routeAfterSignIn(user);
+      navigation.replace(nextScreen, nextScreen === 'Subscribe' ? { authScreen: 'Register' } : undefined);
     } catch (e: any) {
       hError();
       dialog(hi ? 'पंजीकरण विफल' : 'Registration failed', e?.message || (hi ? 'कुछ गड़बड़ हो गई — कृपया पुनः प्रयास करें।' : 'Something went wrong — please try again.'), [{ text: hi ? 'ठीक है' : 'OK' }]);

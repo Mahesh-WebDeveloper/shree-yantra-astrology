@@ -1,7 +1,7 @@
 import { BrandLogo } from '../components/BrandLogo';
 import { openLegalPage } from '../lib/legalLinks';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
-import { AppState, View, Text, StyleSheet, Pressable, Image, TextInput, Dimensions, ActivityIndicator } from 'react-native';
+import { Alert, AppState, BackHandler, View, Text, StyleSheet, Pressable, Image, TextInput, Dimensions, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScroll, useKeyboardAwareFocus } from '../components/KeyboardAwareScroll';
 import Svg, { Path, Circle, Polyline, Defs, RadialGradient, Stop } from 'react-native-svg';
@@ -13,8 +13,8 @@ import { IMAGES } from '../assets/images';
 import { hPress, hSuccess } from '../lib/haptics';
 import { useScreen, useBranding } from '../context/AppConfigProvider';
 import { useT, useLang } from '../i18n/LanguageProvider';
-import { getMe, getPaymentConfig, getPaymentSubscription } from '../lib/api';
-import { getStoredUser, hasPremiumAccess, isProfileComplete, updateStoredUser } from '../lib/auth';
+import { getMe, getPaymentConfig, getPaymentSubscription, logoutServer } from '../lib/api';
+import { clearAuth, getStoredUser, hasPremiumAccess, isProfileComplete, updateStoredUser } from '../lib/auth';
 
 /* exact palette from pages/subscribenow-page/styles.css */
 const C = {
@@ -121,7 +121,7 @@ const PANEL_GRAD = ['rgba(22,14,42,0.72)', 'rgba(8,6,8,0.86)'] as const;
 const SCREEN = Dimensions.get('screen');
 
 export function SubscribeNowScreen({ navigation, route }: any) {
-  const onboarding = !!route?.params?.onboarding;
+  const authScreen = route?.params?.authScreen;
   const insets = useSafeAreaInsets();
   const sub = useScreen('subscribe'); // admin-managed content
   const brand = useBranding();
@@ -131,12 +131,44 @@ export function SubscribeNowScreen({ navigation, route }: any) {
   const [trialEligible, setTrialEligible] = useState(true);
   const [monthlyAmountPaise, setMonthlyAmountPaise] = useState(19900);
   const [checkingAccess, setCheckingAccess] = useState(true);
+  const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(false);
+
+  const goBack = useCallback(async () => {
+    if (leavingRef.current) return;
+    hPress();
+    if (!authScreen && navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    leavingRef.current = true;
+    setLeaving(true);
+    try {
+      await logoutServer().catch(() => {});
+      await clearAuth();
+      const routes = [{ name: 'PhoneAuth' }];
+      if (authScreen === 'SignIn' || authScreen === 'Register') routes.push({ name: authScreen });
+      navigation.reset({ index: routes.length - 1, routes });
+    } catch {
+      leavingRef.current = false;
+      setLeaving(false);
+      Alert.alert(hi ? 'वापस नहीं जा सके' : 'Could not go back', hi ? 'कृपया दोबारा कोशिश करें।' : 'Please try again.');
+    }
+  }, [authScreen, hi, navigation]);
+
+  useFocusEffect(useCallback(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      void goBack();
+      return true;
+    });
+    return () => back.remove();
+  }, [goBack]));
 
   useFocusEffect(useCallback(() => {
     let mounted = true;
     let latestCheck = 0;
     const continueIfEntitled = (user: Awaited<ReturnType<typeof getStoredUser>>) => {
-      if (!mounted) return;
+      if (!mounted || leavingRef.current) return;
       if (hasPremiumAccess(user)) {
         navigation.replace(isProfileComplete(user) ? 'Main' : 'BirthDetails');
       } else {
@@ -146,7 +178,7 @@ export function SubscribeNowScreen({ navigation, route }: any) {
     const checkAccess = () => {
       const checkId = ++latestCheck;
       getMe().then(async ({ user }) => {
-        if (!mounted || checkId !== latestCheck) return;
+        if (!mounted || leavingRef.current || checkId !== latestCheck) return;
         await updateStoredUser(user);
         continueIfEntitled(user);
       }).catch(async () => {
@@ -182,6 +214,7 @@ export function SubscribeNowScreen({ navigation, route }: any) {
   // Birth details (name / DOB / place) are collected AFTER payment (SubscriptionActivated →
   // BirthDetails), so this screen no longer asks for them — it is purely the subscribe CTA.
   const submit = () => {
+    if (leavingRef.current) return;
     hPress();
     hSuccess();
     navigation.navigate('Payment', { offer: { trialEligible, monthlyAmountPaise } });
@@ -204,6 +237,12 @@ export function SubscribeNowScreen({ navigation, route }: any) {
         contentContainerStyle={[styles.app, { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 22, flexGrow: 1, justifyContent: 'center' }]}
         showsVerticalScrollIndicator={false}
       >
+        <Pressable accessibilityRole="button" disabled={leaving} onPress={() => void goBack()} style={styles.backButton}>
+          {leaving ? <ActivityIndicator size="small" color={C.gold300} /> : (
+            <View style={styles.backArrow}><Arrow c={C.gold300} /></View>
+          )}
+          <Text style={styles.backText}>{hi ? 'वापस जाएँ' : 'Go back'}</Text>
+        </Pressable>
         {/* HERO */}
         <View style={styles.hero}>
         <View style={styles.brand}>
@@ -245,7 +284,7 @@ export function SubscribeNowScreen({ navigation, route }: any) {
                 : (hi ? 'आज पहले महीने का भुगतान' : 'first month payable today')}
             </Text>
 
-            <Pressable onPress={submit} style={({ pressed }) => [styles.ctaWrap, pressed && { transform: [{ scale: 0.985 }], opacity: 0.97 }]}>
+            <Pressable disabled={leaving} onPress={submit} style={({ pressed }) => [styles.ctaWrap, pressed && { transform: [{ scale: 0.985 }], opacity: 0.97 }]}>
               <LinearGradient colors={['#fff1ad', '#f4c34a', '#b67a16']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.cta}>
                 <Crown c="#1a1000" />
                 <Text style={styles.ctaText}>{t('sub.cta', 'SUBSCRIBE NOW')}</Text>
@@ -271,6 +310,9 @@ export function SubscribeNowScreen({ navigation, route }: any) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  backButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 44, paddingRight: 12, gap: 8 },
+  backArrow: { transform: [{ rotate: '180deg' }] },
+  backText: { fontFamily: fonts.interSemi, color: C.gold300, fontSize: 13 },
   bgImg: { position: 'absolute', top: 0, left: 0, opacity: 0.9 },
   bgOverlay: { position: 'absolute', top: 0, left: 0 },
   glowAbs: { position: 'absolute', alignSelf: 'center' },

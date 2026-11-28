@@ -181,7 +181,8 @@ export function PhoneAuthScreen({ navigation }: any) {
     void registerForPush();
     track(response.isNew ? 'register' : 'login', undefined, { method: 'otp' });
     hSuccess();
-    navigation.replace(routeAfterSignIn(response.user));
+    const nextScreen = routeAfterSignIn(response.user);
+    navigation.replace(nextScreen, nextScreen === 'Subscribe' ? { authScreen: 'PhoneAuth' } : undefined);
   };
 
   const send = async (digits: string, previous?: Challenge) => {
@@ -336,7 +337,8 @@ export function PhoneAuthScreen({ navigation }: any) {
       void registerForPush();
       track(response.isNew ? 'register' : 'login', undefined, { method: 'google' });
       hSuccess();
-      navigation.replace(routeAfterSignIn(response.user));
+      const nextScreen = routeAfterSignIn(response.user);
+      navigation.replace(nextScreen, nextScreen === 'Subscribe' ? { authScreen: 'PhoneAuth' } : undefined);
     } catch (e) {
       const failure = e as { code?: string; message?: string };
       if (active.current && failure.code !== '-5' && failure.code !== 'SIGN_IN_CANCELLED' && !/cancel/i.test(failure.message || '')) {
