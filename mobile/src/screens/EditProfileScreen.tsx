@@ -135,6 +135,7 @@ export function EditProfileScreen({ navigation, route }: any) {
   const [dob, setDob] = useState<Date>(parseISO('2000-01-01'));
   const [tob, setTob] = useState('06:42');
   const [place, setPlace] = useState('');
+  const [birthTimezone, setBirthTimezone] = useState('+05:30');
   const [birthLocation, setBirthLocation] = useState<LocationSuggestion | null>(null);
   const [gender, setGender] = useState<typeof GENDERS[number]>('Male');
   const [showDate, setShowDate] = useState(false);
@@ -152,6 +153,7 @@ export function EditProfileScreen({ navigation, route }: any) {
         const p = u.profile || {};
         if (p.dob) setDob(parseDDMM(p.dob)); // backend dob = DD-MM-YYYY
         if (p.tob) setTob(p.tob);
+        if (p.tz) setBirthTimezone(p.tz);
         if (p.place) setPlace(p.place);
         setBirthLocation(savedLocation(p.place, p.lat, p.lng));
         if (p.gender) setGender(normGender(p.gender));
@@ -167,6 +169,7 @@ export function EditProfileScreen({ navigation, route }: any) {
         if (p.mobile) setMobile(p.mobile);
         if (p.dob) setDob(parseISO(p.dob)); // local sy.profile dob = YYYY-MM-DD
         if (p.tob) setTob(p.tob);
+        if (p.tz) setBirthTimezone(p.tz);
         if (p.place) setPlace(p.place);
         setBirthLocation(savedLocation(p.place, p.lat, p.lng));
         if (p.gender) setGender(normGender(p.gender));
@@ -219,11 +222,11 @@ export function EditProfileScreen({ navigation, route }: any) {
     if (resolved?.description && resolved.description !== place) setPlace(resolved.description);
 
     // local sy.profile (kundli/panchang isi se birth details lete hain — dob ISO)
-    const payload = { name: name.trim(), email, mobile, dob: toISO(dob), tob, place: finalPlace, gender, ...coords };
+    const payload = { name: name.trim(), email, mobile, dob: toISO(dob), tob, place: finalPlace, gender, tz: birthTimezone, ...coords };
     AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(payload)).catch(() => {});
 
     // backend profile (dob DD-MM-YYYY, tob 24h) + local user mirror (sab screens turant update)
-    const profile = { dob: toDDMM(dob), tob: to24h(tob), place: finalPlace, gender, tz: '+05:30', ...coords };
+    const profile = { dob: toDDMM(dob), tob: to24h(tob), place: finalPlace, gender, tz: birthTimezone, ...coords };
     try {
       await updateProfileApi({ name: name.trim(), profile });
     } catch (_) { /* offline → local save phir bhi ho gaya */ }

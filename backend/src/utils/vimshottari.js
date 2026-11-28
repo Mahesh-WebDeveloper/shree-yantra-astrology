@@ -13,7 +13,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 
 // moonNakshatra: 1..27 ; fraction: 0..1 (portion of the nakshatra already traversed at birth)
 // birthDate, now: Date objects
-function computeVimshottari(moonNakshatra, fraction, birthDate, now) {
+function computeVimshottari(moonNakshatra, fraction, birthDate, now, { includeWindows = false } = {}) {
   const startIdx = (Number(moonNakshatra) - 1) % 9; // nakshatra-lord cycle repeats every 9
   const first = SEQ[startIdx];
   const f = Math.max(0, Math.min(1, Number(fraction) || 0));
@@ -21,6 +21,7 @@ function computeVimshottari(moonNakshatra, fraction, birthDate, now) {
   const bhogya = first[1] * (1 - f);    // remaining at birth
 
   const nowAge = (now.getTime() - birthDate.getTime()) / MS_YEAR;
+  const atAge = years => new Date(birthDate.getTime() + years * MS_YEAR).toISOString();
 
   // antardashas (sub-periods) within a mahadasha — proportional, Vimshottari order starting from M
   const idxOf = (lord) => SEQ.findIndex((s) => s[0] === lord);
@@ -36,6 +37,7 @@ function computeVimshottari(moonNakshatra, fraction, birthDate, now) {
       if (toAge <= 0) continue; // pura antardasha janm se pehle → chhodo
       out.push({
         lord: A[0],
+        ...(includeWindows && { start: atAge(fromAge), end: atAge(toAge) }),
         fromAge: r2(Math.max(0, fromAge)),
         toAge: r2(toAge),
         fromYear: new Date(birthDate.getTime() + Math.max(0, fromAge) * MS_YEAR).getFullYear(),
@@ -66,6 +68,10 @@ function computeVimshottari(moonNakshatra, fraction, birthDate, now) {
     p.current = nowAge >= p.fromAge && nowAge < p.toAge;
     p.past = nowAge >= p.toAge;
     p.antardashas = antardashas(p.lord, p.fullYears, p.trueStartAge);
+    if (includeWindows) {
+      p.start = atAge(p.trueStartAge);
+      p.end = atAge(p.trueStartAge + p.fullYears);
+    }
     delete p.trueStartAge; delete p.fullYears;
   });
 

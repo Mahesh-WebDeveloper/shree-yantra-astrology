@@ -12,7 +12,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setAuthToken, AuthUser, getMe } from './api';
-import { secureGet, secureSet, secureDelete, migrateToSecure } from './secureStore';
+import { secureSet, secureDelete, readMigratedSecret } from './secureStore';
 import { syncUserData, clearUserData } from './userDataSync';
 
 const TOKEN_KEY = 'sy.token';
@@ -23,10 +23,12 @@ const PROFILE_KEY = 'sy.profile'; // birth.ts isi se padhta hai
 // server user.profile (dob 'DD-MM-YYYY') → sy.profile shape (dob 'YYYY-MM-DD')
 function syncLocalProfile(user: AuthUser) {
   const p = user.profile || {};
-  if (!p.dob || !p.tob || (!p.place && (p.lat == null || p.lng == null))) return; // adhura profile → skip (default use hoga)
+  if (!p.dob || !p.tob || (!p.place && (p.lat == null || p.lng == null))) {
+    return AsyncStorage.removeItem(PROFILE_KEY).catch(() => {});
+  }
   const [d, mo, y] = String(p.dob).split('-');
   const iso = y && mo && d ? `${y}-${mo}-${d}` : p.dob;
-  const local = { name: user.name, dob: iso, tob: p.tob, place: p.place || `${p.lat},${p.lng}`, gender: p.gender, lat: p.lat, lng: p.lng };
+  const local = { name: user.name, dob: iso, tob: p.tob, tz: p.tz, place: p.place || `${p.lat},${p.lng}`, gender: p.gender, lat: p.lat, lng: p.lng };
   return AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(local)).catch(() => {});
 }
 
@@ -43,11 +45,11 @@ export async function saveAuth(token: string, user: AuthUser) {
 export async function clearAuth() {
   // logout par is user ka local chat cache bhi hata do — agle user ko kabhi
   // pichle user ki chat na dikhe (DB me uski history surakshit rehti hai).
-  const prev = await getStoredUser().catch(() => null);
   setAuthToken(null);
+  const prev = await getStoredUser().catch(() => null);
   await secureDelete(TOKEN_KEY);
   await secureDelete(LEGACY_PREMIUM_KEY);
-  await AsyncStorage.multiRemove([USER_KEY, PROFILE_KEY]);
+  await AsyncStorage.multiRemove([USER_KEY, PROFILE_KEY, 'sy.avatar']);
   if (prev?.id) await AsyncStorage.removeItem(`sy.chat.${prev.id}`).catch(() => {});
   await clearUserData(); // agle user ko pichle user ke jaap/bookmarks na dikhein
 }
@@ -64,9 +66,7 @@ export async function getStoredUser(): Promise<AuthUser | null> {
 /** App start par token storage se load karke api client ko de do. */
 export async function bootstrapAuth(): Promise<boolean> {
   try {
-    await migrateToSecure([TOKEN_KEY]);
-    await secureDelete(LEGACY_PREMIUM_KEY);
-    const token = await secureGet(TOKEN_KEY);
+    const [token] = await Promise.all([readMigratedSecret(TOKEN_KEY), secureDelete(LEGACY_PREMIUM_KEY)]);
     if (token) { setAuthToken(token); return true; }
   } catch {}
   return false;
@@ -105,9 +105,9 @@ export function hasPremiumAccess(user: AuthUser | null): boolean {
  */
 export async function getStartRoute(): Promise<'LanguageSelect' | 'Subscribe' | 'BirthDetails' | 'Main'> {
   try {
-    await migrateToSecure([TOKEN_KEY]);
-    await secureDelete(LEGACY_PREMIUM_KEY);
-    const token = await secureGet(TOKEN_KEY);
+    const [token, cached] = await Promise.all([
+      readMigratedSecret(TOKEN_KEY), getStoredUser(), secureDelete(LEGACY_PREMIUM_KEY),
+    ]);
     if (!token) return 'LanguageSelect'; // fresh: pick language → login → subscribe → …
     setAuthToken(token);
 
@@ -118,7 +118,6 @@ export async function getStartRoute(): Promise<'LanguageSelect' | 'Subscribe' | 
     //   network error (offline) → FAIL-OPEN: cached user se chalne do, warna offline
     //   user bina wajah logout ho jaayega.
     let fresh: AuthUser | null = null;
-    const cached = await getStoredUser();
     const SESSION_CHECK_MS = cached ? 1500 : 6000; // slow network par splash na atke
     try {
       const check = getMe();

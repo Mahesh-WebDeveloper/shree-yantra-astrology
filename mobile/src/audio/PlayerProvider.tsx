@@ -16,8 +16,10 @@ interface PlayerCtx {
   /** play this track; optional queue makes next/prev + auto-advance walk that list */
   play: (t: Track, queue?: Track[]) => void;
   toggle: () => void;
-  seekTo: (seconds: number) => void;
+  setPlayback: (playing: boolean) => void;
+  skipBy: (seconds: number) => void;
   seekFraction: (f: number) => void;
+  nativePlayerId?: number;
   next: () => void;
   prev: () => void;
   canStep: boolean;
@@ -49,6 +51,7 @@ const TimeCtx = createContext<PlayerTimeCtx>({ position: 0, duration: 0 });
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // One long-lived player; we swap its source with replace().
   const player = useMemo(() => createAudioPlayer(null), []);
+  const nativePlayerId = (player as typeof player & { __expo_shared_object_id__?: number }).__expo_shared_object_id__;
   const status = useAudioPlayerStatus(player);
   const [track, setTrack] = useState<Track | null>(null);
   const [queue, setQueue] = useState<Track[]>([]);
@@ -61,7 +64,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const { height: screenH } = useWindowDimensions();
   const sheetProgress = useSharedValue(0);
   const measuredHeight = useSharedValue(0);
-  const dockHeight = useSharedValue(64);
+  const dockHeight = useSharedValue(67);
   const dockBottom = useSharedValue(0);
   const sheetTravel = useDerivedValue(() => Math.max(1, (measuredHeight.value || screenH) - dockBottom.value - dockHeight.value));
   const setSheetHeight = useCallback((height: number) => { measuredHeight.value = height; }, [measuredHeight]);
@@ -103,6 +106,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     } catch (_) { /* purane OS/edge par bhi playback na ruke */ }
   }, [defaultArtwork, player]);
 
+  const setPlayback = useCallback((playing: boolean) => {
+    if (!playing) {
+      player.pause();
+      return;
+    }
+    if (player.duration > 0 && player.currentTime >= player.duration) {
+      finishedRef.current = null;
+      void player.seekTo(0).catch(() => {});
+    }
+    player.play();
+  }, [player]);
+
   const play = useCallback(
     (t: Track, q?: Track[]) => {
       if (track?.id === t.id) {
@@ -114,8 +129,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           player.play();
         } else {
           setTrack(t);
-          if (player.playing) player.pause();
-          else player.play();
+          setPlayback(!player.currentStatus.playing);
         }
         if (q) setQueue(q);
         showMediaControls(t);
@@ -131,16 +145,21 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       player.play();
       showMediaControls(t); // notification/lock-screen par naya track naam turant
     },
-    [player, track, showMediaControls]
+    [player, track, setPlayback, showMediaControls]
   );
 
   const toggle = useCallback(() => {
     if (!track) return;
-    if (player.playing) player.pause();
-    else player.play();
-  }, [player, track]);
+    setPlayback(!player.currentStatus.playing);
+  }, [player, setPlayback, track]);
 
-  const seekTo = useCallback((s: number) => { player.seekTo(Math.max(0, s)).catch(() => {}); }, [player]);
+  const skipBy = useCallback((seconds: number) => {
+    const duration = player.duration;
+    if (duration > 0) {
+      const target = Math.max(0, Math.min(duration, player.currentTime + seconds));
+      void player.seekTo(target).catch(() => {});
+    }
+  }, [player]);
 
   const seekFraction = useCallback(
     (f: number) => {
@@ -166,7 +185,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // auto-advance: long-form track (loop:false) khatam -> playlist ka agla chapter
   useEffect(() => {
     if (!track || track.loop !== false) return;
-    if ((status as any)?.didJustFinish && finishedRef.current !== track.id) {
+    if (status.didJustFinish && finishedRef.current !== track.id) {
       finishedRef.current = track.id;
       const list = queue.length ? queue : [];
       const i = list.findIndex((t) => t.id === track.id);
@@ -186,7 +205,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const isPlaying = !!track && !!status?.playing;
   // buffering: track selected but expo-audio abhi load/buffer kar raha hai (remote audio)
-  const loading = !!track && !!(status as any) && ((status as any).isBuffering === true || (status as any).isLoaded === false);
+  const loading = !!track && (status.isBuffering || !status.isLoaded);
   const next = useCallback(() => step(1), [step]);
   const prev = useCallback(() => step(-1), [step]);
   const canStep = queue.length > 1;
@@ -196,11 +215,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // mini-bar shell) do not re-render several times a second while audio plays.
   const value = useMemo<PlayerCtx>(
     () => ({
-      track, isPlaying, play, toggle, seekTo, seekFraction, next, prev, canStep, stop,
+      track, isPlaying, play, toggle, setPlayback, skipBy, seekFraction, nativePlayerId, next, prev, canStep, stop,
       loading, expanded, showSheet, sheetProgress, sheetTravel, settleSheet, setDockHeight, setDockBottom, setSheetHeight,
       artworkUrl, openSheet, closeSheet,
     }),
-    [track, isPlaying, play, toggle, seekTo, seekFraction, next, prev, canStep, stop, loading, expanded, showSheet, sheetProgress, sheetTravel, settleSheet, setDockHeight, setDockBottom, setSheetHeight, artworkUrl, openSheet, closeSheet]
+    [track, isPlaying, play, toggle, setPlayback, skipBy, seekFraction, nativePlayerId, next, prev, canStep, stop, loading, expanded, showSheet, sheetProgress, sheetTravel, settleSheet, setDockHeight, setDockBottom, setSheetHeight, artworkUrl, openSheet, closeSheet]
   );
 
   const time = useMemo<PlayerTimeCtx>(

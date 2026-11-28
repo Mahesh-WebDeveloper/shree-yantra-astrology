@@ -78,6 +78,11 @@ call :sync_dir "%SOURCE%\src" "%BUILD%\src"
 if errorlevel 1 goto :fail
 call :sync_dir "%SOURCE%\assets" "%BUILD%\assets"
 if errorlevel 1 goto :fail
+rem Expo autolinks local Android modules from the staging project's modules folder.
+if exist "%SOURCE%\modules" (
+  call :sync_dir "%SOURCE%\modules" "%BUILD%\modules" --source-only
+  if errorlevel 1 goto :fail
+)
 if exist "%SOURCE%\plugins" (
   call :sync_dir "%SOURCE%\plugins" "%BUILD%\plugins"
   if errorlevel 1 goto :fail
@@ -261,7 +266,9 @@ if /I not "%BUILD%"=="A:\m-build" (
   echo [ERROR] Safety check refused to synchronize unexpected build path: %BUILD%
   exit /b 1
 )
-robocopy "%~1" "%~2" /MIR /R:1 /W:1 /MT:16 /XJ /NFL /NDL /NJH /NJS /NP >nul
+set "SYNC_EXCLUSIONS="
+if /I "%~3"=="--source-only" set "SYNC_EXCLUSIONS=/XD build .gradle .kotlin"
+robocopy "%~1" "%~2" /MIR /R:1 /W:1 /MT:16 /XJ /NFL /NDL /NJH /NJS /NP %SYNC_EXCLUSIONS% >nul
 if errorlevel 8 (
   echo [ERROR] Robocopy failed while synchronizing %~1.
   exit /b 1

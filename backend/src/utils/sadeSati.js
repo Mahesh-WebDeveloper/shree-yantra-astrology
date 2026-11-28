@@ -1,85 +1,94 @@
-// Deterministic Sade Sati / Shani Dhaiya timeline — SINGLE SOURCE OF TRUTH.
-// Sade Sati = Saturn transiting the 12th, 1st (Moon's own) or 2nd sign from the natal Moon
-// (~7.5 years total, ~2.5 yrs each). Dhaiya (small panoti) = Saturn in the 4th or 8th from Moon.
-// We scan Saturn's sidereal sign month-by-month (local ephemeris, same engine the rest of the
-// app uses) and return EXACT start/end months — so the AI never has to guess a date.
 const eph = require('./localEphemeris');
 
-const SIGN_ORDER = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 const SIGN_HI = ['मेष', 'वृषभ', 'मिथुन', 'कर्क', 'सिंह', 'कन्या', 'तुला', 'वृश्चिक', 'धनु', 'मकर', 'कुंभ', 'मीन'];
-const SIGN_IDX = SIGN_ORDER.reduce((a, s, i) => { a[s] = i; return a; }, {});
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MON_HI = ['जन', 'फर', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'];
+const DAY = 86400000;
+const yearCache = new Map();
+function longitude(ms) {
+  const date = new Date(ms);
+  return eph.norm360(eph.bodyTropicalLon('Saturn', date) - eph.lahiriAyanamsa(date));
+}
+const signAt = ms => Math.floor(longitude(ms) / 30);
 
-const ym = (d) => `${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-const ymHi = (d) => `${MON_HI[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-const addMonths = (d, n) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1));
-
-function satIdxAt(date) {
-  const p = eph.localPlanet('Saturn', date);
-  return p && p.sign != null ? SIGN_IDX[p.sign] : null;
+// Ingress times depend only on the ephemeris. Share them across all birth charts.
+function ingresses(year) {
+  if (yearCache.has(year)) return yearCache.get(year);
+  const end = Date.UTC(year + 1, 0, 1);
+  let t = Date.UTC(year, 0, 1);
+  let lon = longitude(t);
+  const changes = [];
+  while (t < end) {
+    // Saturn moves much less than 1 degree in three days. Near a cusp use
+    // short steps to capture retrograde reversals, then refine the crossing.
+    const nearCusp = Math.min(lon % 30, 30 - lon % 30) < 1;
+    const next = Math.min(end, t + (nearCusp ? DAY / 4 : 3 * DAY));
+    const nextLon = longitude(next);
+    const sign = Math.floor(lon / 30);
+    const nextSign = Math.floor(nextLon / 30);
+    if (sign !== nextSign) {
+      let lo = t, hi = next;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (signAt(mid) === sign) lo = mid;
+        else hi = mid;
+      }
+      changes.push({ at: hi, sign: nextSign });
+    }
+    t = next;
+    lon = nextLon;
+  }
+  if (yearCache.size >= 120) yearCache.delete(yearCache.keys().next().value);
+  yearCache.set(year, changes);
+  return changes;
 }
 
-/**
- * @param {string} moonSign  natal Moon sign (English, "Aries".."Pisces")
- * @param {Date}   now
- * @returns deterministic Sade Sati status + the current/next window with EXACT month-year dates,
- *          or null if the moon sign is unknown.
- */
-function sadeSatiTimeline(moonSign, now = new Date()) {
-  const moonIdx = SIGN_IDX[moonSign];
-  if (moonIdx == null) return null;
-
-  const ssSigns = [(moonIdx + 11) % 12, moonIdx, (moonIdx + 1) % 12]; // 12th, 1st, 2nd
-  const dhaiyaSigns = [(moonIdx + 3) % 12, (moonIdx + 7) % 12];        // 4th, 8th
-  const isSS = (idx) => idx != null && ssSigns.includes(idx);
-  const phaseOf = (idx) => {
-    const h = (((idx - moonIdx) % 12) + 12) % 12 + 1;
-    return h === 12 ? { en: 'Rising phase (1st, 12th from Moon)', hi: 'आरंभिक चरण (पहला)' }
-      : h === 1 ? { en: 'Peak phase (2nd, over the Moon)', hi: 'शिखर चरण (दूसरा)' }
-      : h === 2 ? { en: 'Setting phase (3rd, 2nd from Moon)', hi: 'अंतिम चरण (तीसरा)' } : null;
-  };
-
-  // monthly scan: 12 yrs back → 32 yrs ahead (captures current + next Sade Sati cycle)
-  const base = new Date(Date.UTC(now.getUTCFullYear() - 12, 0, 1));
-  const total = (12 + 32) * 12;
-  const windows = [];
-  let cur = null;
-  for (let i = 0; i <= total; i++) {
-    const d = addMonths(base, i);
-    const idx = satIdxAt(d);
-    if (isSS(idx)) {
-      if (!cur) cur = { start: d, end: d };
-      else cur.end = d;
-    } else if (cur) { windows.push(cur); cur = null; }
+// Keep separate intervals for departures and retrograde returns in one cycle.
+function cycles(changes, matches) {
+  const groups = [];
+  let previous = null;
+  for (let i = 0; i + 1 < changes.length; i++) {
+    if (!matches(changes[i].sign)) continue;
+    const start = changes[i].at, end = changes[i + 1].at;
+    if (previous?.end === start) previous.end = end;
+    else {
+      if (!previous || start - previous.end > 365 * DAY) groups.push([]);
+      previous = { start, end };
+      groups.at(-1).push(previous);
+    }
   }
-  if (cur) windows.push(cur);
+  return groups;
+}
 
-  const nowMs = now.getTime();
-  const fmtWin = (w) => ({
-    start: ym(w.start), startHi: ymHi(w.start),
-    // Saturn leaves the 2nd sign ~1 month after the last in-window sample
-    end: ym(addMonths(w.end, 1)), endHi: ymHi(addMonths(w.end, 1)),
-    startYear: w.start.getUTCFullYear(), endYear: addMonths(w.end, 1).getUTCFullYear(),
-  });
-  const currentWin = windows.find((w) => w.start.getTime() <= nowMs && nowMs <= addMonths(w.end, 1).getTime()) || null;
-  const nextWin = windows.filter((w) => w.start.getTime() > nowMs).sort((a, b) => a.start - b.start)[0] || null;
+function windows(groups, now) {
+  const ongoing = groups.find(g => g[0].start <= now && now < g.at(-1).end);
+  const active = ongoing?.some(s => s.start <= now && now < s.end);
+  const upcoming = groups.find(g => g[0].start > now);
+  function format(segments) {
+    if (!segments) return null;
+    const a = new Date(segments[0].start), b = new Date(segments.at(-1).end);
+    const month = (d, lang) => d.toLocaleDateString(lang, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+    return { start: month(a, 'en-US'), end: month(b, 'en-US'), startHi: month(a, 'hi-IN'), endHi: month(b, 'hi-IN'),
+      startYear: a.getUTCFullYear(), endYear: b.getUTCFullYear(), segments };
+  }
+  return { current: active ? format(ongoing) : null, next: format(ongoing && !active ? ongoing.filter(s => s.start > now) : upcoming) };
+}
 
-  const nowIdx = satIdxAt(now);
-  const active = isSS(nowIdx);
-  const dhaiya = nowIdx != null && dhaiyaSigns.includes(nowIdx);
-
-  return {
-    active,
-    dhaiya,
-    phase: active ? phaseOf(nowIdx) : null,
-    natalMoonSign: moonSign,
-    natalMoonSignHi: SIGN_HI[moonIdx],
-    saturnSignNow: nowIdx != null ? SIGN_ORDER[nowIdx] : null,
-    saturnSignNowHi: nowIdx != null ? SIGN_HI[nowIdx] : null,
-    current: currentWin ? fmtWin(currentWin) : null, // the window we are inside right now
-    next: nextWin ? fmtWin(nextWin) : null,            // the upcoming Sade Sati window
-  };
+function sadeSatiTimeline(moonSign, now = new Date()) {
+  const moon = eph.SIGNS.indexOf(moonSign);
+  if (moon < 0) return null;
+  const year = now.getUTCFullYear();
+  const sat = signAt(+now);
+  const house = sign => (sign - moon + 12) % 12 + 1;
+  const ss = sign => [12, 1, 2].includes(house(sign));
+  const dh = sign => [4, 8].includes(house(sign));
+  const changes = [];
+  for (let y = year - 10; y <= year + 39; y++) changes.push(...ingresses(y));
+  const sade = windows(cycles(changes, ss), +now);
+  const dhaiyaWindows = windows(cycles(changes, dh), +now);
+  const phases = { 12: ['Rising phase (1st)', 'आरंभिक चरण'], 1: ['Peak phase (2nd)', 'शिखर चरण'], 2: ['Setting phase (3rd)', 'अंतिम चरण'] };
+  const phase = phases[house(sat)];
+  return { active: ss(sat), dhaiya: dh(sat), phase: phase ? { en: phase[0], hi: phase[1] } : null,
+    natalMoonSign: moonSign, natalMoonSignHi: SIGN_HI[moon], saturnSignNow: eph.SIGNS[sat], saturnSignNowHi: SIGN_HI[sat],
+    houseFromMoon: house(sat), ...sade, dhaiyaWindows };
 }
 
 module.exports = { sadeSatiTimeline };

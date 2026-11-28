@@ -1,38 +1,45 @@
 import { useMemo } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
-import { cancelAnimation, runOnJS, useSharedValue } from 'react-native-reanimated';
+import { cancelAnimation, runOnJS, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { usePlayer } from './PlayerProvider';
 
-export function usePlayerSheetGesture(fromDock: boolean) {
+export function usePlayerSheetGesture(fromDock: boolean, scrollOffset?: SharedValue<number>, scrollTop?: SharedValue<number>) {
   const { sheetProgress, sheetTravel, settleSheet, showSheet } = usePlayer();
   const startProgress = useSharedValue(0);
-  const startTranslation = useSharedValue(0);
+  const startY = useSharedValue(0);
   const dragging = useSharedValue(false);
 
   return useMemo(() => Gesture.Pan()
+    .maxPointers(1)
     .activeOffsetY(fromDock ? -8 : 8)
-    .failOffsetX([-24, 24])
-    .onStart(({ translationY }) => {
+    .failOffsetY(fromDock ? 8 : -8)
+    .failOffsetX([-12, 12])
+    .onTouchesDown(({ changedTouches }, state) => {
+      // When the content has been scrolled, let the user return to the top first.
+      if (scrollOffset && scrollTop && scrollOffset.value > 1 && changedTouches[0]?.y >= scrollTop.value) state.fail();
+    })
+    .onStart(({ absoluteY }) => {
       cancelAnimation(sheetProgress);
       startProgress.value = sheetProgress.value;
-      startTranslation.value = translationY;
+      startY.value = absoluteY;
       dragging.value = true;
       if (fromDock) runOnJS(showSheet)();
     })
-    .onUpdate(({ translationY }) => {
-      const moved = (translationY - startTranslation.value) / sheetTravel.value;
+    .onUpdate(({ absoluteY }) => {
+      const moved = (absoluteY - startY.value) / sheetTravel.value;
       sheetProgress.value = Math.max(0, Math.min(1, startProgress.value - moved));
     })
     .onEnd(({ velocityY }, success) => {
       if (!success) return;
       dragging.value = false;
       const velocity = -velocityY / sheetTravel.value;
-      const projected = sheetProgress.value + velocity * 0.13;
-      settleSheet(fromDock ? projected >= 0.24 : projected > 0.76, velocity);
+      const projected = sheetProgress.value + velocity * 0.15;
+      const threshold = Math.min(0.18, 112 / sheetTravel.value);
+      settleSheet(fromDock ? projected >= threshold : projected > 1 - threshold, velocity);
     })
     .onFinalize(() => {
       if (!dragging.value) return;
       dragging.value = false;
       settleSheet(!fromDock);
-    }), [dragging, fromDock, settleSheet, sheetProgress, sheetTravel, showSheet, startProgress, startTranslation]);
+    }), [dragging, fromDock, scrollOffset, scrollTop, settleSheet, sheetProgress, sheetTravel, showSheet, startProgress, startY]);
 }

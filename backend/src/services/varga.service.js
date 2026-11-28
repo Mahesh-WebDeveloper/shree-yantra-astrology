@@ -129,6 +129,10 @@ function chartFor(meta, kundli) {
 
 async function getVargaCharts(input, options = {}) {
   const kundli = await getKundli(input);
+  return chartsFromKundli(kundli, options);
+}
+
+function chartsFromKundli(kundli, options = {}) {
   const requested = Array.isArray(options.charts) && options.charts.length
     ? new Set(options.charts.map((x) => String(x).toUpperCase()))
     : null;
@@ -148,4 +152,4 @@ async function getVargaCharts(input, options = {}) {
   };
 }
 
-module.exports = { getVargaCharts };
+module.exports = { getVargaCharts, chartsFromKundli };

@@ -1,343 +1,300 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions,
+  ActivityIndicator, BackHandler, Platform, StyleSheet, Text, View, useWindowDimensions,
+  type ViewProps,
 } from 'react-native';
+import { requireNativeView, requireOptionalNativeModule } from 'expo';
 import { LinearGradient } from 'expo-linear-gradient';
-import { GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  Extrapolation,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  useReducedMotion,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Circle } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
-import { fonts, Theme } from '../theme/tokens';
+import { fonts } from '../theme/tokens';
 import { libraryGold, libraryGoldInk, libraryPalette } from '../theme/library';
 import { Seekbar } from './Seekbar';
 import { PlayerOm } from './PlayerOm';
 import { usePlayer, usePlayerTime, fmtTime } from './PlayerProvider';
 import { PlayerCover } from './PlayerCover';
+import { NowPlayingBar } from './NowPlayingBar';
 import { usePlayerSheetGesture } from './usePlayerSheetGesture';
+import { NAV_CONTENT_HEIGHT, NAV_TOP_RADIUS } from '../navigation/CustomTabBar';
 import { useScreen } from '../context/AppConfigProvider';
-import { useDialog } from '../components/DialogProvider';
 import { PlayIcon, PauseIcon, PrevIcon, NextIcon, BookmarkIcon, SkipIcon, SpringPressable } from './PlayerIcons';
 import { toggleSaved, useLibraryStore } from '../lib/libraryStore';
 import { useLang, useT } from '../i18n/LanguageProvider';
 import { hTap, hPress, hSelect } from '../lib/haptics';
 
-/* ── Rotating sacred disc — gold mandala medallion, spins while playing ──
- * Transform-only (rotate + opacity) → runs entirely on the UI thread.
- * Layers (bottom→top): breathing glow → static outer hairline ring →
- * SPINNING groove plate → STEADY centre hub with the ॐ glyph.
- * The stationary hub centers the vector outline while the outer plate rotates. */
-function RotatingDisc({ size, playing, theme }: { size: number; playing: boolean; theme: Theme }) {
-  const reduceMotion = useReducedMotion();
-  const rot = useSharedValue(0);
-  const glow = useSharedValue(0.14);
+interface NativeAudioControlsProps extends ViewProps {
+  player: number;
+  canStep: boolean;
+  foreground: string;
+  secondary: string;
+  trackColor: string;
+  onPlaybackRequest: (event: { nativeEvent: { play: boolean } }) => void;
+  onTrackStep: (event: { nativeEvent: { forward: boolean } }) => void;
+}
 
-  useEffect(() => {
-    if (playing && !reduceMotion) {
-      // 360° / 14s, seamless loop (repeat snaps back exactly one revolution)
-      rot.value = rot.value % 360;
-      rot.value = withRepeat(withTiming(rot.value + 360, { duration: 14000, easing: Easing.linear }), -1, false);
-      glow.value = withRepeat(
-        withSequence(
-          withTiming(0.22, { duration: 2000, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0.12, { duration: 2000, easing: Easing.inOut(Easing.sin) })
-        ),
-        -1,
-        false
-      );
-    } else {
-      cancelAnimation(rot);
-      rot.value = rot.value % 360; // freeze where it is
-      cancelAnimation(glow);
-      glow.value = withTiming(0.14, { duration: 420 });
-    }
-    return () => { cancelAnimation(rot); cancelAnimation(glow); };
-  }, [playing, reduceMotion, rot, glow]);
+const NativeAudioControls = Platform.OS === 'android' && requireOptionalNativeModule('LibraryAudioControls')
+  ? requireNativeView<NativeAudioControlsProps>('LibraryAudioControls')
+  : null;
 
-  const discStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rot.value}deg` }] }));
-  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
-
+function CoverFallback({ size }: { size: number }) {
+  const { theme } = useTheme();
   const palette = libraryPalette(theme);
-  const ring = palette.gold;
-  // gold1 is near-black in light mode — glow must stay warm amber in BOTH themes
-  const glowColor = theme.isDark ? theme.gold1 : '#f59e0b';
-  const outer = size + 16;              // static hairline ring just outside the plate
-  const hub = Math.round(size * 0.54);  // steady medallion the glyph sits on
-  const om = Math.round(hub * 0.5);
+  const ringSize = size * 0.62;
 
   return (
-    <View style={{ width: outer, height: outer, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          { position: 'absolute', width: size + 34, height: size + 34, borderRadius: (size + 34) / 2, backgroundColor: glowColor },
-          glowStyle,
-        ]}
-      />
-      {/* static outer gold hairline — frames the spinning plate */}
-      <View
-        pointerEvents="none"
-        style={{ position: 'absolute', width: outer, height: outer, borderRadius: outer / 2, borderWidth: 1, borderColor: ring, opacity: 0.4 }}
-      />
-      <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }, discStyle]}>
-        <LinearGradient
-          colors={theme.isDark ? ['#392819', '#141110'] : ['#fff4d9', '#f3e0b8']}
-          style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: 1, borderColor: theme.cardBorder }]}
-        />
-        <Svg width={size} height={size} viewBox="0 0 200 200">
-          {/* concentric mandala grooves — these are what visibly spin */}
-          <Circle cx={100} cy={100} r={95} stroke={ring} strokeOpacity={0.5} strokeWidth={1.6} fill="none" />
-          <Circle cx={100} cy={100} r={86} stroke={ring} strokeOpacity={0.35} strokeWidth={1.2} strokeDasharray="2 6" fill="none" />
-          <Circle cx={100} cy={100} r={74} stroke={ring} strokeOpacity={0.28} strokeWidth={4} strokeDasharray="1 11" fill="none" />
-          <Circle cx={100} cy={100} r={62} stroke={ring} strokeOpacity={0.4} strokeWidth={1} strokeDasharray="12 7" fill="none" />
-        </Svg>
-      </Animated.View>
-      {/* steady centre hub — the ॐ does NOT rotate with the plate */}
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          width: hub,
-          height: hub,
-          borderRadius: hub / 2,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderWidth: 1,
-          borderColor: theme.isDark ? 'rgba(246,210,122,0.45)' : 'rgba(146,64,14,0.35)',
-          backgroundColor: palette.inset,
-        }}
-      >
-        <PlayerOm color={palette.gold} size={om} />
-      </View>
-    </View>
+    <LinearGradient colors={palette.hero} style={[styles.cover, { width: size, height: size, borderColor: palette.border }]}>
+      <View style={[styles.coverRing, { width: ringSize, height: ringSize, borderColor: palette.border }]} />
+      <View style={[styles.coverRing, { width: ringSize * 0.8, height: ringSize * 0.8, borderColor: palette.border }]} />
+      <PlayerOm size={Math.round(size * 0.3)} color={palette.gold} />
+    </LinearGradient>
   );
 }
 
-/* ── HOT leaf: seekbar + time labels — the ONLY sheet part re-rendering per tick ── */
 function SeekSection() {
   const { theme } = useTheme();
-  const palette = libraryPalette(theme);
+  const { dim } = libraryPalette(theme);
   const { seekFraction } = usePlayer();
   const { position, duration } = usePlayerTime();
-  const pct = duration > 0 ? position / duration : 0;
+
   return (
     <View style={styles.seekWrap}>
-      <Seekbar progress={pct} onSeek={duration > 0 ? seekFraction : undefined} showThumb />
+      <Seekbar progress={duration > 0 ? position / duration : 0} onSeek={duration > 0 ? seekFraction : undefined} />
       <View style={styles.timeRow}>
-        <Text style={[styles.time, { color: palette.dim }]}>{fmtTime(position)}</Text>
-        <Text style={[styles.time, { color: palette.dim }]}>{duration > 0 ? fmtTime(duration) : '--:--'}</Text>
+        <Text style={[styles.time, { color: dim }]}>{fmtTime(position)}</Text>
+        <Text style={[styles.time, { color: dim }]}>{duration > 0 ? fmtTime(duration) : '--:--'}</Text>
       </View>
     </View>
   );
 }
 
-/* ── HOT leaf: ±10s — subscribes to time itself so the sheet body never ticks ── */
-function SkipButton({ dir }: { dir: -1 | 1 }) {
+function PlayerControls({ narrow }: { narrow: boolean }) {
   const { theme } = useTheme();
   const palette = libraryPalette(theme);
-  const { seekTo } = usePlayer();
   const t = useT();
-  const { position, duration } = usePlayerTime();
-  const onPress = () => {
-    hTap();
-    const target = dir === -1 ? Math.max(0, position - 10) : position + 10;
-    seekTo(duration > 0 ? Math.min(duration, target) : target);
-  };
+  const { fontScale } = useWindowDimensions();
+  const { nativePlayerId, canStep, setPlayback, next, prev, skipBy, isPlaying, loading, toggle } = usePlayer();
+
   return (
-    <SpringPressable
-      onPress={onPress}
-      accessibilityLabel={dir === -1 ? t('player.rewind', 'Back 10 seconds') : t('player.forward', 'Forward 10 seconds')}
-      hitSlop={5}
-      scaleTo={0.86}
-      style={[styles.skipBtn, { borderColor: palette.border, backgroundColor: palette.inset }]}
-    >
-      <SkipIcon color={palette.gold} size={21} forward={dir === 1} />
-    </SpringPressable>
+    <View style={[styles.controlCard, { backgroundColor: palette.paper, borderColor: palette.border }]}>
+      {NativeAudioControls && nativePlayerId ? (
+        <NativeAudioControls
+          style={[styles.nativeControls, { height: 140 + Math.ceil(16 * Math.max(0, fontScale - 1)) }]}
+          player={nativePlayerId}
+          canStep={canStep}
+          foreground={palette.gold}
+          secondary={palette.dim}
+          trackColor={palette.border}
+          onPlaybackRequest={({ nativeEvent }) => { hPress(); setPlayback(nativeEvent.play); }}
+          onTrackStep={({ nativeEvent }) => { hTap(); if (nativeEvent.forward) next(); else prev(); }}
+        />
+      ) : (
+        <>
+          <SeekSection />
+          <View style={[styles.transport, narrow && styles.narrowTransport]}>
+            <SpringPressable onPress={() => { hTap(); prev(); }}
+              disabled={!canStep} accessibilityLabel={t('player.previous', 'Previous track')}
+              style={[styles.tBtn, !canStep && styles.disabled]}>
+              <PrevIcon color={palette.gold} size={22} />
+            </SpringPressable>
+            <SpringPressable onPress={() => { hTap(); skipBy(-10); }}
+              accessibilityLabel={t('player.rewind', 'Back 10 seconds')} style={styles.tBtn}>
+              <SkipIcon color={palette.gold} />
+            </SpringPressable>
+            <SpringPressable onPress={() => { hPress(); toggle(); }} scaleTo={0.94}
+              accessibilityLabel={isPlaying ? t('player.pause', 'Pause') : t('player.play', 'Play')}>
+              <LinearGradient colors={libraryGold} style={styles.playBig}>
+                {loading ? <ActivityIndicator color={libraryGoldInk} /> :
+                  isPlaying ? <PauseIcon color={libraryGoldInk} size={29} /> : <PlayIcon color={libraryGoldInk} size={29} />}
+              </LinearGradient>
+            </SpringPressable>
+            <SpringPressable onPress={() => { hTap(); skipBy(10); }}
+              accessibilityLabel={t('player.forward', 'Forward 10 seconds')} style={styles.tBtn}>
+              <SkipIcon color={palette.gold} forward />
+            </SpringPressable>
+            <SpringPressable onPress={() => { hTap(); next(); }}
+              disabled={!canStep} accessibilityLabel={t('player.next', 'Next track')}
+              style={[styles.tBtn, !canStep && styles.disabled]}>
+              <NextIcon color={palette.gold} size={22} />
+            </SpringPressable>
+          </View>
+        </>
+      )}
+    </View>
   );
 }
 
-export function FullPlayer() {
+export function PlayerSheet({ hasBottomNav }: { hasBottomNav: boolean }) {
+  const { theme } = useTheme();
+  const palette = libraryPalette(theme);
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const [viewport, setViewport] = useState<{ width: number; height: number }>();
+  const width = viewport?.width ?? window.width;
+  const height = viewport?.height ?? window.height;
+  const { track, expanded, sheetProgress, sheetTravel, setDockBottom, setSheetHeight } = usePlayer();
+  const dockBottom = insets.bottom + (hasBottomNav ? NAV_CONTENT_HEIGHT : 14);
+  const dockInset = hasBottomNav ? 0 : 12;
+  const dockRadius = hasBottomNav ? NAV_TOP_RADIUS : 16;
+
+  useLayoutEffect(() => { setDockBottom(dockBottom); }, [dockBottom, setDockBottom]);
+
+  // Both layouts share this frame. Its edges move directly between the dock and the viewport.
+  const frameStyle = useAnimatedStyle(() => {
+    const remaining = 1 - sheetProgress.value;
+    return {
+      top: sheetTravel.value * remaining,
+      bottom: dockBottom * remaining,
+      left: dockInset * remaining,
+      right: dockInset * remaining,
+      borderTopLeftRadius: dockRadius * remaining,
+      borderTopRightRadius: dockRadius * remaining,
+      borderBottomLeftRadius: hasBottomNav ? 0 : dockRadius * remaining,
+      borderBottomRightRadius: hasBottomNav ? 0 : dockRadius * remaining,
+    };
+  });
+  const gradientStyle = useAnimatedStyle(() => ({ opacity: sheetProgress.value }));
+  const outlineStyle = useAnimatedStyle(() => ({ opacity: 1 - sheetProgress.value }));
+  const handleStyle = useAnimatedStyle(() => ({ top: 5 + (insets.top + 2) * sheetProgress.value }));
+
+  if (!track) return null;
+
+  return (
+    <View pointerEvents={expanded ? 'auto' : 'box-none'} style={[StyleSheet.absoluteFill, styles.host]}
+      onLayout={({ nativeEvent: { layout: { width, height } } }) => {
+        setViewport({ width, height });
+        setSheetHeight(height);
+      }}>
+      <Animated.View style={[styles.surface, { backgroundColor: palette.paper }, frameStyle]}>
+        <Animated.View pointerEvents="none" style={[styles.expandedContent, { width, height }, gradientStyle]}>
+          <LinearGradient colors={palette.hero} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+        {!hasBottomNav && (
+          <Animated.View pointerEvents="none"
+            style={[StyleSheet.absoluteFill, styles.outline, { borderColor: palette.border, borderRadius: dockRadius }, outlineStyle]} />
+        )}
+        <NowPlayingBar docked={hasBottomNav} />
+        {expanded && <ExpandedPlayer width={width} height={height} />}
+        <Animated.View pointerEvents="none" style={[styles.handle, { backgroundColor: palette.border }, handleStyle]} />
+      </Animated.View>
+    </View>
+  );
+}
+
+function ExpandedPlayer({ width, height }: { width: number; height: number }) {
   const { theme } = useTheme();
   const palette = libraryPalette(theme);
   const insets = useSafeAreaInsets();
   const { lang } = useLang();
   const t = useT();
   const library = useScreen('library');
-  const dialog = useDialog();
-  const {
-    track, artworkUrl, isPlaying, loading, toggle, next, prev, canStep, expanded,
-    sheetProgress, sheetTravel, closeSheet, setSheetHeight,
-  } = usePlayer();
+  const { track, artworkUrl, sheetProgress, closeSheet } = usePlayer();
   const { saved } = useLibraryStore();
-  const { width, height } = useWindowDimensions();
-  const narrow = width < 365;
-  const artSize = Math.max(108, Math.min(width - 76, height * 0.32, 248));
-  const swipeDown = usePlayerSheetGesture(false);
+  const artSize = Math.max(96, Math.min(width - 64, height * 0.41, 332));
+  const scrollOffset = useSharedValue(0);
+  const scrollTop = useSharedValue(0);
+  const swipeDown = usePlayerSheetGesture(false, scrollOffset, scrollTop);
+  const scrollGesture = useMemo(() => Gesture.Native().simultaneousWithExternalGesture(swipeDown), [swipeDown]);
+  const onScroll = useAnimatedScrollHandler(({ contentOffset }) => { scrollOffset.value = contentOffset.y; });
 
   useEffect(() => {
-    if (!expanded) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       closeSheet();
       return true;
     });
     return () => back.remove();
-  }, [closeSheet, expanded]);
+  }, [closeSheet]);
 
-  // Keep the sheet mounted while a track is selected. Every gesture and button
-  // uses the same progress and the actual dock distance for the sliding surface.
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - sheetProgress.value) * sheetTravel.value }],
-    opacity: interpolate(sheetProgress.value, [0, 0.12], [0, 1], Extrapolation.CLAMP),
-  }));
-  const detailStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(sheetProgress.value, [0.08, 0.48], [0, 1], Extrapolation.CLAMP),
+  const contentStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(sheetProgress.value, [0.15, 0.65], [0, 1], Extrapolation.CLAMP),
   }));
 
   if (!track) return null;
+
   const isSaved = saved.includes(track.id);
   const metadata = [track.artist, track.sub !== track.artist ? track.sub : null].filter(Boolean).join(' · ');
-  const buttonFill = { borderColor: palette.border, backgroundColor: palette.inset };
+  const buttonFill = { borderColor: palette.border, backgroundColor: palette.paper };
 
   return (
-    <View pointerEvents={expanded ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.host]}
-      onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
-      accessibilityElementsHidden={!expanded}
-      aria-hidden={!expanded}
-      importantForAccessibility={expanded ? 'yes' : 'no-hide-descendants'}>
-      <Animated.View accessibilityViewIsModal={expanded} style={[StyleSheet.absoluteFill, styles.surface, { backgroundColor: palette.inset }, sheetStyle]}>
-        <LinearGradient
-          colors={palette.hero}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-
-        <GestureDetector gesture={swipeDown}>
-          <View collapsable={false} style={{ paddingTop: insets.top + 7 }}>
-            <View style={[styles.handle, { backgroundColor: theme.goldDim }]} />
-            <View style={styles.headerRow}>
-              <SpringPressable onPress={() => { hTap(); closeSheet(); }}
-                accessibilityLabel={t('player.minimize', 'Minimize player')}
-                style={[styles.iconBtn, buttonFill]}>
-                <Svg width={23} height={23} viewBox="0 0 24 24" fill="none" stroke={theme.gold1} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M6 9l6 6 6-6" /></Svg>
-              </SpringPressable>
-              <Text accessibilityRole="header" numberOfLines={2}
-                style={[styles.eyebrow, { color: theme.goldText, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.cinzelSemi }]}>
-                {library.t('playerTitle', t('player.nowPlaying', 'Now playing'))}
-              </Text>
-              <SpringPressable
-                onPress={() => { hSelect(); toggleSaved(track.id); }}
-                accessibilityLabel={isSaved ? t('player.unsave', 'Remove bookmark') : t('player.save', 'Bookmark track')}
-                style={[styles.iconBtn, buttonFill, isSaved && { borderColor: theme.gold2 }]}>
-                <BookmarkIcon color={isSaved ? theme.gold1 : theme.goldText} active={isSaved} size={18} />
-              </SpringPressable>
-            </View>
+    <GestureDetector gesture={swipeDown}>
+      <Animated.View collapsable={false} accessibilityViewIsModal
+        style={[styles.expandedContent, { width, height }, contentStyle]}>
+        <View style={{ paddingTop: insets.top + 21 }}
+          onLayout={({ nativeEvent }) => { scrollTop.value = nativeEvent.layout.height; }}>
+          <View style={styles.headerRow}>
+            <SpringPressable onPress={() => { hTap(); closeSheet(); }}
+              accessibilityLabel={t('player.minimize', 'Minimize player')}
+              style={[styles.iconBtn, buttonFill]}>
+              <Svg width={23} height={23} viewBox="0 0 24 24" fill="none" stroke={palette.gold} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M6 9l6 6 6-6" />
+              </Svg>
+            </SpringPressable>
+            <Text accessibilityRole="header" numberOfLines={2}
+              style={[styles.eyebrow, { color: palette.gold, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.cinzelSemi }]}>
+              {library.t('playerTitle', t('player.nowPlaying', 'Now playing'))}
+            </Text>
+            <SpringPressable
+              onPress={() => { hSelect(); toggleSaved(track.id); }}
+              accessibilityLabel={isSaved ? t('player.unsave', 'Remove bookmark') : t('player.save', 'Bookmark track')}
+              style={[styles.iconBtn, buttonFill, isSaved && { borderColor: palette.gold }]}>
+              <BookmarkIcon color={palette.gold} active={isSaved} size={19} />
+            </SpringPressable>
           </View>
-        </GestureDetector>
-
-        {expanded && <ScrollView style={styles.scroll} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
-          showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-          <Animated.View style={[styles.details, detailStyle]}>
-            <View style={styles.artWrap} importantForAccessibility="no-hide-descendants">
-              <PlayerCover size={artSize + 16} uri={artworkUrl}
-                fallback={<RotatingDisc size={artSize} playing={expanded && isPlaying} theme={theme} />} />
-            </View>
-            <View style={styles.metadata}>
-              {!!track.category && (
-                <View style={[styles.category, { borderColor: palette.border, backgroundColor: palette.purpleTile }]}>
-                  <Text style={[styles.categoryText, { color: palette.purple }]}>
-                    {t(`player.category.${track.category}`, track.category)}
-                  </Text>
+        </View>
+        <GestureDetector gesture={scrollGesture}>
+          <Animated.ScrollView style={styles.scroll} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
+            onScroll={onScroll} scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+            <View style={styles.details}>
+              <View style={styles.trackDetails}>
+                <View style={styles.artWrap} importantForAccessibility="no-hide-descendants">
+                  <PlayerCover size={artSize} uri={artworkUrl} fallback={<CoverFallback size={artSize} />} />
                 </View>
-              )}
-              <Text accessibilityRole="header" style={[styles.title, {
-                color: palette.ink, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.playfairBold,
-              }]}>{track.title}</Text>
-              {!!(metadata || track.credit) && (
-                <View style={styles.artistRow}>
+                <View style={styles.metadata}>
+                  <Text accessibilityRole="header" style={[styles.title, {
+                    color: palette.ink, fontFamily: lang === 'hi' ? fonts.devanagariBold : fonts.playfairBold,
+                  }]}>{track.title}</Text>
                   {!!metadata && <Text style={[styles.sub, { color: palette.dim }]}>{metadata}</Text>}
-                  {!!track.credit && (
-                    <SpringPressable accessibilityLabel={lang === 'hi' ? 'ऑडियो का स्रोत' : 'Audio credits'}
-                      style={styles.creditButton} onPress={() => { hTap(); dialog(track.title, track.credit!); }}>
-                      <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={palette.gold} strokeWidth={1.7} strokeLinecap="round">
-                        <Circle cx={12} cy={12} r={9} /><Path d="M12 11v5m0-8h.01" />
-                      </Svg>
-                    </SpringPressable>
-                  )}
                 </View>
-              )}
+              </View>
+              <PlayerControls narrow={width < 365} />
             </View>
-
-            <View style={[styles.controlCard, narrow && styles.narrowControlCard, { borderColor: palette.border, backgroundColor: palette.paper }]}>
-            <SeekSection />
-
-            <View style={[styles.transport, narrow && styles.narrowTransport]}>
-              <SkipButton dir={-1} />
-              <SpringPressable onPress={() => { hTap(); prev(); }}
-                disabled={!canStep} accessibilityLabel={t('player.previous', 'Previous track')}
-                style={[styles.tBtn, buttonFill, !canStep && styles.disabled]}>
-                <PrevIcon color={theme.goldText} size={22} />
-              </SpringPressable>
-              <SpringPressable onPress={() => { hPress(); toggle(); }} scaleTo={0.94}
-                accessibilityLabel={isPlaying ? t('player.pause', 'Pause') : t('player.play', 'Play')}>
-                <LinearGradient colors={libraryGold} style={[styles.playBig, narrow && styles.narrowPlay]}>
-                  {loading ? <ActivityIndicator color={libraryGoldInk} /> :
-                    isPlaying ? <PauseIcon color={libraryGoldInk} size={27} /> : <PlayIcon color={libraryGoldInk} size={27} />}
-                </LinearGradient>
-              </SpringPressable>
-              <SpringPressable onPress={() => { hTap(); next(); }}
-                disabled={!canStep} accessibilityLabel={t('player.next', 'Next track')}
-                style={[styles.tBtn, buttonFill, !canStep && styles.disabled]}>
-                <NextIcon color={theme.goldText} size={22} />
-              </SpringPressable>
-              <SkipButton dir={1} />
-            </View>
-            </View>
-          </Animated.View>
-        </ScrollView>}
+          </Animated.ScrollView>
+        </GestureDetector>
       </Animated.View>
-    </View>
+    </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
-  host: { zIndex: 50, overflow: 'hidden' },
-  surface: { overflow: 'hidden' },
+  host: { zIndex: 50 },
+  surface: { position: 'absolute', overflow: 'hidden' },
+  outline: { borderWidth: StyleSheet.hairlineWidth },
+  expandedContent: { position: 'absolute', top: 0, left: 0 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18 },
-  iconBtn: { width: 44, height: 44, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   eyebrow: { flex: 1, textAlign: 'center', fontSize: 13, lineHeight: 19 },
-  handle: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 10, opacity: 0.55 },
+  handle: { position: 'absolute', left: '50%', marginLeft: -19, width: 38, height: 4, borderRadius: 2 },
   scroll: { flex: 1 },
-  body: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingTop: 18 },
-  details: { alignItems: 'center', width: '100%', maxWidth: 520, alignSelf: 'center', gap: 18 },
-  artWrap: { alignItems: 'center', justifyContent: 'center', marginVertical: 7 },
-  metadata: { alignItems: 'center', alignSelf: 'stretch', gap: 6 },
-  category: { paddingHorizontal: 11, paddingVertical: 4, borderRadius: 30, borderWidth: 1 },
-  categoryText: { fontSize: 11, fontFamily: fonts.interSemi, lineHeight: 16 },
-  title: { fontSize: 25, lineHeight: 33, textAlign: 'center' },
-  artistRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, maxWidth: '100%' },
-  sub: { fontSize: 14, lineHeight: 20, textAlign: 'center', flexShrink: 1 },
-  creditButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  controlCard: { alignSelf: 'stretch', borderRadius: 22, borderWidth: 1, paddingHorizontal: 13, paddingTop: 6, paddingBottom: 14, gap: 12 },
-  narrowControlCard: { paddingHorizontal: 6 },
-  seekWrap: { alignSelf: 'stretch' },
-  timeRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 },
+  body: { flexGrow: 1, paddingHorizontal: 10, paddingTop: 8 },
+  details: { flexGrow: 1, width: '100%', maxWidth: 500, alignSelf: 'center', gap: 12 },
+  trackDetails: { flexGrow: 1, justifyContent: 'center', gap: 16, paddingVertical: 10 },
+  artWrap: { alignItems: 'center', justifyContent: 'center' },
+  cover: { alignItems: 'center', justifyContent: 'center', borderRadius: 26, borderWidth: 1 },
+  coverRing: { position: 'absolute', borderWidth: 1, borderRadius: 999 },
+  metadata: { alignItems: 'center', alignSelf: 'stretch', gap: 5, paddingHorizontal: 4 },
+  title: { fontSize: 27, lineHeight: 36, textAlign: 'center' },
+  sub: { fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  controlCard: { alignSelf: 'stretch', borderRadius: 24, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8 },
+  nativeControls: { width: '100%' },
+  seekWrap: { alignSelf: 'stretch', marginHorizontal: 6 },
+  timeRow: { flexDirection: 'row', justifyContent: 'space-between' },
   time: { fontFamily: fonts.inter, fontSize: 12, fontVariant: ['tabular-nums'] },
-  transport: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11 },
-  narrowTransport: { gap: 5 },
-  tBtn: { width: 45, height: 45, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  skipBtn: { width: 43, height: 43, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  playBig: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', shadowColor: '#9c6b24', shadowOpacity: 0.32, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 6 },
-  narrowPlay: { width: 60, height: 60, borderRadius: 30 },
+  transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', marginTop: 14, marginBottom: 6 },
+  narrowTransport: { justifyContent: 'space-between' },
+  tBtn: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
+  playBig: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.38 },
 });

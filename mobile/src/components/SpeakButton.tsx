@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import * as Speech from 'expo-speech';
@@ -15,24 +15,31 @@ export function SpeakButton({ text, label }: { text: string | string[]; label?: 
   const { theme } = useTheme();
   const { lang } = useLang();
   const [speaking, setSpeaking] = useState(false);
+  const ownsSpeech = useRef(false);
 
   const full = (Array.isArray(text) ? text.filter(Boolean).join('. ') : (text || '')).trim().slice(0, MAX);
 
-  // screen chhodne par awaaz band
-  useEffect(() => () => { Speech.stop(); }, []);
+  // A virtualized row can unmount while another row is speaking.
+  useEffect(() => () => { if (ownsSpeech.current) Speech.stop(); }, []);
+
+  const finish = () => {
+    ownsSpeech.current = false;
+    setSpeaking(false);
+  };
 
   const toggle = () => {
     hTap();
-    if (speaking) { Speech.stop(); setSpeaking(false); return; }
+    if (speaking) { Speech.stop(); finish(); return; }
     if (!full) return;
+    ownsSpeech.current = true;
     setSpeaking(true);
     Speech.speak(full, {
       language: lang === 'hi' ? 'hi-IN' : 'en-IN',
       rate: lang === 'hi' ? 0.94 : 1.0,
       pitch: 1.0,
-      onDone: () => setSpeaking(false),
-      onStopped: () => setSpeaking(false),
-      onError: () => setSpeaking(false),
+      onDone: finish,
+      onStopped: finish,
+      onError: finish,
     });
   };
 

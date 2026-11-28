@@ -1,10 +1,8 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { ActivityIndicator, Text, StyleSheet, Pressable, useWindowDimensions, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NAV_CONTENT_HEIGHT, NAV_TOP_RADIUS } from '../navigation/CustomTabBar';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
 import { libraryPalette, libraryGold, libraryGoldInk, libraryRipple } from '../theme/library';
@@ -13,7 +11,7 @@ import { usePlayerSheetGesture } from './usePlayerSheetGesture';
 import { PlayerCover } from './PlayerCover';
 import { PlayerOm } from './PlayerOm';
 import { useT } from '../i18n/LanguageProvider';
-import { PlayIcon, PauseIcon, PrevIcon, NextIcon, CloseIcon, EqBars, BookmarkIcon } from './PlayerIcons';
+import { PlayIcon, PauseIcon, PrevIcon, NextIcon, CloseIcon, BookmarkIcon } from './PlayerIcons';
 import { toggleSaved, useLibraryStore } from '../lib/libraryStore';
 import { hSelect } from '../lib/haptics';
 
@@ -29,50 +27,37 @@ function ProgressLine({ trackColor, fillColor }: { trackColor: string; fillColor
   );
 }
 
-export function NowPlayingBar({ hasBottomNav = true }: { hasBottomNav?: boolean }) {
+export function NowPlayingBar({ docked }: { docked: boolean }) {
   const { theme } = useTheme();
   const palette = libraryPalette(theme);
-  const insets = useSafeAreaInsets();
   const t = useT();
   const {
     track, isPlaying, loading, toggle, next, prev, canStep, stop, openSheet, artworkUrl, expanded,
-    setDockHeight, setDockBottom, sheetProgress,
+    setDockHeight, sheetProgress,
   } = usePlayer();
   const { width } = useWindowDimensions();
   const { saved } = useLibraryStore();
   const compact = width < 365;
-  const docked = hasBottomNav;
-  const dockBottom = insets.bottom + (docked ? NAV_CONTENT_HEIGHT : 14);
   const pan = usePlayerSheetGesture(true);
   const dockAnimation = useAnimatedStyle(() => ({
-    opacity: interpolate(sheetProgress.value, [0, 0.55, 1], [1, 0.55, 0], Extrapolation.CLAMP),
+    opacity: interpolate(sheetProgress.value, [0.04, 0.42], [1, 0], Extrapolation.CLAMP),
   }));
-
-  useEffect(() => { setDockBottom(dockBottom); }, [dockBottom, setDockBottom]);
 
   if (!track) return null;
   const isSaved = saved.includes(track.id);
+  const subtitle = track.artist || track.sub;
 
   return (
-    <View
-      style={[styles.wrap, docked ? styles.wrapDocked : styles.wrapFloating, { bottom: dockBottom }]}
-      pointerEvents="box-none"
-      accessibilityElementsHidden={expanded}
-      aria-hidden={expanded}
-      importantForAccessibility={expanded ? "no-hide-descendants" : "auto"}
-    >
       <GestureDetector gesture={pan}>
         <Animated.View
           collapsable={false}
           onLayout={(event) => setDockHeight(event.nativeEvent.layout.height)}
+          accessibilityElementsHidden={expanded}
+          importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
           style={[
             styles.bar,
-            docked ? styles.barDocked : styles.barFloating,
+            docked && styles.docked,
             compact && styles.barCompact,
-            {
-              backgroundColor: palette.paper,
-              borderColor: palette.border,
-            },
             dockAnimation,
           ]}
         >
@@ -88,7 +73,6 @@ export function NowPlayingBar({ hasBottomNav = true }: { hasBottomNav?: boolean 
               pointerEvents="none"
             />
           ) : null}
-          <View style={[styles.handle, { backgroundColor: palette.border }]} />
           <ProgressLine trackColor={palette.border} fillColor={palette.gold} />
 
           <Pressable
@@ -100,20 +84,13 @@ export function NowPlayingBar({ hasBottomNav = true }: { hasBottomNav?: boolean 
             accessibilityHint={t('player.expand', 'Expand music player')}
           >
             <PlayerCover compact uri={artworkUrl} size={42} fallback={
-              <View style={[styles.art, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#352517' : '#f5e5cb' }]}>
-                <View style={{ opacity: isPlaying && !expanded ? 0.25 : 1 }}>
-                  <PlayerOm size={22} color={palette.gold} />
-                </View>
-                {isPlaying && !expanded && (
-                  <View style={styles.artEq} pointerEvents="none">
-                    <EqBars color={theme.gold1} playing height={13} barWidth={2.5} gap={2} />
-                  </View>
-                )}
+              <View style={[styles.art, { borderColor: palette.border, backgroundColor: palette.tile }]}>
+                <PlayerOm size={22} color={palette.gold} />
               </View>
             } />
             <View style={styles.info}>
               <Text style={[styles.title, { color: palette.ink }]} numberOfLines={1}>{track.title}</Text>
-              <Text style={[styles.sub, { color: palette.dim }]} numberOfLines={1}>{track.sub}</Text>
+              {!!subtitle && <Text style={[styles.sub, { color: palette.dim }]} numberOfLines={1}>{subtitle}</Text>}
             </View>
           </Pressable>
 
@@ -144,42 +121,24 @@ export function NowPlayingBar({ hasBottomNav = true }: { hasBottomNav?: boolean 
           </Pressable>
         </Animated.View>
       </GestureDetector>
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute' },
-  wrapFloating: { left: 12, right: 12 },
-  wrapDocked: { left: 0, right: 0 },
   bar: {
+    position: 'absolute', top: 0, left: 0, right: 0,
     flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingTop: 14, paddingBottom: 9,
-    overflow: 'hidden',
   },
-  /* classic pill on screens without the bottom nav */
-  barFloating: {
-    borderRadius: 16, borderWidth: 1,
-    shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 10,
-  },
-  /* docked on the nav bar: takes the unified card's rounded top; square bottom sits
-     flush on the nav bar. elevation 0 → no Android shadow smudge on the seam. */
-  barDocked: {
-    borderTopLeftRadius: NAV_TOP_RADIUS, borderTopRightRadius: NAV_TOP_RADIUS,
-    paddingHorizontal: 14,
-    shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: -8 },
-    elevation: 0,
-  },
+  docked: { paddingHorizontal: 14 },
   barCompact: { gap: 4, paddingHorizontal: 8 },
   pressed: { opacity: 0.78 },
   topHairline: { position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 },
-  handle: { position: 'absolute', top: 5, left: '50%', marginLeft: -18, width: 36, height: 3, borderRadius: 2, opacity: 0.9 },
   /* progress line lives at the BOTTOM edge — in docked mode it doubles as the fine
      seam between player and nav bar within the unified card */
   progress: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 2 },
   progressFill: { height: 2 },
   expandZone: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   art: { width: 42, height: 42, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  artEq: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, minWidth: 0 },
   title: { fontFamily: fonts.interSemi, fontSize: 13 },
   sub: { fontFamily: fonts.inter, fontSize: 10.5, marginTop: 1 },

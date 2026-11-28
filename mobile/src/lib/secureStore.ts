@@ -54,20 +54,19 @@ export async function secureDelete(key: string): Promise<void> {
  * logged-in users logout NAHI honge, aur unka token backup se bhi nikal jaayega.
  * Idempotent — baar-baar chalane par kuch nahi bigadta.
  */
-export async function migrateToSecure(keys: string[]): Promise<void> {
-  for (const k of keys) {
-    try {
-      const sk = secureKey(k);
-      const already = await SecureStore.getItemAsync(sk).catch(() => null);
-      if (already != null) {
-        await AsyncStorage.removeItem(k).catch(() => {}); // plaintext safai
-        continue;
-      }
-      const legacy = await AsyncStorage.getItem(k).catch(() => null);
-      if (legacy != null) {
-        await SecureStore.setItemAsync(sk, legacy);
-        await AsyncStorage.removeItem(k).catch(() => {});
-      }
-    } catch { /* is key ko chhod do — app chalta rahe */ }
+export async function readMigratedSecret(key: string): Promise<string | null> {
+  const encryptedKey = secureKey(key);
+  const saved = await SecureStore.getItemAsync(encryptedKey).catch(() => null);
+  if (saved !== null) {
+    await AsyncStorage.removeItem(key).catch(() => {});
+    return saved;
   }
+  const legacy = await AsyncStorage.getItem(key).catch(() => null);
+  if (legacy !== null) {
+    try {
+      await SecureStore.setItemAsync(encryptedKey, legacy);
+      await AsyncStorage.removeItem(key);
+    } catch { /* Keep the legacy copy until migration succeeds. */ }
+  }
+  return legacy;
 }

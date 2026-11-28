@@ -70,6 +70,7 @@ export function mergeUserData(base: UserData, incoming: Partial<UserData>): User
 /* ── local mirror ────────────────────────────────────────────────────── */
 let data: UserData = { ...EMPTY };
 let hydrated = false;
+let generation = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -84,8 +85,10 @@ async function persistLocal() {
 /** App start par — local mirror load (turant, network ke bina). */
 export async function hydrateUserData(): Promise<UserData> {
   if (hydrated) return data;
+  const started = generation;
   try {
     const raw = await AsyncStorage.getItem(LOCAL_KEY);
+    if (started !== generation) return data;
     if (raw) data = { ...EMPTY, ...JSON.parse(raw) };
   } catch { /* first run */ }
   hydrated = true;
@@ -109,7 +112,8 @@ async function flushPush() {
   const patch = pending;
   pending = {};
   if (!Object.keys(patch).length) return;
-  if (!getAuthToken()) return; // guest — sirf local
+  const session = getAuthToken();
+  if (!session) return; // guest — sirf local
   try {
     const r = await putUserData(patch);
     // server merged copy wapas deta hai → local ko usse align kar do
@@ -118,7 +122,11 @@ async function flushPush() {
     emit();
   } catch {
     // offline/fail → patch wapas queue me daalo, agli baar chala jaayega
-    stagePatch(patch);
+    if (session === getAuthToken()) {
+      const latest = pending;
+      pending = patch;
+      stagePatch(latest);
+    }
   }
 }
 
@@ -140,14 +148,24 @@ export function updateUserData(patch: Partial<UserData>) {
  * Local jo kuch naya hai wo bhi push ho jaata hai (do-tarfa sync).
  */
 export async function syncUserData(): Promise<UserData> {
+  const session = getAuthToken();
   await hydrateUserData();
-  if (!getAuthToken()) return data;
+  if (!session || session !== getAuthToken()) return data;
   try {
     const r = await getUserData();
     data = mergeUserData(data, r.data as any);
     await persistLocal();
+    if (session !== getAuthToken()) return data;
     emit();
     // local ka jo server par nahi hai wo bhej do (pehli baar / offline ke baad)
+    const remote = r.data;
+    const needsPush = (['saved', 'progress', 'samagri'] as const).some(group =>
+      Object.entries(data[group]).some(([id, value]) => newer(remote[group]?.[id], value))
+    ) || newer(remote.prefs, data.prefs) || Object.entries(data.jaap).some(([id, local]) => {
+      const saved = remote.jaap?.[id];
+      return !saved || local.j > saved.j || newer(saved, local);
+    });
+    if (!needsPush) return data;
     stagePatch(data);
     if (timer) clearTimeout(timer);
     timer = setTimeout(flushPush, 400);
@@ -157,6 +175,8 @@ export async function syncUserData(): Promise<UserData> {
 
 /** Logout par local mirror saaf (agle user ko pichle ka data na dikhe). */
 export async function clearUserData() {
+  generation++;
+  hydrated = true;
   data = { ...EMPTY };
   pending = {};
   if (timer) { clearTimeout(timer); timer = null; }

@@ -53,11 +53,15 @@ exports.nameAsk = asyncHandler(async (req, res) => {
 // optionalAuth lagta hai: jawab sabko milta hai, par logged-in user ka turn
 // history me permanently save ho jaata hai.
 exports.askAstrologer = asyncHandler(async (req, res) => {
-  if (!needBirth(req.body)) return res.status(400).json({ error: 'Chahiye: dob, tob, tz, aur (place YA lat+lng)' });
+  const profile = req.user?.profile;
+  const birth = needBirth(profile) ? profile : req.body;
+  if (!needBirth(birth)) return res.status(400).json({ error: 'Chahiye: dob, tob, tz, aur (place YA lat+lng)' });
   const question = String(req.body.question || '').trim();
   if (!question) return res.status(400).json({ error: 'Question chahiye' });
 
-  const response = await ai.askAstrologer(req.body);
+  const { dob, tob, tz, place, lat, lng } = birth;
+  const response = await ai.askAstrologer({ dob, tob, tz, place, lat, lng, question,
+    name: req.user?.name || req.body.name, lang: req.body.lang, previous: req.body.previous }, req.user?._id);
 
   // save history — best-effort, jawab kabhi block/fail na ho
   if (req.user) {

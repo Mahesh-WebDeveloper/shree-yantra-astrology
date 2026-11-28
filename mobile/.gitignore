@@ -8,8 +8,11 @@ web-build/
 expo-env.d.ts
 
 # native
-ios/
-android/
+/ios/
+/android/
+/modules/*/android/build/
+/modules/*/android/.gradle/
+/modules/*/android/.kotlin/
 *.orig.*
 
 # metro

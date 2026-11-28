@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { profileBirth, safeWindow, shape } = require('./personalRashifal');
+const { evidence, profileBirth, safeWindow, shape } = require('./personalRashifal');
+const { getDasha, getKundli } = require('./vedastro.service');
+const Kundli = require('../models/Kundli');
+const Settings = require('../models/Settings');
 
 test('personal reports require a real saved date, time and location', () => {
   const birth = {dob:'29-02-2000',tob:'01:30',tz:'+05:30',lat:0,lng:0};
@@ -31,4 +34,31 @@ test('only computed dates and lucky values survive the Gemini response', () => {
   assert.throws(()=>shape({...raw,categories:raw.categories.map(c=>({...c,evidence_planet:'invented'}))},basis));
   assert.throws(()=>shape({...raw,categories:[]},basis));
   assert.throws(()=>shape(raw,{...basis,phases:[{period:'2027'}]}));
+});
+
+test('Dainik Rashifal shares the Kundli and Dasha when VedAstro replies with wrong placements', async t => {
+  const birth = { dob: '19-04-2005', tob: '22:00', tz: '+05:30', lat: 26.285, lng: 72.635 };
+  const now = new Date('2026-11-27T08:00:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: +now });
+  t.mock.method(Kundli, 'findOne', async () => null);
+  t.mock.method(Settings, 'getGlobal', async () => ({ vedastroTier: 'free' }));
+  const upstream = t.mock.method(global, 'fetch', async url => {
+    const isHouse = url.includes('/AllHouseRasiSigns/');
+    const method = isHouse ? 'AllHouseRasiSigns' : 'AllPlanetRasiSigns';
+    const row = isHouse ? { House: 'House1', AllHouseRasiSigns: 'Aquarius: 2.6' }
+      : { Planet: 'Saturn', AllPlanetRasiSigns: 'Libra: 9.9025' };
+    return Response.json({ Status: 'Pass', Payload: { [method]: [row] } });
+  });
+  const chart = await getKundli(birth);
+  const dasha = await getDasha(birth);
+  const report = await evidence(birth, 'daily', 'en', now);
+  assert.equal(chart.data.verification, 'provider-mismatch');
+  assert.equal(report.natal.ascendant, chart.data.ascendant);
+  assert.equal(report.natal.moonSign, chart.data.moonSign);
+  assert.equal(report.active.maha, dasha.dasha[0].lord);
+  assert.equal(report.active.antar, 'Ketu');
+  const saturn = report.transits.find(p => p.planet === 'Saturn');
+  assert.equal(saturn.sign, 'Pisces');
+  assert.equal(saturn.fromMoon, 8);
+  assert.equal(upstream.mock.callCount(), 3);
 });

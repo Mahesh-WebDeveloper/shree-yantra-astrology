@@ -3,8 +3,9 @@
 # because plugins/withWebDist.js copies it into the native assets at prebuild.
 node_modules/
 .expo/
-ios/
-android/
+/ios/
+/android/
+modules/*/android/build/
 .metro-health-check*
 .DS_Store
 *.log

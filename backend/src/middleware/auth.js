@@ -2,8 +2,11 @@
 // "Authorization: Bearer <token>" header se user nikalta hai aur req.user set karta hai.
 const { verifyToken, getUserById } = require('../services/auth.service');
 
+// Only a successful guard can mark this request. Never reuse a DB decision across requests.
+const verifiedRequests = new WeakSet();
 module.exports = async function requireAuth(req, res, next) {
   try {
+    if (verifiedRequests.has(req)) return next();
     const hdr = req.headers.authorization || '';
     const token = hdr.startsWith('Bearer ') ? hdr.slice(7) : null;
     if (!token) return res.status(401).json({ error: 'Login zaroori hai (token missing)' });
@@ -30,6 +33,7 @@ module.exports = async function requireAuth(req, res, next) {
     }
 
     req.user = user;
+    verifiedRequests.add(req);
     next();
   } catch (err) {
     if (!['TokenExpiredError', 'JsonWebTokenError', 'NotBeforeError'].includes(err.name)) return next(err);

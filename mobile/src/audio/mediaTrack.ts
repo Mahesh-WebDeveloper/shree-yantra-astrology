@@ -12,7 +12,6 @@ export function mediaTrack(media: MediaItem): Track {
       : media.category === 'meditation' || media.subCategory === 'flute' ? 'green' : 'gold',
     source: avatarUrl(media.audioUrl) || '',
     artworkUrl: avatarUrl(media.thumbnailImage) || undefined,
-    credit: [media.attribution, media.licenseName, media.rightsNote].filter(Boolean).join(' · ') || undefined,
     loop: false,
   };
 }

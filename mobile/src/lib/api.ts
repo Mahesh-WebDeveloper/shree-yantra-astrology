@@ -30,6 +30,7 @@ const AI_TIMEOUT_MS = 120000;
 const AI_PATH_RE = /\/api\/(ai\/|vedic-reading|brihat-kundli|match|gochar|remedies|life-timeline|transit-forecast|name-suggestions|baby-names|name-ask|numerology\/interpret|horoscope\/personalized|muhurat\/find|vastu\/ask)/;
 function timeoutForPath(path: string, explicit?: number): number {
   const clean = path.split('?')[0];
+  if (clean === '/api/ai/ask-astrologer') return explicit ?? 50000;
   if (AI_PATH_RE.test(clean)) return Math.max(explicit ?? 0, AI_TIMEOUT_MS);
   return explicit ?? REQUEST_TIMEOUT_MS;
 }
@@ -117,12 +118,21 @@ function retryCountForPath(path: string, method: string) {
   return method === 'GET' ? 1 : 0;
 }
 
-async function requestJson<T>(path: string, makeRequest: () => Promise<Response>, retries: number): Promise<T> {
+async function requestJson<T>(path: string, makeRequest: (signal: AbortSignal) => Promise<Response>, retries: number, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
   const sessionAtStart = getAuthToken();
+  const assertSameSession = () => {
+    if (sessionAtStart !== getAuthToken()) {
+      throw createApiError(apiLang === 'hi' ? 'सत्र बदल गया है।' : 'Session changed.', false, undefined, 'SESSION_CHANGED');
+    }
+  };
   let lastError: any = null;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
     try {
-      const res = await makeRequest();
+      assertSameSession();
+      const res = await makeRequest(controller.signal);
+      assertSameSession();
       if (!res.ok) {
         const retryable = isRetryableStatus(res.status);
         if (retryable && attempt < retries) {
@@ -130,6 +140,7 @@ async function requestJson<T>(path: string, makeRequest: () => Promise<Response>
           continue;
         }
         const { message, code } = await parseErrorBody(res);
+        assertSameSession();
         const requestId = lastRequestIdFromResponse(res);
         track('api_error', path, { status: res.status, code, requestId });
         // SESSION_REVOKED = doosre device par login | AUTH_INVALID = account delete/blocked
@@ -138,49 +149,39 @@ async function requestJson<T>(path: string, makeRequest: () => Promise<Response>
         if (res.status === 402 && code === 'SUBSCRIPTION_REQUIRED') onSubscriptionRequired?.();
         throw createApiError(message, retryable, res.status, code);
       }
-      return await res.json();
+      const data = await res.json();
+      assertSameSession();
+      return data;
     } catch (e: any) {
-      lastError = e;
-      if (attempt < retries && isRetryableError(e)) {
+      assertSameSession();
+      lastError = normalizeFetchError(e);
+      if (attempt < retries && isRetryableError(lastError)) {
         await delay(retryDelayMs(attempt));
         continue;
       }
-      throw e;
+      throw lastError;
+    } finally {
+      clearTimeout(timer);
     }
   }
   throw lastError instanceof Error ? lastError : createApiError(apiLang === 'hi' ? 'अनुरोध पूरा नहीं हो पाया।' : 'Request could not be completed.');
 }
 
-async function fetchT(url: string, options: RequestInit = {}, timeoutMs: number = REQUEST_TIMEOUT_MS): Promise<Response> {
-  const doFetch = async (targetUrl: string, limitMs: number) => {
-    const ctrl = new AbortController();
-    const id = setTimeout(() => ctrl.abort(), limitMs);
-    try {
-      return await fetch(targetUrl, { ...options, signal: ctrl.signal });
-    } finally {
-      clearTimeout(id);
-    }
-  };
-
-  try {
-    // Respect the endpoint budget. A slow AI response is not a DNS failure;
-    // replaying it against another origin creates duplicate generation.
-    return await doFetch(url, timeoutMs);
-  } catch (err: any) {
-    throw normalizeFetchError(err);
-  }
-}
-
 // ── auth token (memory) — lib/auth.ts isse storage se sync karta hai ──
 let authToken: string | null = null;
-export function setAuthToken(t: string | null) { authToken = t; }
+const pendingRashifal = new Map<string, Promise<PersonalRashifal>>();
+export function setAuthToken(t: string | null) {
+  if (authToken !== t) pendingRashifal.clear();
+  authToken = t;
+}
 export function getAuthToken() { return authToken; }
 function authHeaders(): Record<string, string> {
   return authToken ? { Authorization: `Bearer ${authToken}` } : {};
 }
 async function requestHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
+  const auth = authHeaders();
   const corr = await correlationHeaders();
-  return { ...corr, ...authHeaders(), ...extra };
+  return { ...corr, ...auth, ...extra };
 }
 
 // current app language — LanguageProvider isse sync karta hai; AI calls me jaata hai
@@ -272,11 +273,11 @@ export function setSubscriptionRequiredHandler(fn: (() => void) | null) { onSubs
 async function post<T>(path: string, body: any, method: 'POST' | 'PUT' | 'PATCH' = 'POST', timeoutMs?: number, background = false): Promise<T> {
   const endActivity = beginNetworkActivity(background ? null : activityForPath(path));
   try {
-    return await requestJson<T>(path, async () => fetchT(`${API_BASE}${path}`, {
+    return await requestJson<T>(path, async signal => fetch(`${API_BASE}${path}`, { signal,
       method,
       headers: { 'Content-Type': 'application/json', ...(await requestHeaders()), ...(path === '/api/payments/subscriptions' ? await checkoutDeviceHeaders() : {}) },
       body: JSON.stringify(body),
-    }, timeoutForPath(path, timeoutMs)), retryCountForPath(path, method));
+    }), retryCountForPath(path, method), timeoutForPath(path, timeoutMs));
   } finally {
     endActivity();
   }
@@ -285,7 +286,7 @@ async function post<T>(path: string, body: any, method: 'POST' | 'PUT' | 'PATCH'
 async function get<T>(path: string): Promise<T> {
   const endActivity = beginNetworkActivity(activityForPath(path));
   try {
-    return await requestJson<T>(path, async () => fetchT(`${API_BASE}${path}`, { headers: { ...await requestHeaders(), ...(path === '/api/payments/subscription' ? await checkoutDeviceHeaders() : {}) } }), retryCountForPath(path, 'GET'));
+    return await requestJson<T>(path, async signal => fetch(`${API_BASE}${path}`, { signal, headers: { ...await requestHeaders(), ...(path === '/api/payments/subscription' ? await checkoutDeviceHeaders() : {}) } }), retryCountForPath(path, 'GET'));
   } finally {
     endActivity();
   }
@@ -294,7 +295,7 @@ async function get<T>(path: string): Promise<T> {
 async function del<T>(path: string): Promise<T> {
   const endActivity = beginNetworkActivity(activityForPath(path));
   try {
-    return await requestJson<T>(path, async () => fetchT(`${API_BASE}${path}`, { method: 'DELETE', headers: await requestHeaders() }), retryCountForPath(path, 'DELETE'));
+    return await requestJson<T>(path, async signal => fetch(`${API_BASE}${path}`, { signal, method: 'DELETE', headers: await requestHeaders() }), retryCountForPath(path, 'DELETE'));
   } finally {
     endActivity();
   }
@@ -438,7 +439,10 @@ export const googleLogin = (idToken: string) =>
 export const setPasswordApi = (input: { email?: string; password: string }) =>
   post<{ user: AuthUser }>('/api/auth/set-password', input);
 export const updateProfileApi = (input: { name?: string; interests?: string[]; profile?: AuthUser['profile'] }) =>
-  post<{ user: AuthUser }>('/api/profile', input, 'PUT');
+  post<{ user: AuthUser }>('/api/profile', input, 'PUT').then(result => {
+    pendingRashifal.clear();
+    return result;
+  });
 
 // ── birth-place search/resolve ──
 export interface LocationSuggestion {
@@ -509,11 +513,10 @@ export async function readPalmPhoto(input: { firstPhoto?: { uri: string; mimeTyp
   signal.addEventListener('abort', abort, { once: true });
   const timer = setTimeout(abort, 115000);
   try {
-    const headers = await requestHeaders();
     // One request, no automatic upload retry or full-screen app loader. Keep timeout through JSON parsing.
-    return await requestJson<PalmReadingResult>('/api/ai/palm-reading', () => fetch(`${API_BASE}/api/ai/palm-reading?lang=${input.lang}`, {
-      method: 'POST', headers, body: form, signal: ctrl.signal,
-    }), 0);
+    return await requestJson<PalmReadingResult>('/api/ai/palm-reading', async () => fetch(`${API_BASE}/api/ai/palm-reading?lang=${input.lang}`, {
+      method: 'POST', headers: await requestHeaders(), body: form, signal: ctrl.signal,
+    }), 0, 0);
   } catch (error) { throw normalizeFetchError(error); }
   finally { clearTimeout(timer); signal.removeEventListener('abort', abort); }
 }
@@ -528,17 +531,8 @@ export async function uploadAvatar(uri: string): Promise<{ user: AuthUser; avata
   form.append('avatar', { uri, name, type } as any);
   const endActivity = beginNetworkActivity(activityForPath('/api/profile/avatar'));
   try {
-    const res = await fetch(`${API_BASE}/api/profile/avatar`, {
-      method: 'POST',
-      headers: { ...authHeaders() }, // Content-Type NAHI - fetch khud multipart boundary set karega
-      body: form,
-    });
-    if (!res.ok) {
-      const eb = await parseErrorBody(res);
-      if (res.status === 401 && eb.code === 'SESSION_REVOKED') onSessionRevoked?.();
-      throw new Error(eb.message);
-    }
-    return await res.json();
+    return await requestJson<{ user: AuthUser; avatar: string }>('/api/profile/avatar', signal =>
+      fetch(`${API_BASE}/api/profile/avatar`, { method: 'POST', headers: authHeaders(), body: form, signal }), 0);
   } catch (e: any) {
     throw normalizeFetchError(e);
   } finally {
@@ -928,8 +922,17 @@ export interface PersonalRashifal {
   remedy: { title: string; steps: string; mantra: string; mantra_count: string };
   auspicious_dates: string[]; period_breakdown: { period: string; summary: string }[];
 }
-export const getPersonalRashifal = (period: RashifalPeriod) =>
-  post<PersonalRashifal>('/api/ai/personal-rashifal', { period, lang: apiLang }, 'POST', 150000, true);
+export function getPersonalRashifal(period: RashifalPeriod): Promise<PersonalRashifal> {
+  const key = period + '|' + apiLang;
+  const pending = pendingRashifal.get(key);
+  if (pending) return pending;
+  const request = post<PersonalRashifal>('/api/ai/personal-rashifal', { period, lang: apiLang }, 'POST', 150000, true)
+    .finally(() => {
+      if (pendingRashifal.get(key) === request) pendingRashifal.delete(key);
+    });
+  pendingRashifal.set(key, request);
+  return request;
+}
 
 export const getDailyPrediction = (input: KundliInput & { name?: string }, options: { background?: boolean } = {}) =>
   post<DailyPrediction>('/api/ai/daily-prediction', { ...input, lang: apiLang }, 'POST', undefined, options.background);
@@ -972,11 +975,8 @@ export interface AiAstrologerResponse {
   basis?: DailyPrediction['basis'];
   contextForChat?: Record<string, any>;
 }
-export const askAiAstrologer = (input: KundliInput & { name?: string; question: string }) =>
-  // 180s: this call computes the FULL kundli (chart + dasha timeline + live transits/Sade Sati + varga)
-  // and the AI then writes a long dual-language (technical + simple) answer over a large context — so
-  // give it very generous room to avoid any "request timed out" error on cold (uncached) questions.
-  post<AiAstrologerResponse>('/api/ai/ask-astrologer', { ...input, lang: apiLang }, 'POST', 180000);
+export const askAiAstrologer = (input: KundliInput & { name?: string; question: string; previous?: { question: string; answer: string }[] }) =>
+  post<AiAstrologerResponse>('/api/ai/ask-astrologer', { ...input, lang: apiLang }, 'POST', 50000);
 
 // ── User app-data sync (jaap counts, bookmarks, progress, samagri, prefs) ──
 // Server source-of-truth; PUT partial patch bhejta hai aur server MERGE karke

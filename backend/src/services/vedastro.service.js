@@ -1,7 +1,7 @@
 // VedAstro ke saath baat-cheet — TIER-AWARE + sahi POST format.
 //
 // SAHI FORMAT (API Builder se confirmed):
-//   POST /Calculate/AllPlanetData
+//   POST /Calculate/AllPlanetData (legacy provider-only route)
 //   { "PlanetName": { "Name": "Moon" },                 // <- OBJECT (string dene par sab Sun ban jaata hai!)
 //     "Time": { "StdTime": "HH:MM DD/MM/YYYY +TZ",
 //               "Location": { "Name": "...", "Latitude": <num>, "Longitude": <num> } },  // <- Location, Time ke ANDAR
@@ -18,10 +18,22 @@ const { observancesForDate, masaFor } = require('./observance.service');
 const { decorateObservance } = require('./festival.service');
 const { computeVimshottari } = require('../utils/vimshottari');
 const { fetchT } = require('../utils/httpFetch');
+const singleFlight = require('../utils/singleFlight')();
 
 const PLANETS = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
 const SIGN_ORDER = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 const SIGN_INDEX = SIGN_ORDER.reduce((acc, sign, i) => { acc[sign] = i; return acc; }, {});
+const LAHIRI_CHECK_DEGREES = 0.1;
+const isLahiri = ayan => String(ayan).trim().toUpperCase() === 'LAHIRI';
+const chartUnavailable = () => Object.assign(new Error('Birth chart could not be verified'), { status: 503 });
+
+function agreesWithLocal(sign, longitude, reference) {
+  if (!reference || longitude == null || longitude === '') return false;
+  const degrees = Number(longitude);
+  return sign === reference.sign && Number.isFinite(degrees) && degrees >= 0 && degrees < 360
+    && Math.floor(degrees / 30) === SIGN_INDEX[sign]
+    && Math.abs(eph.norm360(degrees - reference.nirayanaLongitude + 180) - 180) <= LAHIRI_CHECK_DEGREES;
+}
 
 function unreliablePlanets(planets = []) {
   const unreliable = new Set();
@@ -33,7 +45,8 @@ function unreliablePlanets(planets = []) {
     const value = planet?.nirayanaLongitude;
     const longitude = value == null || value === '' ? NaN : Number(value);
     if (!planet || planet.error || !Object.hasOwn(SIGN_INDEX, planet.sign)
-      || !Number.isFinite(longitude) || longitude < 0 || longitude >= 360) {
+      || !Number.isFinite(longitude) || longitude < 0 || longitude >= 360
+      || Math.floor(longitude / 30) !== SIGN_INDEX[planet.sign]) {
       unreliable.add(name);
       continue;
     }
@@ -60,9 +73,12 @@ function unreliablePlanets(planets = []) {
   return unreliable;
 }
 
-function isUsableKundli(data) {
-  return Array.isArray(data?.planets) && Object.hasOwn(SIGN_INDEX, data.ascendant)
-    && unreliablePlanets(data.planets).size === 0;
+function isUsableKundli(data, ayan) {
+  if (!Array.isArray(data?.planets) || !Object.hasOwn(SIGN_INDEX, data.ascendant)
+      || unreliablePlanets(data.planets).size) return false;
+  return !isLahiri(ayan) || (data.verification === 'cross-checked'
+    && data.moonSign === data.planets.find(p => p.planet === 'Moon').sign
+    && data.planets.every(p => p.house === houseFromSigns(p.sign, SIGN_INDEX[data.ascendant])));
 }
 
 function houseFromSigns(sign, ascSignIdx) {
@@ -193,6 +209,11 @@ async function vedastroPost(path, body, timeoutMs = 15000) {
 }
 
 // ── geocoding (place name → coords), provider selected in location.service ──
+// Bound long-lived workers' memory for arbitrary city/date requests.
+function cacheResult(cache, key, value, capacity) {
+  if (!cache.has(key) && cache.size >= capacity) cache.delete(cache.keys().next().value);
+  cache.set(key, value);
+}
 const GEO_CACHE = new Map();
 async function geocode(place) {
   const key = String(place).trim().toLowerCase();
@@ -200,7 +221,7 @@ async function geocode(place) {
   const item = await resolveLocation({ query: place, description: place, country: env.maps.defaultCountry });
   if (item?.lat == null || item?.lng == null) throw Object.assign(new Error(`Place nahi mila: ${place}`), { status: 404 });
   const geo = { lat: Number(item.lat), lng: Number(item.lng), name: item.description || place };
-  GEO_CACHE.set(key, geo);
+  cacheResult(GEO_CACHE, key, geo, 2048);
   return geo;
 }
 
@@ -223,13 +244,60 @@ function parseHouseRasiSign(value) {
   return {
     sign: sign || null,
     degreeInSign,
-    nirayanaLongitude: signIdx != null && degreeInSign != null ? (signIdx * 30) + degreeInSign : null,
+    nirayanaLongitude: Object.hasOwn(SIGN_INDEX, sign) && degreeInSign != null && degreeInSign >= 0 && degreeInSign < 30
+      ? (signIdx * 30) + degreeInSign : null,
   };
 }
 
+function birthInstant(dob, tob, tz) {
+  if (!/^\d{2}-\d{2}-\d{4}$/.test(dob) || !/^\d{1,2}:[0-5]\d$/.test(tob)
+      || !/^[+-](?:0\d|1[0-4]):[0-5]\d$/.test(tz)) {
+    throw Object.assign(new Error('Valid birth date, time and UTC offset required'), { status: 400 });
+  }
+  const day = dob.split('-').reverse().join('-');
+  const instant = new Date(`${day}T${tob.padStart(5, '0')}:00${tz}`);
+  if (!Number.isFinite(+instant) || new Date(+instant + eph.parseTzMin(tz) * 60000).toISOString().slice(0, 10) !== day) {
+    throw Object.assign(new Error('Valid birth date and time required'), { status: 400 });
+  }
+  return instant;
+}
+
+async function readVedAstroSigns(method, location, stdTime, ayan) {
+  const { headers } = await vedastroHeaders();
+  const [time, date, offset] = stdTime.split(' ');
+  const path = `/Calculate/${method}/Location/${location.Latitude},${location.Longitude}/Time/${time}/${date}/${encodeURIComponent(offset)}/Ayanamsa/${encodeURIComponent(ayan)}`;
+  const response = await fetchT(`${env.vedastro.baseUrl}${path}`, { headers }, 3500);
+  if (!response.ok) {
+    if (response.status === 429 || response.status >= 500) tripVedastro();
+    return null;
+  }
+  const result = await response.json();
+  return result.Status === 'Pass' && Array.isArray(result.Payload?.[method]) ? result.Payload[method] : null;
+}
+
+async function verifyLahiriChart(location, stdTime, ayan, planets, ascendant) {
+  const [positions, houses] = await Promise.all([
+    readVedAstroSigns('AllPlanetRasiSigns', location, stdTime, ayan).catch(() => null),
+    readVedAstroSigns('AllHouseRasiSigns', location, stdTime, ayan).catch(() => null),
+  ]);
+  if (!positions || !houses) return 'provider-unavailable';
+  const matches = planets.every(planet => matchesPlanetRow(positions, planet));
+  const lagna = parseHouseRasiSign(houses.find(row => row?.House === 'House1')?.AllHouseRasiSigns);
+  return matches && agreesWithLocal(lagna.sign, lagna.nirayanaLongitude, ascendant) ? 'cross-checked' : 'provider-mismatch';
+}
+
+function matchesPlanetRow(rows, planet) {
+  const matches = rows?.filter(row => row?.Planet === planet.planet);
+  if (matches?.length !== 1) return false;
+  const { sign, nirayanaLongitude } = parseHouseRasiSign(matches[0].AllPlanetRasiSigns);
+  return agreesWithLocal(sign, nirayanaLongitude, planet);
+}
+
+const recentLocalCharts = new Map();
+
 // input: { lat?, lng?, dob:'DD-MM-YYYY', tob:'HH:MM', tz:'+05:30', place?:string }
 // coords nahi diye par place diya hai → geocode kar lete hain.
-async function getKundli(input) {
+async function getKundli(input, { localOnMiss = false } = {}) {
   let { lat, lng, dob, tob, tz, place } = input;
   if ((lat == null || lng == null) && place) {
     const geo = await geocode(place);
@@ -239,20 +307,34 @@ async function getKundli(input) {
   if (lat == null || lng == null) {
     throw Object.assign(new Error('lat/lng ya place chahiye'), { status: 400 });
   }
+  if (String(lat).trim() === '' || String(lng).trim() === ''
+      || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))
+      || Math.abs(lat) >= 90 || Math.abs(lng) > 180) {
+    throw Object.assign(new Error('Valid birth coordinates required'), { status: 400 });
+  }
+  lat = Number(lat);
+  lng = Number(lng);
+  const birthDate = birthInstant(dob, tob, tz);
   const ayan = env.vedastro.ayanamsa;
-  // v10: Key Insights add (computed from positions) → cache bump
-  const cacheKey = `v11|${lat},${lng}|${dob}|${tob}|${tz}|${ayan}`;
+  const cacheKey = `v12|${lat},${lng}|${dob}|${tob}|${tz}|${ayan}`;
+  return singleFlight(`${cacheKey}|${localOnMiss}`, () => loadKundli({
+    cacheKey, input, location: { Name: place || 'Birth Place', Latitude: lat, Longitude: lng },
+    stdTime: `${tob.padStart(5, '0')} ${dob.replace(/-/g, '/')} ${tz}`, birthDate, ayan, localOnMiss,
+  }));
+}
 
-  // 1) Cache check (kundli kabhi nahi badalti → forever cache)
+async function loadKundli({ cacheKey, input, location, stdTime, birthDate, ayan, localOnMiss }) {
+  const lahiri = isLahiri(ayan);
   const cached = await Kundli.findOne({ cacheKey });
-  if (isUsableKundli(cached?.data)) return { cached: true, ...cached.toObject() };
+  if (isUsableKundli(cached?.data, ayan)) return { cached: true, ...cached.toObject() };
+  const recent = recentLocalCharts.get(cacheKey);
+  if (recent && recent.until > Date.now()) return recent.chart;
 
-  // StdTime: "HH:MM DD/MM/YYYY +TZ"  (dob ke dash ko slash me badlo)
-  const stdTime = `${tob} ${dob.replace(/-/g, '/')} ${tz}`;
-  const location = { Name: place || 'Birth Place', Latitude: Number(lat), Longitude: Number(lng) };
-
-  // 2) Har planet ka data parallel me (per-planet SingleCall = distinct sahi data)
-  let planets = await Promise.all(
+  // The local ephemeris implements Lahiri. Other ayanamsas use provider data.
+  const reference = lahiri ? PLANETS.map(name => eph.localPlanet(name, birthDate)) : [];
+  if (reference.some(planet => !planet)) throw chartUnavailable();
+  const sunLongitude = reference.find(planet => planet.planet === 'Sun')?.nirayanaLongitude;
+  let planets = lahiri ? reference.map(planet => buildLocalPlanet(planet, sunLongitude)) : await Promise.all(
     PLANETS.map(async (p) => {
       const body = {
         PlanetName: { Name: p },
@@ -280,69 +362,49 @@ async function getKundli(input) {
     })
   );
 
-  // ascendant (Lagna = House-1 sign) + moon sign
-  let ascendant = null;
-  let ascendantDegreeInSign = null;
-  let ascendantLongitude = null;
-  try {
-    const hs = await vedastroPost('/Calculate/AllHouseRasiSigns', {
-      Time: { StdTime: stdTime, Location: location },
-      Ayanamsa: ayan,
-    });
-    const arr = (hs && hs.Payload && hs.Payload.AllHouseRasiSigns) || [];
-    const h1 = arr.find((x) => x.House === 'House1');
-    if (h1) {
-      const parsed = parseHouseRasiSign(h1.AllHouseRasiSigns);
-      ascendant = parsed.sign;
-      ascendantDegreeInSign = parsed.degreeInSign;
-      ascendantLongitude = parsed.nirayanaLongitude;
+  // The Lahiri chart and local Vimshottari use the same longitude at birth.
+  // VedAstro independently verifies the chart, without shifting a cusp or dasha date.
+  let lagna;
+  let verification = 'provider-only';
+  if (lahiri) {
+    const local = eph.localAscendant(birthDate, location.Latitude, location.Longitude);
+    lagna = { ...local, nirayanaLongitude: local.longitude };
+    verification = 'local';
+    if (!localOnMiss && vedastroHealthy()) {
+      verification = await verifyLahiriChart(location, stdTime, ayan, planets, lagna);
     }
-  } catch (e) { /* ascendant optional — neeche local fallback bhar dega */ }
-
-  // ── LOCAL FALLBACK (VedAstro down/flaky se chart adhoora na rahe) ──
-  // Ascendant aur jo bhi planets fail hue, unhe local ephemeris se bhar do
-  // (signs VedAstro se exact-match validated). Aise charts CACHE nahi hote —
-  // taaki agli baar VedAstro healthy ho to authoritative chart dobara bane.
-  const tzMin = eph.parseTzMin(tz);
-  const [bd, bm, by] = dob.split('-').map(Number);
-  const [bh, bmin] = tob.split(':').map(Number);
-  const birthDate = new Date(Date.UTC(by, bm - 1, bd, bh, bmin, 0) - tzMin * 60000);
-  const unreliable = unreliablePlanets(planets);
-  let ascSource = 'vedastro';
-  if (!Object.hasOwn(SIGN_INDEX, ascendant) || unreliable.size === PLANETS.length) {
-    const la = eph.localAscendant(birthDate, lat, lng);
-    ascendant = la.sign; ascendantDegreeInSign = la.degreeInSign; ascendantLongitude = la.longitude;
-    ascSource = 'local';
-  }
-  const ascSignIdx = ascendant != null ? SIGN_INDEX[ascendant] : null;
-  if (unreliable.size) {
-    const sunP = !unreliable.has('Sun') && planets.find((p) => p.planet === 'Sun');
-    const sunLon = sunP ? Number(sunP.nirayanaLongitude) : ((eph.localPlanet('Sun', birthDate) || {}).nirayanaLongitude);
-    planets = planets.map((p) => {
-      if (!unreliable.has(p.planet)) return p;
-      const lp = eph.localPlanet(p.planet, birthDate);
-      return lp ? buildLocalPlanet(lp, sunLon) : p;
+  } else {
+    const json = await vedastroPost('/Calculate/AllHouseRasiSigns', {
+      Time: { StdTime: stdTime, Location: location }, Ayanamsa: ayan,
     });
+    const row = json?.Payload?.AllHouseRasiSigns?.find(item => item.House === 'House1');
+    lagna = parseHouseRasiSign(row?.AllHouseRasiSigns);
+  }
+  const { sign: ascendant, degreeInSign: ascendantDegreeInSign, nirayanaLongitude: ascendantLongitude } = lagna;
+  const ascSignIdx = SIGN_INDEX[ascendant];
+  if (!Object.hasOwn(SIGN_INDEX, ascendant) || ascendantLongitude == null || unreliablePlanets(planets).size) {
+    throw chartUnavailable();
   }
   // Use the same ascendant to determine sign-based houses for all planets.
   planets = planets.map((p) => ({
     ...p,
     house: houseFromSigns(p.sign, ascSignIdx),
   }));
-  const usedLocal = ascSource === 'local' || planets.some((p) => p.source === 'local');
 
   const moon = planets.find((p) => p.planet === 'Moon');
   const moonSign = moon ? moon.sign : null;
 
-  // ── HoroscopePredictions (yogas + VedAstro ki apni authoritative Mangal Dosha) ──
+  // Only request provider interpretations when the underlying chart agreed.
   let predictions = [];
-  try {
-    const hp = await vedastroPost('/Calculate/HoroscopePredictions', {
-      birthTime: { StdTime: stdTime, Location: location },
-      Ayanamsa: ayan,
-    });
-    if (Array.isArray(hp && hp.Payload)) predictions = hp.Payload;
-  } catch (e) { /* optional */ }
+  if (verification === 'cross-checked' || verification === 'provider-only') {
+    try {
+      const hp = await vedastroPost('/Calculate/HoroscopePredictions', {
+        birthTime: { StdTime: stdTime, Location: location },
+        Ayanamsa: ayan,
+      }, 3500);
+      if (hp?.Status === 'Pass' && Array.isArray(hp.Payload)) predictions = hp.Payload;
+    } catch (e) { /* optional */ }
+  }
 
   const yogas = predictions
     .filter((it) => Array.isArray(it.Tags) && it.Tags.includes('Yoga'))
@@ -355,8 +417,8 @@ async function getKundli(input) {
   const lonOf = (n) => (byName[n] && byName[n].nirayanaLongitude != null ? Number(byName[n].nirayanaLongitude) : null);
   const marsH = hNum(byName.Mars && byName.Mars.house);
 
-  // Mangal — VedAstro authoritative (uski prediction "MarsIn2nd4th7th8th12th")
-  const mangal = predictions.some((it) => it.Name === 'MarsIn2nd4th7th8th12th');
+  // Apply the app's house rule to the accepted chart, including local fallback.
+  const mangal = [2, 4, 7, 8, 12].includes(marsH);
 
   // Kaal Sarp — VedAstro ka ready calculator nahi, PAR VedAstro ke sidereal longitudes (nirayanaLongitude)
   // par standard Rahu–Ketu arc rule lagate hain. Data = VedAstro, rule = classical geometry.
@@ -374,17 +436,14 @@ async function getKundli(input) {
   ];
 
   const insights = computeInsights({ ascendant, moonSign, planets, yogas, doshas });
-  const data = { ayanamsa: ayan, location, time: stdTime, ascendant, ascendantDegreeInSign, ascendantLongitude, moonSign, doshas, yogas, insights, planets };
+  const data = { ayanamsa: ayan, verification, location, time: stdTime, ascendant, ascendantDegreeInSign, ascendantLongitude, moonSign, doshas, yogas, insights, planets };
 
-  // 3) Cache rules: sab planet signs hone chahiye AUR koi local fallback use na hua ho.
-  //    (local-fallback chart accurate hai par authoritative nahi — isliye persist nahi
-  //    karte; agli request par VedAstro healthy hone par asli chart ban jaayega.)
-  const ok = isUsableKundli(data);
-  if (!ok) {
-    return { cached: false, saved: false, note: 'Some planet positions could not be validated — result not cached.', input, data };
-  }
-  if (usedLocal) {
-    return { cached: false, saved: false, source: 'local-fallback', note: 'Computed via local ephemeris fallback — not cached.', input, data };
+  if (lahiri && verification !== 'cross-checked') {
+    const chart = { cached: false, saved: false, source: 'local-fallback', input, data };
+    // Briefly reuse a complete local chart after an attempted check. Allow a
+    // later request to verify it again without repeatedly hitting a bad payload.
+    if (!localOnMiss) cacheResult(recentLocalCharts, cacheKey, { chart, until: Date.now() + 120000 }, 512);
+    return chart;
   }
   // Pehli baar wali kundli par parallel callers (daily-prediction ka kundli+dasha+gochar
   // Promise.all) dono create tak pahunch jaate hai → E11000. Race haarne wala cached doc
@@ -405,7 +464,7 @@ async function getKundli(input) {
   } catch (e) {
     if (e && e.code === 11000) {
       const winner = await Kundli.findOne({ cacheKey });
-      if (isUsableKundli(winner?.data)) return { cached: true, ...winner.toObject() };
+      if (isUsableKundli(winner?.data, ayan)) return { cached: true, ...winner.toObject() };
       return { cached: false, data };
     }
     throw e;
@@ -419,38 +478,33 @@ async function getDasha(input) {
   if (!dob || !tob) throw Object.assign(new Error('dob (DD-MM-YYYY) aur tob (HH:MM) chahiye'), { status: 400 });
   const ayan = env.vedastro.ayanamsa;
 
-  // DASHA = classical Vimshottari, computed LOCALLY (instant + exact). VedAstro ka
-  // DasaAtRange endpoint 60-saal scan karta hai → consistently 22-29s (paid par bhi),
-  // app ke liye unusably slow. Vimshottari deterministic hai aur iska EKMATRA input
-  // Moon ki sidereal longitude hai — jo VedAstro se exact-match validated hai. Yaani
-  // result bilkul wahi, bas reliable + turant. (Ye global breaker ko trip NAHI karta,
-  // taaki kundli/gochar/transit waale fast VedAstro calls primary bane rahein.)
-  return { ayanamsa: ayan, source: 'local-vimshottari', ...localDasha({ dob, tob, tz: tz || '+05:30' }) };
+  // Reuse the birth Moon convention from Kundli without requiring another
+  // provider request for Lahiri.
+  const chart = isLahiri(ayan) ? null : await getKundli({ ...input, tz: tz || '+05:30' });
+  const moonLongitude = chart?.data.planets.find(planet => planet.planet === 'Moon')?.nirayanaLongitude;
+  return { ayanamsa: ayan, source: 'local-vimshottari', ...localDasha({ dob, tob, tz: tz || '+05:30' }, moonLongitude) };
 }
 
-// Classical Vimshottari mahadasha from Moon's sidereal longitude (local ephemeris).
-// VedAstro DasaAtRange ka EXACT-same result (Moon longitude validated match) — instant.
-function localDasha({ dob, tob, tz }) {
-  const [dd, mm, yy] = dob.split('-').map(Number);
-  const [hh, mi] = tob.split(':').map(Number);
-  const tzMin = eph.parseTzMin(tz);
-  const birthDate = new Date(Date.UTC(yy, mm - 1, dd, hh, mi, 0) - tzMin * 60000);
-  const moon = eph.localPlanet('Moon', birthDate);
-  const moonLon = moon ? moon.nirayanaLongitude : 0;
+// Classical Vimshottari Mahadasha from the birth Moon's sidereal longitude.
+function localDasha({ dob, tob, tz }, moonLongitude) {
+  const birthDate = birthInstant(dob, tob, tz);
+  const moonLon = Number(moonLongitude ?? eph.localPlanet('Moon', birthDate)?.nirayanaLongitude);
+  if (!Number.isFinite(moonLon)) throw chartUnavailable();
   const NAK_ARC = 360 / 27;
   const nakIdx = Math.floor(moonLon / NAK_ARC) % 27;
   const fraction = (moonLon % NAK_ARC) / NAK_ARC;
   const now = new Date();
-  const vim = computeVimshottari(nakIdx + 1, fraction, birthDate, now);
-  const MS_YEAR = 365.2425 * 86400000;
-  const fmt = (d) => `00:00 ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${tz}`;
-  // current + future mahadashas (VedAstro "ab se aage 60 saal" jaisa)
+  const vim = computeVimshottari(nakIdx + 1, fraction, birthDate, now, { includeWindows: true });
+  const fmt = ms => {
+    const local = new Date(ms + eph.parseTzMin(tz) * 60000).toISOString();
+    return `${local.slice(11, 16)} ${local.slice(0, 10).split('-').reverse().join('/')} ${tz}`;
+  };
   const dasha = vim.periods
-    .filter((p) => !p.past)
+    .filter(p => Date.parse(p.end) > +now)
     .map((p) => ({
       lord: p.lord,
-      start: fmt(new Date(birthDate.getTime() + p.fromAge * MS_YEAR)),
-      end: fmt(new Date(birthDate.getTime() + p.toAge * MS_YEAR)),
+      start: fmt(Math.max(+birthDate, Date.parse(p.start))),
+      end: fmt(Date.parse(p.end)),
       durationText: `${Math.round(p.years * 100) / 100} years`,
     }));
   return { dasha };
@@ -458,6 +512,10 @@ function localDasha({ dob, tob, tz }) {
 
 // ── Yogas (HoroscopePredictions me se Tag "Yoga" wale classic yogas) ──
 async function getYoga(input) {
+  if (isLahiri(env.vedastro.ayanamsa)) {
+    const { data } = await getKundli(input);
+    return { ayanamsa: data.ayanamsa, yogas: data.yogas };
+  }
   let { lat, lng, dob, tob, tz, place } = input;
   if ((lat == null || lng == null) && place) {
     const geo = await geocode(place);
@@ -980,7 +1038,7 @@ async function getPanchang(input) {
   const cacheKey = `${dstr}|${lat},${lng}|${tz}|${ayan}|${monthSystem}|${detailMode}`;
   if (!isSelectedToday) {
     const cHit = PANCHANG_CACHE.get(cacheKey);
-    if (cHit) return cHit;
+    if (cHit && (!input.requireLocal || cHit.provider === 'local')) return cHit;
   }
 
   // Astronomy primitives: sunrise-based panchang is preserved for vrata/festival rules.
@@ -990,6 +1048,7 @@ async function getPanchang(input) {
   try {
     prim = localPanchangPrimitives({ dateObj, tz, lat, lng, includeTransitions, includeMoonTimes });
   } catch (eLocal) {
+    if (input.requireLocal) throw Object.assign(new Error('Local Panchang unavailable'), { status: 503 });
     prim = await vedastroPanchangPrimitives({ dateObj, dstr, tz, location, ayan, includeTransitions, includeMoonTimes });
   }
   const { srMin, ssMin, srStd, ssStd, mrStd, msStd } = prim;
@@ -1134,7 +1193,7 @@ async function getPanchang(input) {
       : 'Real planetary positions (Lahiri) + classical Panchang',
   };
   const hasAnyEndTime = !!(endTimes && (endTimes.tithi || endTimes.karana || endTimes.nakshatra || endTimes.yoga));
-  if (!isSelectedToday && (!includeTransitions || hasAnyEndTime)) PANCHANG_CACHE.set(cacheKey, result);
+  if (!isSelectedToday && (!includeTransitions || hasAnyEndTime)) cacheResult(PANCHANG_CACHE, cacheKey, result, 512);
   return result;
 }
 
@@ -1143,7 +1202,29 @@ async function getPanchang(input) {
 // ════════════════════════════════════════════════════════════════════
 // Transit positions = current planet signs (global at an instant).
 // House-from-Moon = standard Chandra-gochar. Sade Sati = Saturn in 12/1/2 from natal Moon.
-const TRANSIT_CACHE = new Map(); // key: date|hour|lat,lng → transit array (per-process, short-lived)
+const TRANSIT_CACHE = new Map();
+
+async function getLahiriTransitSnapshot(now, location, tz) {
+  // Geocentric placements are shared by all users for the same UTC minute.
+  const minute = Math.floor(+now / 60000);
+  const key = `lahiri|${minute}`;
+  return singleFlight(key, async () => {
+    const cached = TRANSIT_CACHE.get(key);
+    if (cached) return cached;
+    const at = new Date(minute * 60000);
+    const local = new Date(+at + eph.parseTzMin(tz) * 60000);
+    const stdTime = `${local.toISOString().slice(11, 16)} ${local.toISOString().slice(0, 10).split('-').reverse().join('/')} ${tz}`;
+    const rows = vedastroHealthy()
+      ? await readVedAstroSigns('AllPlanetRasiSigns', location, stdTime, 'LAHIRI').catch(() => null)
+      : null;
+    const planets = PLANETS.map(name => eph.localPlanet(name, at));
+    if (planets.some(planet => !planet)) throw chartUnavailable();
+    const crossChecked = planets.every(planet => matchesPlanetRow(rows, planet));
+    const snapshot = { planets, verification: crossChecked ? 'cross-checked' : rows ? 'provider-mismatch' : 'local' };
+    cacheResult(TRANSIT_CACHE, key, snapshot, 512);
+    return snapshot;
+  });
+}
 
 async function getGochar(input) {
   let { lat, lng, dob, tob, tz, place } = input;
@@ -1164,40 +1245,38 @@ async function getGochar(input) {
   const moonIdx = natalMoonSign != null ? SIGN_INDEX[natalMoonSign] : null;
   const ascIdx = natalAsc != null ? SIGN_INDEX[natalAsc] : null;
 
-  // current transit positions (cache by date+hour+place)
+  // Use the same UTC minute as the provider request.
   const now = new Date();
-  const dstr = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()}`;
-  const nowStd = `${pad2(now.getHours())}:${pad2(now.getMinutes())} ${dstr} ${tz}`;
-  const ckey = `${dstr}|${now.getHours()}|${lat},${lng}`;
-  let raw = TRANSIT_CACHE.get(ckey);
+  const local = new Date(now.getTime() + eph.parseTzMin(tz) * 60000);
+  const dstr = `${pad2(local.getUTCDate())}/${pad2(local.getUTCMonth() + 1)}/${local.getUTCFullYear()}`;
+  const nowStd = `${pad2(local.getUTCHours())}:${pad2(local.getUTCMinutes())} ${dstr} ${tz}`;
+  const ckey = `${dstr}|${nowStd}|${tz}|${ayan}|${lat},${lng}`;
+  const snapshot = isLahiri(ayan) ? await getLahiriTransitSnapshot(now, location, tz) : null;
+  let raw = snapshot?.planets || TRANSIT_CACHE.get(ckey);
   if (!raw) {
-    // PRIMARY: VedAstro (authoritative). FALLBACK: local ephemeris (astronomy-engine,
-    // sign/nakshatra/retro — VedAstro se exact match validated). Circuit breaker se
-    // VedAstro down hone par seedhe local use hota hai (app slow nahi hota).
+    // Non-Lahiri positions require a provider using that same ayanamsa.
     const fetchOne = async (p) => {
       if (vedastroHealthy()) {
         try {
-          // 6s tight timeout: VedAstro slow ho to fast local fallback (sign exact-match).
           const json = await vedastroPost('/Calculate/AllPlanetData', {
             PlanetName: { Name: p }, Time: { StdTime: nowStd, Location: location }, Ayanamsa: ayan,
           }, 6000);
           const d = (json && json.Payload && json.Payload.AllPlanetData) || {};
           const sign = d.PlanetRasiD1Sign && d.PlanetRasiD1Sign.Name;
-          if (sign) {
+          if (Object.hasOwn(SIGN_INDEX, sign)) {
             clearVedastroCooldown();
-            return { planet: p, sign, nakshatra: (d.PlanetConstellation && d.PlanetConstellation.Name) || null, isRetrograde: d.IsPlanetRetrograde, source: 'vedastro' };
+            return { planet: p, sign, nakshatra: (d.PlanetConstellation && d.PlanetConstellation.Name) || null,
+              isRetrograde: String(d.IsPlanetRetrograde).toLowerCase() === 'true' };
           }
           throw new Error('empty');
-        } catch (e) { tripVedastro(); /* → local fallback */ }
+        } catch (e) { tripVedastro(); }
       }
-      const lp = eph.localPlanet(p, now);
-      return lp
-        ? { planet: p, sign: lp.sign, nakshatra: lp.nakshatra, isRetrograde: lp.isRetrograde, source: 'local' }
-        : { planet: p, error: 'unavailable' };
+      return { planet: p, error: 'unavailable' };
     };
     raw = await Promise.all(PLANETS.map(fetchOne));
-    if (raw.every((t) => t.sign)) TRANSIT_CACHE.set(ckey, raw);
+    if (raw.every((t) => t.sign)) cacheResult(TRANSIT_CACHE, ckey, raw, 512);
   }
+  if (!raw.every(t => t.sign)) throw chartUnavailable();
 
   const houseFrom = (signName, baseIdx) => {
     const si = signName != null ? SIGN_INDEX[signName] : null;
@@ -1225,7 +1304,7 @@ async function getGochar(input) {
     else if (h === 4 || h === 8) sadeSati = { active: false, dhaiya: true, phase: 'Dhaiya (Small Panoti)', phaseHi: 'ढैय्या (छोटी पनौती)' };
   }
 
-  return { date: dstr, ayanamsa: ayan, natalMoonSign, natalAsc, sadeSati, transits };
+  return { date: dstr, ayanamsa: ayan, verification: snapshot?.verification || 'provider-only', natalMoonSign, natalAsc, sadeSati, transits };
 }
 
-module.exports = { computePanchangElements, getKundli, getDasha, getYoga, getChoghadiya, getSunTimes, getPanchang, getGochar, vedastroPost, vedastroHealthy, tripVedastro, clearVedastroCooldown };
+module.exports = { computePanchangElements, getKundli, getDasha, getYoga, getChoghadiya, getSunTimes, getPanchang, getGochar, getLahiriTransitSnapshot, vedastroPost, vedastroHealthy, tripVedastro, clearVedastroCooldown };

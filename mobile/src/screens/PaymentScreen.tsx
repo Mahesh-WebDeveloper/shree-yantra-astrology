@@ -1,5 +1,5 @@
 import { openLegalPage } from '../lib/legalLinks';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,6 +23,7 @@ import {
   type SubscriptionResponse,
 } from '../lib/api';
 import { track } from '../lib/analytics';
+
 
 const ShieldIcon = ({ color }: { color: string }) => (
   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
@@ -62,7 +63,8 @@ function checkoutFailure(raw: unknown): { cancelled: boolean; authenticationFail
   const details = [outer?.reason, nested?.reason, deepest?.reason, outer?.description, nested?.description]
     .filter((value) => typeof value === 'string').join(' ');
   return {
-    cancelled: outer?.code === 0 || nested?.code === 0 || deepest?.code === 0 || /cancel|dismiss|back/i.test(details),
+    cancelled: /cancel|dismiss|pressed back/i.test(details)
+      || (!details && (outer?.code === 0 || nested?.code === 0 || deepest?.code === 0)),
     authenticationFailed: outer?.step === 'payment_authentication' || nested?.step === 'payment_authentication'
       || deepest?.step === 'payment_authentication' || outer?.reason === 'payment_error'
       || nested?.reason === 'payment_error' || deepest?.reason === 'payment_error',
@@ -80,6 +82,7 @@ export function PaymentScreen({ navigation }: any) {
   const [processing, setProcessing] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
+  const paymentBusy = useRef(false);
 
   const trialEnd = useMemo(() => {
     const d = new Date();
@@ -110,7 +113,10 @@ export function PaymentScreen({ navigation }: any) {
         if (!cfg.enabled) setError(hi ? 'भुगतान सेवा अभी उपलब्ध नहीं है। कृपया सहायता टीम से संपर्क करें।' : 'Payments are not available right now. Please contact support.');
         if (mounted && current) {
           setTrialEligible(current.subscription.trialEligible !== false);
-          if (current.subscription.entitlementActive) await finish(current);
+          if (current.subscription.entitlementActive) {
+            await finish(current);
+            return;
+          }
         }
       } catch (e: any) {
         if (mounted) setError(e?.message || (hi ? 'भुगतान की जानकारी लोड नहीं हो सकी।' : 'Payment details could not be loaded.'));
@@ -133,7 +139,7 @@ export function PaymentScreen({ navigation }: any) {
   };
 
   const checkPayment = async () => {
-    if (checking || processing) return;
+    if (checking || paymentBusy.current) return;
     setChecking(true);
     setError('');
     try {
@@ -147,7 +153,8 @@ export function PaymentScreen({ navigation }: any) {
   };
 
   const startPayment = async () => {
-    if (processing || !config?.enabled) return;
+    if (paymentBusy.current || checking || !config?.enabled) return;
+    paymentBusy.current = true;
     setProcessing(true);
     setError('');
     try {
@@ -166,15 +173,16 @@ export function PaymentScreen({ navigation }: any) {
         setError(hi ? 'इस डिवाइस पर ऑफ़र बदल गया है। नई कीमत देखकर भुगतान चुनें।' : 'Your offer has changed. Review the updated price before continuing.');
         return;
       }
-      let user = await getStoredUser();
-      const fresh = await getMe().catch(() => null);
-      if (fresh?.user) user = fresh.user;
-      let contact = contactForCheckout(user?.phone);
+      let user = await getStoredUser().catch(() => null);
+      if (!user?.phone || !user?.email) {
+        const fresh = await getMe().catch(() => null);
+        if (fresh?.user) user = fresh.user;
+      }
+      const contact = contactForCheckout(user?.phone);
       const prefill: Record<string, string> = {};
       if (user?.name && user.name !== 'Friend') prefill.name = user.name;
       if (user?.email?.trim()) prefill.email = user.email.trim();
       if (contact) prefill.contact = contact;
-      // Razorpay supports method preselection when both real contact fields exist.
       if (prefill.contact && prefill.email) prefill.method = 'upi';
       const checkoutOptions: any = {
         key: keyToUse,
@@ -186,16 +194,11 @@ export function PaymentScreen({ navigation }: any) {
             : `Premium membership, ${money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE)} per month`),
         currency: session?.currency || 'INR',
         prefill,
-        hidden: { email: !!prefill.email, contact: !!contact },
+        hidden: { email: true, contact: true },
         readonly: { contact: !!contact, email: !!prefill.email },
         config: {
           display: {
-            blocks: {
-              upi_first: {
-                name: 'UPI AutoPay',
-                instruments: [{ method: 'upi' }],
-              },
-            },
+            blocks: { upi_first: { name: 'UPI AutoPay', instruments: [{ method: 'upi' }] } },
             sequence: ['block.upi_first'],
             preferences: { show_default_blocks: true },
           },
@@ -216,10 +219,10 @@ export function PaymentScreen({ navigation }: any) {
         checkoutOptions.amount = session?.upfrontAmountPaise || (sessionTrialEligible ? 100 : (config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE));
       }
 
+      const subscriptionId = checkoutOptions.subscription_id;
       const result = await RazorpayCheckout.open(checkoutOptions);
 
-      const subscriptionId = (result as any).razorpay_subscription_id || session?.providerSubscriptionId;
-      const orderId = (result as any).razorpay_order_id || session?.orderId;
+      const orderId = result.razorpay_order_id || session?.orderId;
       if (!result.razorpay_payment_id) {
         throw new Error(hi ? 'भुगतान की पुष्टि अधूरी है।' : 'Payment confirmation is incomplete.');
       }
@@ -227,10 +230,11 @@ export function PaymentScreen({ navigation }: any) {
       try {
         const verified = await verifyPaymentSubscription({
           razorpay_payment_id: result.razorpay_payment_id,
-          razorpay_subscription_id: subscriptionId,
+          razorpay_subscription_id: subscriptionId || session?.providerSubscriptionId,
           razorpay_order_id: orderId,
           razorpay_signature: result.razorpay_signature,
         });
+        if (!verified.subscription.entitlementActive) throw new Error('Payment confirmation is pending.');
         await finish(verified);
       } catch (verifyError) {
         // Recovery check in case of slight network delay
@@ -251,6 +255,7 @@ export function PaymentScreen({ navigation }: any) {
         : (hi ? 'भुगतान पूरा नहीं हो सका। कृपया दोबारा प्रयास करें।' : 'Payment could not be completed. Please try again.'));
       track('subscribe_failed', undefined, { provider: 'razorpay', cancelled: false });
     } finally {
+      paymentBusy.current = false;
       setProcessing(false);
     }
   };
@@ -340,15 +345,13 @@ export function PaymentScreen({ navigation }: any) {
 
         {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 
-        <Pressable disabled={loading || processing || !config?.enabled} onPress={startPayment} style={({ pressed }) => [styles.payWrap, (pressed || processing) && { opacity: 0.88, transform: [{ scale: 0.99 }] }]}>
+        <Pressable disabled={loading || processing || checking || !config?.enabled} onPress={() => void startPayment()} style={({ pressed }) => [styles.payWrap, (pressed || processing) && { opacity: 0.88, transform: [{ scale: 0.99 }] }]}>
           <LinearGradient colors={theme.buttonGradient} style={styles.payButton}>
             {loading || processing ? <ActivityIndicator color={theme.buttonInk} /> : <ShieldIcon color={theme.buttonInk} />}
             <Text style={[styles.payText, { color: theme.buttonInk }]}>
               {processing
-                ? (hi ? 'Razorpay खोल रहे हैं…' : 'Opening Razorpay…')
-                : trialEligible
-                  ? (hi ? `${upfrontAmount} में AutoPay शुरू करें` : `Start AutoPay for ${upfrontAmount}`)
-                  : (hi ? `${upfrontAmount} में AutoPay शुरू करें` : `Start AutoPay for ${upfrontAmount}`)}
+                ? (hi ? 'भुगतान शुरू हो रहा है…' : 'Starting payment…')
+                : (hi ? `${upfrontAmount} में AutoPay शुरू करें` : `Start AutoPay for ${upfrontAmount}`)}
             </Text>
           </LinearGradient>
         </Pressable>
@@ -390,6 +393,7 @@ const styles = StyleSheet.create({
   consentText: { flex: 1, fontFamily: fonts.inter, fontSize: 12, lineHeight: 18 },
   termsLink: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 10 },
   termsText: { fontFamily: fonts.interSemi, fontSize: 11.5, textDecorationLine: 'underline' },
+
   error: { fontFamily: fonts.interMed, fontSize: 12, lineHeight: 18, color: '#ef6767', textAlign: 'center', marginBottom: 10, paddingHorizontal: 8 },
   payWrap: { borderRadius: radii.pill, overflow: 'hidden', shadowColor: '#d49b2d', shadowOpacity: 0.32, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   payButton: { minHeight: 54, borderRadius: radii.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18 },

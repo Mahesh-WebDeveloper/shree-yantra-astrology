@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Alert, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -11,8 +12,7 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import { AppDrawerHost } from './src/navigation/AppDrawerHost';
 import { navigationRef, resetTo, currentRouteName } from './src/navigation/navigationRef';
 import { PlayerProvider } from './src/audio/PlayerProvider';
-import { NowPlayingBar } from './src/audio/NowPlayingBar';
-import { FullPlayer } from './src/audio/FullPlayer';
+import { PlayerSheet } from './src/audio/FullPlayer';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { DialogProvider } from './src/components/DialogProvider';
 import { CosmicLoadingOverlay } from './src/components/CosmicLoadingOverlay';
@@ -157,9 +157,7 @@ function Root() {
         <DialogProvider>
           <PlayerProvider>
             <RootNavigator />
-            <NowPlayingBar hasBottomNav={TAB_ROUTE_NAMES.has(routeName || '')} />
-            {/* full-screen player (tap the mini-bar) — above content, below the drawer */}
-            <FullPlayer />
+            <PlayerSheet hasBottomNav={TAB_ROUTE_NAMES.has(routeName || '')} />
             {/* custom side drawer — overlays everything, opened via openAppDrawer() */}
             <AppDrawerHost />
             {routeName && routeName !== 'Splash' && <CosmicLoadingOverlay />}
@@ -177,7 +175,9 @@ export default function App() {
       <GestureHandlerRootView style={{ flex: 1 }}>
         <SafeAreaProvider>
           <ThemeProvider>
-            <Root />
+            <KeyboardProvider enabled={false} preserveEdgeToEdge>
+              <Root />
+            </KeyboardProvider>
           </ThemeProvider>
         </SafeAreaProvider>
       </GestureHandlerRootView>

@@ -9,8 +9,9 @@ const SESSION_KEY = 'sy.obs.sessionId';
 
 let cachedSessionId: string | null = null;
 
-export async function getOrCreateSessionId(): Promise<string> {
-  if (cachedSessionId) return cachedSessionId;
+let pendingSessionId: Promise<string> | null = null;
+
+async function readSessionId(): Promise<string> {
   let id = await AsyncStorage.getItem(SESSION_KEY).catch(() => null);
   if (!id) {
     id = `s-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -18,6 +19,12 @@ export async function getOrCreateSessionId(): Promise<string> {
   }
   cachedSessionId = id;
   return id;
+}
+
+export function getOrCreateSessionId(): Promise<string> {
+  if (cachedSessionId) return Promise.resolve(cachedSessionId);
+  if (!pendingSessionId) pendingSessionId = readSessionId().finally(() => { pendingSessionId = null; });
+  return pendingSessionId;
 }
 
 export function newRequestId(): string {

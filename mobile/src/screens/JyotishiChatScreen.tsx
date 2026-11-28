@@ -1,12 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Keyboard, Platform, KeyboardAvoidingView, Pressable,
-  ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View,
+  type ListRenderItem, type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, useKeyboardController } from 'react-native-keyboard-controller';
+import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { PressableScale } from '../components/PressableScale';
 import { Page } from '../components/Page';
 import { AnswerView } from '../components/AnswerView';
 import { SpeakButton } from '../components/SpeakButton';
@@ -22,13 +25,18 @@ import { track } from '../lib/analytics';
 import { aAstroText } from '../i18n/astro';
 import { useLang, useT } from '../i18n/LanguageProvider';
 
+const THREAD_LIMIT = 12;
+const REPLY_APPEAR = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
+
 type ChatTurn = {
   id: string;
   question: string;
   response?: AiAstrologerResponse;
   loading?: boolean;
+  animateReply?: boolean;
   error?: string;
   createdAt: string;
+  previous?: { question: string; answer: string }[];
 };
 
 const RETRYABLE_ERROR = /timed out|Network request failed|Failed to fetch|NetworkError|temporarily unavailable|timeout|504|503|502|429|408|समय सीमा|नेटवर्क अनुरोध/i;
@@ -66,7 +74,7 @@ function mergeHistory(current: ChatTurn[], remote: ChatTurn[]): ChatTurn[] {
   const localOnly = current.filter((local) => !remote.some((saved) => matches(local, saved)));
   const mergedRemote = remote.map((saved) => {
     const local = current.find((turn) => matches(turn, saved));
-    return local && (local.loading || local.error || (local.response && !saved.response)) ? local : saved;
+    return local && (local.loading || local.error || (local.response && (!saved.response || local.id === saved.id))) ? local : saved;
   });
   return [...localOnly, ...mergedRemote].sort((a, b) =>
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -83,95 +91,45 @@ export function AiAstrologerScreen({ navigation, route }: any) {
   const [sending, setSending] = useState(false);
   const [needsBirth, setNeedsBirth] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const isFocused = useIsFocused();
   const initialSentRef = useRef(false);
+  const autoFocused = useRef(false);
   const sendingRef = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
-  const stickToBottom = useRef(true);
-
+  const listRef = useRef<FlatList<ChatTurn>>(null);
   const inputRef = useRef<TextInput>(null);
-  const viewport = useRef<View>(null);
-  const [androidLift, setAndroidLift] = useState(0);
-  const measureVersion = useRef(0);
-  const keyboardTop = useRef<number | null>(null);
-  const updateAndroidLift = useCallback(() => {
-    if (Platform.OS !== 'android') return;
-    const version = ++measureVersion.current;
-    const top = keyboardTop.current;
-    if (top === null) { setAndroidLift(0); return; }
-    // Measure the fixed outer viewport, not the composer we are moving.
-    // adjustResize may already have consumed part or all of the IME inset.
-    viewport.current?.measureInWindow((_x, y, _width, height) => {
-      if (version !== measureVersion.current || height <= 0) return;
-      setAndroidLift(Math.max(0, Math.ceil(y + insets.top + height - top)));
-    });
-  }, [insets.top]);
-  const [focused, setFocused] = useState(false);
-  const userScrolling = useRef(false);
-  const frame = useRef<number | null>(null);
-  const followLatest = useCallback(() => {
-    if (!stickToBottom.current || frame.current !== null) return;
-    frame.current = requestAnimationFrame(() => {
-      frame.current = null;
-      if (stickToBottom.current) scrollRef.current?.scrollToEnd({ animated: false });
-    });
-  }, []);
-  const scrollToLatest = useCallback(() => {
-    userScrolling.current = false;
-    stickToBottom.current = true;
-    followLatest();
-  }, [followLatest]);
+  const historyRevision = useRef(0);
+  const historyRef = useRef(history);
+  const { setEnabled: setKeyboardEnabled } = useKeyboardController();
+
+  useLayoutEffect(() => {
+    historyRef.current = history;
+  }, [history]);
+
+  useEffect(() => {
+    // Keep receiving the keyboard close event when a child screen covers chat.
+    setKeyboardEnabled(true);
+    return () => setKeyboardEnabled(false);
+  }, [setKeyboardEnabled]);
 
   useFocusEffect(useCallback(() => {
-    let active = true;
-    let attempted = false;
-    let showed = Keyboard.isVisible();
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let refocusFrame: number | undefined;
-    keyboardTop.current = Keyboard.metrics()?.screenY ?? null;
-    updateAndroidLift();
-    const shown = Keyboard.addListener('keyboardDidShow', event => {
-      showed = true;
-      keyboardTop.current = event.endCoordinates.screenY;
-      updateAndroidLift();
-      followLatest();
-    });
-    const hidden = Keyboard.addListener('keyboardDidHide', () => {
-      keyboardTop.current = null;
-      updateAndroidLift();
-    });
-    const openComposer = () => {
-      if (attempted || !active || !navigation.isFocused() || !route.params?.focusComposer || route.params?.question) return;
-      attempted = true;
-      inputRef.current?.focus();
-      scrollToLatest();
-      // Android can retain native focus even when the IME ignored the first request.
-      if (Platform.OS === 'android') retry = setTimeout(() => {
-        if (!active || showed || Keyboard.isVisible() || !navigation.isFocused()) return;
-        inputRef.current?.blur();
-        refocusFrame = requestAnimationFrame(() => { if (active) inputRef.current?.focus(); });
-      }, 500);
+    if (autoFocused.current || !route.params?.focusComposer || route.params?.question) return;
+    const focusComposer = () => {
+      if (autoFocused.current || !navigation.isFocused() || !inputRef.current) return;
+      autoFocused.current = true;
+      inputRef.current.focus();
     };
-    const unsubscribe = navigation.addListener('transitionEnd', (e: { data: { closing: boolean } }) => {
-      if (!e.data.closing) openComposer();
+    const unsubscribe = navigation.addListener('transitionEnd', (event: { data: { closing: boolean } }) => {
+      if (!event.data.closing) focusComposer();
     });
-    // Handles an already-mounted route or a navigation with no transition.
-    const fallback = setTimeout(openComposer, 450);
+    // Also allow entry points with no stack transition.
+    const fallback = setTimeout(focusComposer, 400);
     return () => {
-      active = false;
       unsubscribe();
       clearTimeout(fallback);
-      clearTimeout(retry);
-      if (refocusFrame !== undefined) cancelAnimationFrame(refocusFrame);
-      shown.remove();
-      hidden.remove();
-      ++measureVersion.current;
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-      frame.current = null;
     };
-  }, [navigation, route.params?.focusComposer, route.params?.question, followLatest, scrollToLatest, updateAndroidLift]));
+  }, [navigation, route.params?.focusComposer, route.params?.question]));
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -180,7 +138,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
     return () => { active = false; };
   }, []));
 
-  const sendQuestion = async (raw: string, retryId?: string) => {
+  const sendQuestion = useCallback(async (raw: string, retryId?: string) => {
     const text = raw.trim();
     if (!text || sendingRef.current) return;
     sendingRef.current = true;
@@ -194,19 +152,22 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       }
       setNeedsBirth(false);
       hTap();
-      setQuestion('');
+      setQuestion(draft => draft.trim() === text ? '' : draft);
       const id = retryId || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const createdAt = new Date().toISOString();
-      setExpandedId(null);
-      setHistory((turns) => retryId
-        ? [{ id, question: text, loading: true, createdAt }, ...turns.filter((turn) => turn.id !== retryId)]
-        : [{ id, question: text, loading: true, createdAt }, ...turns]);
-      scrollToLatest();
+      const recentTurns = historyRef.current;
+      const retryTurn = retryId ? recentTurns.find(turn => turn.id === retryId) : undefined;
+      const createdAt = retryTurn?.createdAt || new Date().toISOString();
+      const previous = retryTurn?.previous ?? recentTurns.filter(turn => turn.response?.answer && turn.createdAt < createdAt
+        && Date.parse(createdAt) - Date.parse(turn.createdAt) < 2 * 86400000)
+        .slice(0, 3).reverse().map(turn => ({ question: turn.question, answer: turn.response!.answer.slice(0, 600) }));
+      const pending = { id, question: text, loading: true, createdAt, previous };
+      setHistory(turns => retryId ? turns.map(turn => turn.id === retryId ? pending : turn) : [pending, ...turns]);
+      if (!retryId) listRef.current?.scrollToOffset({ offset: 0, animated: false });
       try {
-        const response = await askAiAstrologer({ ...birth, name: birth.name, question: text });
+        const response = await askAiAstrologer({ ...birth, question: text, previous });
         track('ai_ask', undefined, { length: text.length });
         setHistory((turns) => turns.map((turn) => turn.id === id
-          ? { ...turn, response, loading: false, error: undefined } : turn));
+          ? { ...turn, response, loading: false, animateReply: true, error: undefined } : turn));
       } catch (error: any) {
         const message = String(error?.message || '');
         const friendly = RETRYABLE_ERROR.test(message)
@@ -220,37 +181,42 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       sendingRef.current = false;
       setSending(false);
     }
-  };
+  }, [hi]);
 
   useEffect(() => {
     let active = true;
-    (async () => {
+    const revision = historyRevision.current;
+    const canApply = () => active && revision === historyRevision.current;
+    const task = requestIdleCallback(async () => {
       const user = await getStoredUser().catch(() => null);
       if (!active) return;
       const id = user?.id ? String(user.id) : null;
       setUserId(id);
       const cached = await loadCachedChat(id);
       if (!active) return;
-      if (cached.length) setHistory((turns) => mergeHistory(turns, cached.map((turn) => ({
+      if (canApply() && cached.length) setHistory((turns) => mergeHistory(turns, cached.map((turn) => ({
         id: turn.id, question: turn.question, response: turn.response || undefined,
         createdAt: turn.createdAt,
       }))));
       setHistoryLoaded(true);
-      if (!id) return;
+      if (!id || !canApply()) return;
       try {
-        const result = await getChatHistory();
-        if (active) setHistory((turns) => mergeHistory(turns, result.turns.map(fromDto)));
+        const result = await getChatHistory(undefined, THREAD_LIMIT);
+        if (canApply()) setHistory((turns) => mergeHistory(turns, result.turns.map(fromDto)));
       } catch { /* Keep the local conversation available offline. */ }
-    })();
-    return () => { active = false; };
+    }, { timeout: 300 });
+    return () => { active = false; cancelIdleCallback(task); };
   }, []);
 
   useEffect(() => {
     if (!historyLoaded) return;
-    const turns: CachedTurn[] = history.filter((turn) => turn.response).map((turn) => ({
-      id: turn.id, question: turn.question, response: turn.response, createdAt: turn.createdAt,
-    }));
-    void saveCachedChat(userId, turns);
+    const task = requestIdleCallback(() => {
+      const turns: CachedTurn[] = history.filter((turn) => turn.response).map((turn) => ({
+        id: turn.id, question: turn.question, response: turn.response, createdAt: turn.createdAt,
+      }));
+      void saveCachedChat(userId, turns);
+    }, { timeout: 800 });
+    return () => cancelIdleCallback(task);
   }, [history, historyLoaded, userId]);
 
   useEffect(() => {
@@ -262,126 +228,214 @@ export function AiAstrologerScreen({ navigation, route }: any) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyLoaded]);
 
-  const visibleTurns = history.slice(0, 12).reverse();
+  const visibleTurns = useMemo(() => history.slice(0, THREAD_LIMIT), [history]);
   const canSend = !!question.trim() && !sending;
+  const addBirthDetails = useCallback(() => navigation.navigate('EditProfile'), [navigation]);
+  const focus = useSharedValue(0);
+  const focusRing = useAnimatedStyle(() => ({ opacity: focus.value }));
 
   return <Page title={hi ? 'ज्योतिषी से बातचीत' : 'Astrology Chat'} onBack={() => navigation.goBack()} scroll={false}
-    contentStyle={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: insets.bottom }}>
-    <View ref={viewport} collapsable={false} onLayout={updateAndroidLift} style={styles.fill}>
-    <KeyboardAvoidingView
-      style={[styles.fill, { marginBottom: androidLift }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={insets.top + 57}
-    >
+    contentStyle={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: insets.bottom, overflow: 'hidden' }}>
       <View style={[styles.chatHeader, { borderBottomColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
-        <View style={[styles.avatar, { borderColor: theme.gold2, backgroundColor: theme.bgDeep }]}><StarIcon color={theme.gold1} /></View>
+        <LinearGradient colors={theme.buttonGradient} style={[styles.avatar, { borderColor: theme.gold2 }]}><StarIcon color={theme.buttonInk} size={24} /></LinearGradient>
         <View style={styles.headerText}>
           <Text style={[styles.headerName, { color: theme.text }]}>{hi ? 'श्री यंत्र ज्योतिष' : 'Shree Yantra Jyotish'}</Text>
           <Text style={[styles.headerSub, { color: theme.textSoft }]}>{t('chat.guide', 'Astrology guidance')}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={hi ? 'पुरानी चैट खोलें' : 'Open chat history'}
-          onPress={() => setHistoryOpen(true)} hitSlop={8} style={styles.historyAction}>
+          onPress={() => { Keyboard.dismiss(); setHistoryOpen(true); }} hitSlop={8} style={styles.historyAction}>
           <HistoryIcon color={theme.goldText} size={20} />
         </Pressable>
       </View>
 
-      <ScrollView ref={scrollRef} style={styles.fill} contentContainerStyle={styles.messages}
-        keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-        onLayout={followLatest} onContentSizeChange={followLatest}
-        onScrollBeginDrag={() => { userScrolling.current = true; stickToBottom.current = false; }}
-        onScroll={(event) => {
-          if (!userScrolling.current) return;
-          const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-          stickToBottom.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 48;
-        }} scrollEventThrottle={80}>
-        {visibleTurns.length === 0 && <View style={styles.assistantRow}>
-          <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}><StarIcon color={theme.gold1} size={15} /></View>
-          <View style={[styles.assistantBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
-            <Text style={[styles.assistantText, { color: theme.text }]}>
-              {hi ? 'नमस्ते! अपनी कुंडली, आज के दिन या शुभ समय से जुड़ा सवाल यहाँ लिखें।' : 'Namaste! Ask me about your birth chart, today, or a good time for something important.'}
-            </Text>
-          </View>
-        </View>}
+      <KeyboardAvoidingView style={styles.fill} behavior="translate-with-padding"
+        enabled={isFocused && !historyOpen} keyboardVerticalOffset={insets.top + 57}>
+        <ChatThread turns={visibleTurns} ready={historyLoaded} needsBirth={needsBirth} sending={sending}
+          listRef={listRef} onSend={sendQuestion} addBirthDetails={addBirthDetails} />
 
-        {needsBirth && <View style={[styles.birthNotice, { borderColor: theme.gold3, backgroundColor: theme.cardBg2 }]}>
-          <Text style={[styles.birthTitle, { color: theme.goldText }]}>{hi ? 'पहले जन्म जानकारी भरें' : 'Add your birth details first'}</Text>
-          <Text style={[styles.birthBody, { color: theme.textSoft }]}>
-            {hi ? 'सही कुंडली के आधार पर उत्तर देने के लिए जन्म तारीख, समय और स्थान चाहिए।' : 'Your birth date, time, and place help ground the answer in your chart.'}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile')} style={[styles.birthButton, { backgroundColor: theme.gold1 }]}>
-            <Text style={[styles.birthButtonText, { color: theme.buttonInk }]}>{hi ? 'जानकारी भरें' : 'Add details'}</Text>
-          </Pressable>
-        </View>}
-
-        {visibleTurns.map((turn) => <View key={turn.id} style={styles.turn}>
-          <View style={styles.userRow}>
-            <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.userBubble}>
-              <Text style={[styles.userText, { color: theme.buttonInk }]}>{turn.question}</Text>
-              <Text style={[styles.timeText, { color: theme.buttonInk }]}>{timeOf(turn.createdAt)}</Text>
-            </LinearGradient>
+        <View style={[styles.composer, { borderTopColor: theme.cardBorder, backgroundColor: theme.bgDeep }]}>
+          <View style={[styles.inputShell, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
+            <Animated.View pointerEvents="none" style={[styles.focusRing, { borderColor: theme.gold2 }, focusRing]} />
+            <TextInput ref={inputRef} onFocus={() => { autoFocused.current = true; focus.value = withTiming(1, { duration: 150 }); }}
+              onBlur={() => { focus.value = withTiming(0, { duration: 120 }); }} selectionColor={theme.gold2} value={question} onChangeText={setQuestion} multiline maxLength={900}
+              placeholder={hi ? 'अपना सवाल लिखें…' : 'Write your question…'} placeholderTextColor={theme.textMuted}
+              accessibilityLabel={hi ? 'अपना सवाल लिखें' : 'Write your question'}
+              style={[styles.input, { color: theme.text }]} textAlignVertical="center" />
+            <PressableScale accessibilityRole="button" accessibilityLabel={hi ? 'सवाल भेजें' : 'Send question'}
+              disabled={!canSend} onPress={() => void sendQuestion(question)} haptic="none" ripple={null}
+              style={[styles.sendButton, { backgroundColor: canSend ? theme.gold1 : theme.cardBorder }]}>
+              {sending ? <ActivityIndicator size="small" color={theme.buttonInk} /> : <SendIcon color={canSend ? theme.buttonInk : theme.textMuted} />}
+            </PressableScale>
           </View>
-          <View style={styles.assistantRow}>
-            <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}><StarIcon color={theme.gold1} size={15} /></View>
-            <View style={[styles.assistantBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
-              {turn.loading && <View style={styles.loadingRow}>
-                <ActivityIndicator size="small" color={theme.gold1} />
-                <Text style={[styles.loadingText, { color: theme.textSoft }]}>{hi ? 'उत्तर तैयार हो रहा है…' : 'Preparing your answer…'}</Text>
-              </View>}
-              {!!turn.error && <>
-                <Text style={[styles.assistantText, { color: theme.red }]}>{turn.error}</Text>
-                <Pressable accessibilityRole="button" disabled={sending} onPress={() => void sendQuestion(turn.question, turn.id)} style={styles.retryAction}>
-                  <Text style={[styles.actionText, { color: theme.goldText }]}>{hi ? 'फिर कोशिश करें' : 'Try again'}</Text>
-                </Pressable>
-              </>}
-              {!!turn.response && <>
-                <Text style={[styles.assistantText, { color: theme.text }]}>{aAstroText(turn.response.answer, lang)}</Text>
-                <View style={styles.answerActions}>
-                  <SpeakButton text={[aAstroText(turn.response.answer, lang), ...(turn.response.sections || []).map((part) => `${aAstroText(part.title, lang)}. ${aAstroText(part.text, lang)}`)]} />
-                  {!!((turn.response.sections || []).length || (turn.response.remedies || []).length || (turn.response.vedastroBasis || []).length) &&
-                    <Pressable accessibilityRole="button" onPress={() => { hTap(); stickToBottom.current = false; setExpandedId(expandedId === turn.id ? null : turn.id); }} style={styles.detailAction}>
-                      <Text style={[styles.actionText, { color: theme.goldText }]}>{expandedId === turn.id ? (hi ? 'कम देखें' : 'Show less') : (hi ? 'विस्तार देखें' : 'Read more')}</Text>
-                    </Pressable>}
-                </View>
-                {expandedId === turn.id && <AnswerView response={turn.response} detailsOnly />}
-                <Text style={[styles.assistantTime, { color: theme.textMuted }]}>{timeOf(turn.createdAt)}</Text>
-              </>}
-            </View>
-          </View>
-        </View>)}
-      </ScrollView>
-
-      <View style={[styles.composer, { borderTopColor: theme.cardBorder, backgroundColor: theme.bgDeep }]}>
-        <View style={[styles.inputShell, { borderColor: focused ? theme.gold1 : theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
-          <TextInput ref={inputRef} onFocus={() => { setFocused(true); scrollToLatest(); }} onPressIn={scrollToLatest}
-            onBlur={() => setFocused(false)} selectionColor={theme.gold2} value={question} onChangeText={setQuestion} multiline maxLength={900}
-            placeholder={hi ? 'अपना सवाल लिखें…' : 'Write your question…'} placeholderTextColor={theme.textMuted}
-            accessibilityLabel={hi ? 'अपना सवाल लिखें' : 'Write your question'}
-            style={[styles.input, { color: theme.text }]} textAlignVertical="center" />
-          <Pressable accessibilityRole="button" accessibilityLabel={hi ? 'सवाल भेजें' : 'Send question'}
-            disabled={!canSend} onPress={() => void sendQuestion(question)}
-            style={[styles.sendButton, { backgroundColor: canSend ? theme.gold1 : theme.cardBorder }]}>
-            {sending ? <ActivityIndicator size="small" color={theme.buttonInk} /> : <SendIcon color={canSend ? theme.buttonInk : theme.textMuted} />}
-          </Pressable>
         </View>
-      </View>
-    </KeyboardAvoidingView>
-    </View>
+      </KeyboardAvoidingView>
 
     <ChatHistoryModal visible={historyOpen} onClose={() => setHistoryOpen(false)}
       onAskAgain={(text) => { setHistoryOpen(false); setQuestion(text); }}
-      onCleared={() => { setHistory([]); setExpandedId(null); }} />
+      onCleared={() => { historyRevision.current++; setHistory([]); }} />
   </Page>;
 }
 
+type SendQuestion = (text: string, retryId?: string) => Promise<void>;
+const turnKey = (turn: ChatTurn) => turn.id;
+const keepVisible = { minIndexForVisible: 0, autoscrollToTopThreshold: 40 };
+
+const ChatThread = memo(function ChatThread({ turns, ready, needsBirth, sending, listRef, onSend, addBirthDetails }: {
+  turns: ChatTurn[];
+  ready: boolean;
+  needsBirth: boolean;
+  sending: boolean;
+  listRef: React.RefObject<FlatList<ChatTurn> | null>;
+  onSend: SendQuestion;
+  addBirthDetails: () => void;
+}) {
+  const { theme } = useTheme();
+  const { lang } = useLang();
+  const hi = lang === 'hi';
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
+  const away = useRef(false);
+  const toggleDetails = useCallback((id: string) => {
+    hTap();
+    setExpandedId(current => current === id ? null : id);
+  }, []);
+  const handleScroll = useCallback(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = nativeEvent.contentOffset.y > 100;
+    if (next === away.current) return;
+    away.current = next;
+    setAwayFromLatest(next);
+  }, []);
+
+  const renderTurn = useCallback<ListRenderItem<ChatTurn>>(({ item, index }) => (
+    <ChatMessage turn={item} latest={index === 0} expanded={item.id === expandedId}
+      sending={(!!item.error || index === 0) && sending} onSend={onSend} onToggle={toggleDetails} />
+  ), [expandedId, onSend, sending, toggleDetails]);
+
+  const birthNotice = needsBirth ? (
+    <View style={[styles.birthNotice, { borderColor: theme.gold3, backgroundColor: theme.cardBg2 }]}>
+      <Text style={[styles.birthTitle, { color: theme.goldText }]}>{hi ? 'पहले जन्म जानकारी भरें' : 'Add your birth details first'}</Text>
+      <Text style={[styles.birthBody, { color: theme.textSoft }]}>
+        {hi ? 'सही कुंडली के आधार पर उत्तर देने के लिए जन्म तारीख, समय और स्थान चाहिए।' : 'Your birth date, time, and place help ground the answer in your chart.'}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={addBirthDetails} style={[styles.birthButton, { backgroundColor: theme.gold1 }]}>
+        <Text style={[styles.birthButtonText, { color: theme.buttonInk }]}>{hi ? 'जानकारी भरें' : 'Add details'}</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
+  if (!turns.length) return <View style={[styles.fill, styles.messages, styles.empty]}>
+    {ready && <View style={styles.assistantRow}>
+      <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}>
+        <StarIcon color={theme.gold1} size={15} />
+      </View>
+      <View style={[styles.assistantBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
+        <Text style={[styles.assistantText, { color: theme.text }]}>
+          {hi ? 'नमस्ते! अपनी कुंडली, आज के दिन या शुभ समय से जुड़ा सवाल यहाँ लिखें।' : 'Namaste! Ask me about your birth chart, today, or a good time for something important.'}
+        </Text>
+      </View>
+    </View>}
+    {birthNotice}
+  </View>;
+
+  return <View style={styles.fill}>
+    <FlatList ref={listRef} data={turns} renderItem={renderTurn} keyExtractor={turnKey}
+      inverted maintainVisibleContentPosition={keepVisible}
+      initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5}
+      removeClippedSubviews={false} keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.messages} ItemSeparatorComponent={MessageSeparator}
+      ListFooterComponent={birthNotice} ListFooterComponentStyle={styles.footer}
+      onScroll={handleScroll} scrollEventThrottle={80} />
+    {awayFromLatest && <Animated.View entering={REPLY_APPEAR} style={styles.jumpWrap} pointerEvents="box-none">
+      <Pressable accessibilityRole="button" onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
+        style={[styles.jump, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
+        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={theme.goldText} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M12 4v16m-6-6 6 6 6-6" />
+        </Svg>
+        <Text style={[styles.actionText, { color: theme.goldText }]}>{hi ? 'नए संदेश' : 'Latest messages'}</Text>
+      </Pressable>
+    </Animated.View>}
+  </View>;
+});
+
+function MessageSeparator() {
+  return <View style={styles.messageSeparator} />;
+}
+
+const ChatMessage = memo(function ChatMessage({ turn, expanded, latest, sending, onSend, onToggle }: {
+  turn: ChatTurn;
+  expanded: boolean;
+  latest: boolean;
+  sending: boolean;
+  onSend: SendQuestion;
+  onToggle: (id: string) => void;
+}) {
+  const { theme } = useTheme();
+  const { lang } = useLang();
+  const hi = lang === 'hi';
+  const response = turn.response;
+  const answerText = useMemo(() => response ? aAstroText(response.answer, lang) : '', [response, lang]);
+  const speechText = useMemo(() => [answerText, ...(response?.sections || []).map(part =>
+    `${aAstroText(part.title, lang)}. ${aAstroText(part.text, lang)}`)], [answerText, response, lang]);
+  return <View style={styles.turn}>
+    <View style={styles.userRow}>
+      <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.userBubble}>
+        <Text style={[styles.userText, { color: theme.buttonInk }]}>{turn.question}</Text>
+        <Text style={[styles.timeText, { color: theme.buttonInk }]}>{timeOf(turn.createdAt)}</Text>
+      </LinearGradient>
+    </View>
+    <View style={styles.assistantRow}>
+      <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}><StarIcon color={theme.gold1} size={15} /></View>
+      <View style={[styles.assistantBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
+        {turn.loading && <View style={styles.loadingRow}>
+          <ActivityIndicator size="small" color={theme.gold1} />
+          <Text style={[styles.loadingText, { color: theme.textSoft }]}>{hi ? 'उत्तर तैयार हो रहा है…' : 'Preparing your answer…'}</Text>
+        </View>}
+        {!!turn.error && <>
+          <Text style={[styles.assistantText, { color: theme.red }]}>{turn.error}</Text>
+          <Pressable accessibilityRole="button" disabled={sending} onPress={() => void onSend(turn.question, turn.id)} style={styles.retryAction}>
+            <Text style={[styles.actionText, { color: theme.goldText }]}>{hi ? 'फिर कोशिश करें' : 'Try again'}</Text>
+          </Pressable>
+        </>}
+        {!!turn.response && <Animated.View entering={turn.animateReply ? REPLY_APPEAR : undefined}>
+          <Text style={[styles.assistantText, { color: theme.text }]}>{answerText}</Text>
+          <View style={styles.answerActions}>
+            <SpeakButton text={speechText} />
+            {!!((turn.response.sections || []).length || (turn.response.remedies || []).length || (turn.response.vedastroBasis || []).length) &&
+              <Pressable accessibilityRole="button" onPress={() => onToggle(turn.id)} style={styles.detailAction}>
+                <Text style={[styles.actionText, { color: theme.goldText }]}>{expanded ? (hi ? 'विवरण बंद करें' : 'Hide details') : (hi ? 'उत्तर का आधार देखें' : 'View reading details')}</Text>
+              </Pressable>}
+          </View>
+          {expanded && <AnswerView response={turn.response} detailsOnly />}
+          {latest && !!turn.response.followUpQuestions?.length &&
+            <View style={styles.followUps}>{turn.response.followUpQuestions.slice(0, 2).map((item, index) => (
+              <Pressable key={index} accessibilityRole="button" disabled={sending} onPress={() => void onSend(item)}
+                style={({pressed}) => [styles.followUp, { borderColor: theme.cardBorder, backgroundColor: theme.bgDeep, opacity: pressed ? 0.75 : 1 }]}>
+                <Text style={[styles.followText, { color: theme.goldText }]}>{item}</Text>
+                <SendIcon color={theme.goldText} />
+              </Pressable>
+            ))}</View>}
+          <Text style={[styles.assistantTime, { color: theme.textMuted }]}>{timeOf(turn.createdAt)}</Text>
+        </Animated.View>}
+      </View>
+    </View>
+  </View>;
+});
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  chatHeader: { minHeight: 64, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1 },
+  chatHeader: { zIndex: 1, minHeight: 64, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1 },
   avatar: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   headerText: { flex: 1 },
   headerName: { fontFamily: fonts.playfairBold, fontSize: 16 },
   headerSub: { fontFamily: fonts.inter, fontSize: 11, marginTop: 2 },
   historyAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  messages: { flexGrow: 1, paddingHorizontal: 14, paddingTop: 18, paddingBottom: 20, gap: 14 },
+  messages: { paddingHorizontal: 14, paddingVertical: 16 },
+  messageSeparator: { height: 14 },
+  footer: { marginTop: 12 },
+  empty: { gap: 12 },
+  jumpWrap: { position: 'absolute', bottom: 8, left: 0, right: 0, alignItems: 'center' },
+  jump: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: 14, borderWidth: 1, borderRadius: 22 },
   turn: { gap: 12 },
   userRow: { alignItems: 'flex-end', paddingLeft: 44 },
   userBubble: { maxWidth: '100%', borderRadius: 19, borderBottomRightRadius: 5, paddingHorizontal: 15, paddingVertical: 11 },
@@ -390,7 +444,10 @@ const styles = StyleSheet.create({
   assistantRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingRight: 28 },
   smallAvatar: { width: 29, height: 29, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   assistantBubble: { flexShrink: 1, borderRadius: 19, borderBottomLeftRadius: 5, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 11 },
-  assistantText: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 22 },
+  assistantText: { fontFamily: fonts.inter, fontSize: 15, lineHeight: 24 },
+  followUps: { gap: 7, marginTop: 10 },
+  followUp: { minHeight: 44, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  followText: { flex: 1, fontFamily: fonts.interSemi, fontSize: 13, lineHeight: 20 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   loadingText: { fontFamily: fonts.inter, fontSize: 12 },
   answerActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' },
@@ -405,6 +462,7 @@ const styles = StyleSheet.create({
   birthButtonText: { fontFamily: fonts.interBold, fontSize: 12 },
   composer: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 7 },
   inputShell: { minHeight: 52, borderRadius: 26, borderWidth: 1, paddingLeft: 16, paddingRight: 5, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  focusRing: { ...StyleSheet.absoluteFillObject, borderWidth: 1.5, borderRadius: 26 },
   input: { flex: 1, minHeight: 38, maxHeight: 112, fontFamily: fonts.inter, fontSize: 16, lineHeight: 23, paddingVertical: 8 },
   sendButton: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
 });
