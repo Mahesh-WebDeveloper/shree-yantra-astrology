@@ -1,4 +1,5 @@
 import { BrandLogo } from '../components/BrandLogo';
+import { openLegalPage } from '../lib/legalLinks';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { AppState, View, Text, StyleSheet, Pressable, Image, TextInput, Dimensions, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -183,7 +184,7 @@ export function SubscribeNowScreen({ navigation, route }: any) {
   const submit = () => {
     hPress();
     hSuccess();
-    navigation.navigate('Payment');
+    navigation.navigate('Payment', { offer: { trialEligible, monthlyAmountPaise } });
   };
 
   if (checkingAccess) {
@@ -240,7 +241,7 @@ export function SubscribeNowScreen({ navigation, route }: any) {
             </Text>
             <Text style={styles.trialTiny}>
               {trialEligible
-                ? sub.t('trialTiny', hi ? '7 दिनों के लिए' : 'for 7 days')
+                ? (hi ? `आज ₹1, फिर 7 दिनों बाद ${monthlyPrice} हर महीने AutoPay से कटेंगे। कभी भी रद्द करें।` : `₹1 today, then ${monthlyPrice} per month by AutoPay after 7 days. Cancel anytime.`)
                 : (hi ? 'आज पहले महीने का भुगतान' : 'first month payable today')}
             </Text>
 
@@ -252,6 +253,9 @@ export function SubscribeNowScreen({ navigation, route }: any) {
               </LinearGradient>
             </Pressable>
 
+            <Pressable accessibilityRole="link" onPress={() => openLegalPage('terms', hi)}>
+              <Text style={styles.trialTiny}>{hi ? 'सदस्यता और रद्द करने की शर्तें' : 'Subscription and cancellation terms'}</Text>
+            </Pressable>
             <View style={styles.note}>
               <Sparkle />
               <Text style={styles.noteText}>{sub.t('subtitle', hi ? 'प्रीमियम भविष्यवाणियाँ व उपाय अनलॉक करें' : 'Unlock Premium Predictions & Remedies')}</Text>

@@ -15,7 +15,6 @@ import { hError, hSuccess, hTap } from '../lib/haptics';
 import { getStoredUser, updateStoredUser, isProfileComplete } from '../lib/auth';
 import {
   createPaymentSubscription,
-  getMe,
   getPaymentConfig,
   getPaymentSubscription,
   verifyPaymentSubscription,
@@ -42,14 +41,6 @@ function indiaDate(value?: string | null, hi = false) {
   return new Intl.DateTimeFormat(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
-function contactForCheckout(phone?: string | null) {
-  const digits = String(phone || '').replace(/\D/g, '');
-  if (digits.length === 10) return `+91${digits}`;
-  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
-  if (String(phone || '').startsWith('+') && digits.length >= 10 && digits.length <= 15) return `+${digits}`;
-  return undefined;
-}
-
 function checkoutFailure(raw: unknown): { cancelled: boolean; authenticationFailed: boolean } {
   const parse = (value: unknown): any => {
     if (typeof value !== 'string') return value;
@@ -71,7 +62,7 @@ function checkoutFailure(raw: unknown): { cancelled: boolean; authenticationFail
   };
 }
 
-export function PaymentScreen({ navigation }: any) {
+export function PaymentScreen({ navigation, route }: any) {
   const { theme } = useTheme();
   const { lang } = useLang();
   const hi = lang === 'hi';
@@ -83,6 +74,7 @@ export function PaymentScreen({ navigation }: any) {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   const paymentBusy = useRef(false);
+  const requestedOffer = useRef(route.params?.offer);
 
   const trialEnd = useMemo(() => {
     const d = new Date();
@@ -173,15 +165,14 @@ export function PaymentScreen({ navigation }: any) {
         setError(hi ? 'इस डिवाइस पर ऑफ़र बदल गया है। नई कीमत देखकर भुगतान चुनें।' : 'Your offer has changed. Review the updated price before continuing.');
         return;
       }
-      let user = await getStoredUser().catch(() => null);
-      const fresh = await getMe().catch(() => null);
-      if (fresh?.user) user = fresh.user;
-      const contact = contactForCheckout(user?.phone);
-      const prefill: Record<string, string> = {};
-      if (user?.name && user.name !== 'Friend') prefill.name = user.name;
-      if (user?.email?.trim()) prefill.email = user.email.trim();
-      if (contact) prefill.contact = contact;
-      if (prefill.contact && prefill.email) prefill.method = 'upi';
+      if (!navigation.isFocused()) return;
+      const expectedAmount = sessionTrialEligible ? config.trialAmountPaise : config.monthlyAmountPaise;
+      if (session.upfrontAmountPaise !== expectedAmount || session.monthlyAmountPaise !== config.monthlyAmountPaise
+        || (sessionTrialEligible && session.trialDays !== config.trialDays)) {
+        setConfig(await getPaymentConfig());
+        setError(hi ? 'ऑफ़र बदल गया है। कृपया राशि देखकर आगे बढ़ें।' : 'Your offer changed. Review the price before continuing.');
+        return;
+      }
       const checkoutOptions: any = {
         key: keyToUse,
         name: 'Shree Yantra Astrology',
@@ -191,9 +182,7 @@ export function PaymentScreen({ navigation }: any) {
             ? `Premium सदस्यता, ${money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE)} प्रति माह`
             : `Premium membership, ${money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE)} per month`),
         currency: session?.currency || 'INR',
-        prefill,
-        hidden: { email: !!prefill.email, contact: !!contact },
-        readonly: { contact: !!contact, email: !!prefill.email },
+        hidden: { email: true, contact: true },
         config: {
           display: {
             blocks: { upi_first: { name: 'UPI AutoPay', instruments: [{ method: 'upi' }] } },
@@ -257,6 +246,17 @@ export function PaymentScreen({ navigation }: any) {
       setProcessing(false);
     }
   };
+
+  useEffect(() => {
+    const offer = requestedOffer.current;
+    if (!offer || loading) return;
+    requestedOffer.current = undefined;
+    if (navigation.isFocused() && config?.enabled && !error && offer.trialEligible === trialEligible
+      && offer.monthlyAmountPaise === config.monthlyAmountPaise
+      && (!trialEligible || (config.trialAmountPaise === 100 && config.trialDays === 7))) {
+      void startPayment();
+    }
+  });
 
   const monthlyAmount = money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE);
   const upfrontAmount = money(trialEligible
