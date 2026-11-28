@@ -15,6 +15,7 @@ import { hError, hSuccess, hTap } from '../lib/haptics';
 import { getStoredUser, updateStoredUser, isProfileComplete } from '../lib/auth';
 import {
   createPaymentSubscription,
+  getMe,
   getPaymentConfig,
   getPaymentSubscription,
   verifyPaymentSubscription,
@@ -33,6 +34,15 @@ const ShieldIcon = ({ color }: { color: string }) => (
 
 const money = (paise?: number) => `₹${((paise || 0) / 100).toLocaleString('en-IN')}`;
 const DEFAULT_MONTHLY_AMOUNT_PAISE = 19900;
+const CHECKOUT_EMAIL = 'shreeyantraapp@gmail.com';
+
+function contactForCheckout(phone?: string | null) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+  if (phone?.startsWith('+') && digits.length >= 10 && digits.length <= 15) return `+${digits}`;
+  return undefined;
+}
 
 function indiaDate(value?: string | null, hi = false) {
   if (!value) return '';
@@ -173,6 +183,11 @@ export function PaymentScreen({ navigation, route }: any) {
         setError(hi ? 'ऑफ़र बदल गया है। कृपया राशि देखकर आगे बढ़ें।' : 'Your offer changed. Review the price before continuing.');
         return;
       }
+      const user = await getStoredUser().catch(() => null);
+      const contact = contactForCheckout(user?.phone)
+        ?? contactForCheckout((await getMe().catch(() => null))?.user.phone);
+      if (!navigation.isFocused()) return;
+
       const checkoutOptions: any = {
         key: keyToUse,
         name: 'Shree Yantra Astrology',
@@ -182,7 +197,9 @@ export function PaymentScreen({ navigation, route }: any) {
             ? `Premium सदस्यता, ${money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE)} प्रति माह`
             : `Premium membership, ${money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE)} per month`),
         currency: session?.currency || 'INR',
-        hidden: { email: true, contact: true },
+        prefill: { email: CHECKOUT_EMAIL, ...(contact ? { contact, method: 'upi' } : {}) },
+        hidden: { email: true, contact: !!contact },
+        readonly: { email: true, contact: !!contact },
         config: {
           display: {
             blocks: { upi_first: { name: 'UPI AutoPay', instruments: [{ method: 'upi' }] } },
