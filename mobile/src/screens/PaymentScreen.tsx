@@ -174,10 +174,8 @@ export function PaymentScreen({ navigation }: any) {
         return;
       }
       let user = await getStoredUser().catch(() => null);
-      if (!user?.phone || !user?.email) {
-        const fresh = await getMe().catch(() => null);
-        if (fresh?.user) user = fresh.user;
-      }
+      const fresh = await getMe().catch(() => null);
+      if (fresh?.user) user = fresh.user;
       const contact = contactForCheckout(user?.phone);
       const prefill: Record<string, string> = {};
       if (user?.name && user.name !== 'Friend') prefill.name = user.name;
@@ -194,7 +192,7 @@ export function PaymentScreen({ navigation }: any) {
             : `Premium membership, ${money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE)} per month`),
         currency: session?.currency || 'INR',
         prefill,
-        hidden: { email: true, contact: true },
+        hidden: { email: !!prefill.email, contact: !!contact },
         readonly: { contact: !!contact, email: !!prefill.email },
         config: {
           display: {
