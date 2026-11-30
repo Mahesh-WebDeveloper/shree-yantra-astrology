@@ -21,13 +21,13 @@ import { fonts } from '../theme/tokens';
 
 const PALETTES = {
   dark: {
-    hero: ['#34271c', '#211915', '#18141a'], card: '#181513', unread: '#241b14', controls: '#161311',
+    hero: ['#392614', '#21170e', '#17110c'], card: '#181513', unread: '#241b14', controls: '#161311',
     line: '#57412c', unreadLine: '#836035', gold: '#f5cd83', text: '#fff0db', muted: '#d1bea6',
     goldTint: '#3c2c1a', plumTint: '#302538', plum: '#e2c7ed', quietTint: '#2b241f', switchOff: '#685746',
     danger: '#f2b9a5', dangerPanel: '#572b29', ripple: 'rgba(245,205,131,0.17)',
   },
   light: {
-    hero: ['#ffedc9', '#fff7e6', '#f3e9f1'], card: '#fffaf1', unread: '#fff0d5', controls: '#f9f1e6',
+    hero: ['#fff0da', '#fff7e9', '#fffaf5'], card: '#fffaf1', unread: '#fff0d5', controls: '#f9f1e6',
     line: '#d8c3a6', unreadLine: '#c0914b', gold: '#764511', text: '#2f2219', muted: '#64503f',
     goldTint: '#f8e2b8', plumTint: '#eee4f2', plum: '#644675', quietTint: '#efe6da', switchOff: '#ad9275',
     danger: '#8a352a', dangerPanel: '#f6dbd2', ripple: 'rgba(118,69,17,0.16)',
@@ -162,13 +162,13 @@ function DailyReminderCard({ palette, dark, words, hi }: { palette: Palette; dar
         </View>
         <View style={styles.reminderRow}>
           <View style={styles.grow}>
+            <Text accessibilityRole="header" style={[styles.reminderTitle, hi && styles.hindiBold, { color: palette.text }]}>
+              {words.reminder}
+            </Text>
             <View style={[styles.timeTag, { backgroundColor: palette.goldTint }]}>
               <Glyph name="sun" size={17} color={palette.gold} />
               <Text style={[styles.small, hi && styles.hindi, { color: palette.gold }]}>{words.morning}</Text>
             </View>
-            <Text accessibilityRole="header" style={[styles.reminderTitle, hi && styles.hindiBold, { color: palette.text }]}>
-              {words.reminder}
-            </Text>
           </View>
           <View style={[styles.reminderControl, { backgroundColor: palette.card, borderColor: palette.line }]}>
             <Switch accessibilityLabel={words.reminder} value={on} disabled={busy} onValueChange={(next) => void toggle(next)}
@@ -196,10 +196,12 @@ function NotificationRow({ note, group, time, expanded, busy, palette, words, hi
   return (
     <Animated.View layout={REFLOW}>
       <ReanimatedSwipeable enabled={!busy} friction={1.8} rightThreshold={44} overshootRight={false}
-        onSwipeableOpen={onDelete} renderRightActions={() => (
-          <View style={[styles.swipeDel, { backgroundColor: palette.dangerPanel }]}>
+        renderRightActions={() => (
+          <Pressable accessibilityRole="button" accessibilityLabel={words.delete} onPress={onDelete}
+            disabled={busy} style={[styles.swipeDel, { backgroundColor: palette.dangerPanel }]}>
             <Glyph name="trash" size={20} color={palette.danger} />
-          </View>
+            <Text style={[styles.actionText, hi && styles.hindi, { color: palette.danger }]}>{hi ? 'हटाएँ' : 'Delete'}</Text>
+          </Pressable>
         )}>
         <View style={[styles.row, {
           borderColor: unread ? palette.unreadLine : palette.line,
@@ -212,6 +214,7 @@ function NotificationRow({ note, group, time, expanded, busy, palette, words, hi
             <View style={[styles.rowIcon, { backgroundColor: tint }]}><Glyph name={group} color={accent} /></View>
             <View style={styles.grow}>
               <View style={styles.meta}>
+                <Text style={[styles.small, hi && styles.hindi, { color: accent }]}>{words[group]}</Text>
                 {!!time && <Text style={[styles.small, { color: palette.muted }]}>{time}</Text>}
                 {unread && <View style={styles.newLabel}>
                   <View style={[styles.dot, { backgroundColor: palette.gold }]} />
@@ -219,7 +222,7 @@ function NotificationRow({ note, group, time, expanded, busy, palette, words, hi
                 </View>}
               </View>
               <Text style={[styles.rowTitle, hi && styles.hindiBold, { color: palette.text }]}>{note.title}</Text>
-              <Text numberOfLines={long && !expanded ? 2 : undefined} style={[styles.message, { color: palette.muted }]}>{note.body}</Text>
+              <Text numberOfLines={long && !expanded ? 2 : undefined} style={[styles.message, hi && styles.hindi, { color: palette.muted }]}>{note.body}</Text>
             </View>
           </Pressable>
           <View style={[styles.rowActions, { borderColor: palette.line }]}>
@@ -461,7 +464,7 @@ const styles = StyleSheet.create({
   sunArt: { position: 'absolute', right: -22, top: -36, opacity: 0.24 },
   reminderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   timeTag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5 },
-  reminderTitle: { fontFamily: fonts.playfairBold, fontSize: 22, marginTop: 8 },
+  reminderTitle: { fontFamily: fonts.playfairBold, fontSize: 23, marginBottom: 8 },
   reminderControl: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center', borderWidth: 1, borderRadius: 15, paddingHorizontal: 6, paddingVertical: 5, minHeight: 63 },
   small: { fontFamily: fonts.interSemi, fontSize: 11.5, flexShrink: 1 },
   filters: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, borderWidth: 1 },
@@ -483,18 +486,18 @@ const styles = StyleSheet.create({
   separator: { flex: 1, height: StyleSheet.hairlineWidth },
   row: { borderWidth: 1, borderRadius: 17, overflow: 'hidden' },
   unreadRail: { position: 'absolute', left: 0, top: 15, width: 3, height: 23, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
-  rowMain: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, paddingTop: 12, paddingBottom: 9, gap: 10 },
-  rowIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  rowMain: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 14, paddingTop: 15, paddingBottom: 8, gap: 12 },
+  rowIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 9, rowGap: 3 },
   newLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   rowTitle: { fontFamily: fonts.playfairBold, fontSize: 17, marginTop: 3 },
-  message: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 20, marginTop: 2 },
+  message: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 23, marginTop: 4 },
   rowActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth },
   rowAction: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 12 },
   rowDelete: { marginLeft: 'auto', minHeight: 44, minWidth: 46, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontFamily: fonts.interSemi, fontSize: 12 },
-  swipeDel: { width: 76, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
+  swipeDel: { width: 80, marginLeft: 6, borderRadius: 17, gap: 5, justifyContent: 'center', alignItems: 'center' },
   empty: { minHeight: 155, padding: 18, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   emptyIcon: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   emptyText: { fontFamily: fonts.interSemi, fontSize: 14, textAlign: 'center' },

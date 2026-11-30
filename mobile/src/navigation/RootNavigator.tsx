@@ -1,10 +1,12 @@
 import React from 'react';
-import { createStackNavigator } from '@react-navigation/stack';
+import { CardStyleInterpolators, createStackNavigator } from '@react-navigation/stack';
+import { useReducedMotion } from 'react-native-reanimated';
 import { stackSpec, forSharedAxisX, forFadeThrough } from './transitions';
 
 const Stack = createStackNavigator();
 
 export function RootNavigator() {
+  const reducedMotion = useReducedMotion();
   return (
     <Stack.Navigator
       screenOptions={{
@@ -98,7 +100,11 @@ export function RootNavigator() {
       <Stack.Screen name="PrivacySecurity" getComponent={() => require('../screens/PrivacySecurityScreen').PrivacySecurityScreen} />
       <Stack.Screen name="Legal" getComponent={() => require('../screens/LegalScreen').LegalScreen} />
       <Stack.Screen name="SetPassword" getComponent={() => require('../screens/SetPasswordScreen').SetPasswordScreen} />
-      <Stack.Screen name="Notifications" getComponent={() => require('../screens/NotificationsScreen').NotificationsScreen} />
+      <Stack.Screen name="Notifications" options={{
+        animation: reducedMotion ? 'none' : 'default',
+        cardStyleInterpolator: CardStyleInterpolators.forVerticalIOS,
+        gestureDirection: 'vertical',
+      }} getComponent={() => require('../screens/NotificationsScreen').NotificationsScreen} />
       <Stack.Screen name="ManageSubscription" getComponent={() => require('../screens/ManageSubscriptionScreen').ManageSubscriptionScreen} />
       <Stack.Screen name="BillingOptions" getComponent={() => require('../screens/BillingOptionsScreen').BillingOptionsScreen} />
       <Stack.Screen name="Help" getComponent={() => require('../screens/HelpScreen').HelpScreen} />

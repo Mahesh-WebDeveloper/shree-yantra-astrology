@@ -1,0 +1,12 @@
+[Unit]
+Description=Back up Shree Yantra database, uploads and runtime configuration
+After=mongod.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/shree-backup
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/shree-yantra

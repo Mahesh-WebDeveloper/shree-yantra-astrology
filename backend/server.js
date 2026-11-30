@@ -45,7 +45,7 @@ process.on('uncaughtException', (err) => console.error('💥 uncaughtException:'
   try {
     await connectDB();
     await Settings.getGlobal(); // singleton settings ko startup par hi seed kar do (race avoid)
-    const server = app.listen(env.port, () => {
+    const server = app.listen(env.port, process.env.HOST || undefined, () => {
       console.log(`🚀 Server:    http://localhost:${env.port}`);
       console.log(`🛠  Dashboard: http://localhost:${env.port}/dashboard.html`);
       console.log(`❤️  Health:    http://localhost:${env.port}/api/health`);

@@ -1,0 +1,34 @@
+name: shree-yantra
+services:
+  api:
+    image: ${SHREE_IMAGE:?set the tested image tag}
+    network_mode: host
+    environment:
+      NODE_ENV: production
+      HOST: 127.0.0.1
+      PORT: "4100"
+      PALM_LANDMARK_PYTHON: /opt/palm/bin/python
+      PALM_LANDMARK_MODEL: /run/shree/hand_landmarker.task
+      FIREBASE_SERVICE_ACCOUNT: /run/shree/firebase.json
+    volumes:
+      - /etc/shree-yantra/backend.env:/app/.env:ro
+      - /srv/shree-yantra/shared/uploads:/app/uploads
+      - /etc/shree-yantra/firebase.json:/run/shree/firebase.json:ro
+      - /srv/shree-yantra/models/hand_landmarker.task:/run/shree/hand_landmarker.task:ro
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 15s
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: "3" }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/api/health',{signal:AbortSignal.timeout(4000)}).then(async r=>{if(!r.ok||(await r.json()).db!=='connected')process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 30s

@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily Shree Yantra backup
+[Timer]
+OnCalendar=*-*-* 20:00:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+[Install]
+WantedBy=timers.target

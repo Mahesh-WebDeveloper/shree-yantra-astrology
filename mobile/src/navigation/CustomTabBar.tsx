@@ -78,7 +78,10 @@ function TabItem({
       testID={testID} style={styles.item}>
       <View style={styles.iconZone} importantForAccessibility="no-hide-descendants">
         <Animated.View pointerEvents="none"
-          style={[styles.indicator, { backgroundColor: palette.highlight }, indicator]} />
+          style={[styles.indicator, { backgroundColor: palette.highlight }, indicator]}>
+          <LinearGradient colors={['#ffffff55', '#ffffff12', '#ffffff00']}
+            start={{ x: 0.2, y: 0 }} end={{ x: 0.7, y: 1 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
         <Animated.View style={iconMotion}>
           <Icon color={iconColor} size={24} fillOpacity={focused ? 0.19 : 0} />
         </Animated.View>
@@ -159,6 +162,6 @@ const styles = StyleSheet.create({
   edgeLine: { height: 1.2 },
   item: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14, overflow: 'hidden' },
   iconZone: { width: 46, height: 31, alignItems: 'center', justifyContent: 'center' },
-  indicator: { position: 'absolute', width: 46, height: 29, borderRadius: 15, top: 0 },
+  indicator: { position: 'absolute', width: 46, height: 29, borderRadius: 15, top: 0, overflow: 'hidden' },
   label: { fontSize: 10, lineHeight: 13, textAlign: 'center', paddingHorizontal: 2, alignSelf: 'stretch' },
 });
