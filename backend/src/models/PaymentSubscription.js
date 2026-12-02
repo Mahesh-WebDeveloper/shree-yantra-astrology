@@ -9,7 +9,7 @@ const paymentSubscriptionSchema = new mongoose.Schema(
     providerPlanId: { type: String, default: 'plan_trial_order' },
     status: {
       type: String,
-      enum: ['created', 'authenticated', 'active', 'pending', 'halted', 'cancelled', 'completed', 'expired'],
+      enum: ['created', 'authenticated', 'active', 'pending', 'paused', 'halted', 'cancelled', 'completed', 'expired'],
       default: 'created',
       index: true,
     },
@@ -26,6 +26,7 @@ const paymentSubscriptionSchema = new mongoose.Schema(
     checkoutVerifiedAt: Date,
     trialConsumedAt: Date,
     initialPeriodType: { type: String, enum: ['trial', 'paid'], default: 'trial' },
+    trialDays: Number,
     lastPaymentId: String,
     paidCount: { type: Number, default: 0 },
     remainingCount: Number,

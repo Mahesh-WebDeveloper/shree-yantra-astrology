@@ -5,6 +5,46 @@ const { refreshUserEntitlement } = require('./payment.service');
 const PaymentSubscription = require('../models/PaymentSubscription');
 const User = require('../models/User');
 
+test('checkout retries a transient plan read once, shares the read, and rejects an invalid price', async (t) => {
+  const env = require('../config/env');
+  const { validatePlanConfiguration } = require('./payment.service');
+  const original = { ...env.payments };
+  const originalBypass = env.testOtpBypass;
+  t.after(() => { Object.assign(env.payments, original); env.testOtpBypass = originalBypass; });
+  env.testOtpBypass = true; // Login test settings must never skip live plan validation.
+  Object.assign(env.payments, { sandbox: false, razorpayPlanId: 'plan_fixture', monthlyAmountPaise: 19900, currency: 'INR' });
+  let calls = 0;
+  const fetchPlan = t.mock.method(global, 'fetch', async () => {
+    calls++;
+    if (calls === 1) return new Response(null, { status: 502 });
+    return Response.json({ id: 'plan_fixture', period: 'monthly', interval: 1, item: { amount: 19900, currency: 'INR' } });
+  });
+  await Promise.all([validatePlanConfiguration(), validatePlanConfiguration()]);
+  await validatePlanConfiguration();
+  assert.equal(calls, 2);
+  env.payments.monthlyAmountPaise = 20000;
+  await assert.rejects(validatePlanConfiguration(), { code: 'INVALID_PLAN_CONFIG' });
+  fetchPlan.mock.mockImplementation(async () => new Response(null, { status: 401 }));
+  await assert.rejects(validatePlanConfiguration(), { code: 'PLAN_LOOKUP_FAILED' });
+  assert.equal(fetchPlan.mock.callCount(), 4);
+});
+
+test('live checkout requires a signed mandate even with the OTP test setting enabled', async (t) => {
+  const env = require('../config/env');
+  const { verifyCheckout, getPublicConfig } = require('./payment.service');
+  const original = { ...env.payments };
+  const originalBypass = env.testOtpBypass;
+  t.after(() => { Object.assign(env.payments, original); env.testOtpBypass = originalBypass; });
+  Object.assign(env.payments, { enabled: true, sandbox: false, razorpayKeyId: 'fixture',
+    razorpayKeySecret: 'fixture', razorpayPlanId: 'plan_fixture' });
+  env.testOtpBypass = true;
+  t.mock.method(PaymentSubscription, 'findOne', async () => ({ providerSubscriptionId: 'sub_fixture' }));
+  assert.equal(getPublicConfig().isTestBypass, false);
+  await assert.rejects(verifyCheckout({ _id: 'fixture' }, {
+    razorpay_payment_id: 'pay_fixture', razorpay_subscription_id: 'sub_fixture',
+  }), { code: 'INVALID_SUBSCRIPTION_CHECKOUT' });
+});
+
 test('verified authenticated subscription grants access until trial end', () => {
   const now = new Date('2026-08-01T00:00:00.000Z');
   const trialEnd = new Date('2026-08-08T00:00:00.000Z');
@@ -31,6 +71,15 @@ test('provider active status alone cannot unlock an unverified checkout', () => 
   const now = new Date('2026-08-01T00:00:00.000Z');
   const periodEnd = new Date('2026-09-01T00:00:00.000Z');
   assert.equal(calculateAccessUntil({ status: 'active', currentPeriodEnd: periodEnd }, now), null);
+});
+
+test('a pending collection cannot extend premium beyond the previously granted period', () => {
+  const now = new Date('2026-12-02T00:00:00Z');
+  const accessUntil = new Date('2026-12-03T00:00:00Z');
+  const pending = { status: 'pending', checkoutVerifiedAt: now, accessUntil,
+    currentPeriodEnd: new Date('2027-01-03T00:00:00Z') };
+  assert.deepEqual(calculateAccessUntil(pending, now), accessUntil);
+  assert.equal(calculateAccessUntil(pending, accessUntil), null);
 });
 
 test('cancelled and halted subscriptions do not grant access', () => {

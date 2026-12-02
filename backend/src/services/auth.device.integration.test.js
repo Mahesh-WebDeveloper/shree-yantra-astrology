@@ -38,11 +38,39 @@ test('OTP races, session replacement and one trial across sign-in methods', {
     assert.equal(await authorized(current.token), 200);
     const google = await User.create({ name: 'Test', googleId: 'test', providers: ['google'] });
     const device = 'android:0011223344556677';
+    await assert.rejects(payments.createSubscription(google, device, 7), { code: 'TRIAL_OFFER_CHANGED' });
+    const beforeCheckout = Date.now();
     const offers = await Promise.all([google, current.user].map(u => payments.createSubscription(u, device)));
+    const trial = offers.find(o => o.initialPeriodType === 'trial');
+    assert.equal(trial.trialDays, 1);
+    assert.equal(trial.upfrontAmountPaise, 100);
+    const trialEnd = new Date(trial.startsAt).getTime();
+    assert.ok(trialEnd >= beforeCheckout + 86400000 - 1000 && trialEnd <= Date.now() + 86400000);
     assert.deepEqual(offers.map(o => o.initialPeriodType).sort(), ['paid', 'trial']);
     assert.equal(offers.find(o => o.initialPeriodType === 'paid').upfrontAmountPaise, env.payments.monthlyAmountPaise);
     assert.equal(await DeviceTrial.countDocuments(), 1);
     await assert.rejects(payments.createSubscription(current.user), e => e.code === 'DEVICE_REQUIRED');
+
+    const trialUser = [google, current.user][offers.indexOf(trial)];
+    const sandboxMandate = 'sub_test_returning';
+    await Subscription.updateOne({ user: trialUser._id }, { providerSubscriptionId: sandboxMandate });
+    const approved = await payments.verifyCheckout(trialUser, {
+      razorpay_subscription_id: sandboxMandate, razorpay_payment_id: 'pay_test_trial',
+    });
+    assert.equal(approved.subscription.trialEligible, false);
+    const cancelled = await payments.cancelSubscription(trialUser);
+    assert.equal(cancelled.subscription.status, 'cancelled');
+    assert.equal(cancelled.subscription.trialEligible, false);
+    const newDevice = 'android:0011223344556678';
+    const reopened = await payments.getStatus(trialUser, { device: newDevice });
+    assert.equal(reopened.subscription.entitlementActive, false);
+    assert.equal(reopened.subscription.trialEligible, false);
+    // An older record with a verified checkout but no marker must also renew at full price.
+    await Subscription.updateOne({ user: trialUser._id }, { $unset: { trialConsumedAt: 1 } });
+    const renewal = await payments.createSubscription(trialUser, newDevice);
+    assert.equal(renewal.initialPeriodType, 'paid');
+    assert.equal(renewal.upfrontAmountPaise, 19900);
+    assert.equal((await payments.getStatus(trialUser, { device: newDevice })).subscription.trialEligible, false);
   } finally {
     Object.assign(env.payments, original);
     if (mongoose.connection.name === name) await mongoose.connection.dropDatabase();

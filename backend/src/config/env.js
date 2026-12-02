@@ -117,7 +117,7 @@ const env = {
     razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
     currency: 'INR',
     trialAmountPaise: 100,
-    trialDays: 7,
+    trialDays: 1,
     monthlyAmountPaise: positiveIntEnv('RAZORPAY_MONTHLY_AMOUNT_PAISE', 19900),
     totalBillingCycles: positiveIntEnv('RAZORPAY_TOTAL_BILLING_CYCLES', 120),
     checkoutExpiryMinutes: positiveIntEnv('RAZORPAY_CHECKOUT_EXPIRY_MINUTES', 30),

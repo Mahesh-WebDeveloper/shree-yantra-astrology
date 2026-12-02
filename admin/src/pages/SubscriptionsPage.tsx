@@ -459,7 +459,7 @@ export default function SubscriptionsPage() {
             <Field label="Segment">
               <Select value={segment} onChange={(e) => { setSegment(e.target.value as Segment); setPage(1) }}>
                 <option value="">All segments</option>
-                <option value="trial_active">Trial active (₹1 · 7 days)</option>
+                <option value="trial_active">Trial active (₹1 · 1 day)</option>
                 <option value="trial_started">Trial started</option>
                 <option value="converted">Converted after trial</option>
                 <option value="active_premium">Active premium</option>

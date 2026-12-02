@@ -10,6 +10,7 @@ const paymentWebhookEventSchema = new mongoose.Schema(
     providerCreatedAt: Date,
     status: { type: String, enum: ['processing', 'processed', 'ignored', 'failed'], default: 'processing' },
     processedAt: Date,
+    processingToken: String,
     error: String,
   },
   { timestamps: true }

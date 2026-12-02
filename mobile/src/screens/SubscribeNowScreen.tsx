@@ -1,6 +1,6 @@
 import { BrandLogo } from '../components/BrandLogo';
 import { openLegalPage } from '../lib/legalLinks';
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useCallback, useState, useRef } from 'react';
 import { Alert, AppState, BackHandler, View, Text, StyleSheet, Pressable, Image, TextInput, Dimensions, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScroll, useKeyboardAwareFocus } from '../components/KeyboardAwareScroll';
@@ -128,8 +128,10 @@ export function SubscribeNowScreen({ navigation, route }: any) {
   const t = useT();
   const { lang } = useLang();
   const hi = lang === 'hi';
-  const [trialEligible, setTrialEligible] = useState(true);
+  const [trialEligible, setTrialEligible] = useState<boolean | null>(null);
+  const [offerAttempt, setOfferAttempt] = useState(0);
   const [monthlyAmountPaise, setMonthlyAmountPaise] = useState(19900);
+  const [trialDays, setTrialDays] = useState(1);
   const [checkingAccess, setCheckingAccess] = useState(true);
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
@@ -167,47 +169,37 @@ export function SubscribeNowScreen({ navigation, route }: any) {
   useFocusEffect(useCallback(() => {
     let mounted = true;
     let latestCheck = 0;
-    const continueIfEntitled = (user: Awaited<ReturnType<typeof getStoredUser>>) => {
-      if (!mounted || leavingRef.current) return;
-      if (hasPremiumAccess(user)) {
-        navigation.replace(isProfileComplete(user) ? 'Main' : 'BirthDetails');
-      } else {
-        setCheckingAccess(false);
-      }
-    };
-    const checkAccess = () => {
+    const checkAccess = async () => {
       const checkId = ++latestCheck;
-      getMe().then(async ({ user }) => {
-        if (!mounted || leavingRef.current || checkId !== latestCheck) return;
-        await updateStoredUser(user);
-        continueIfEntitled(user);
-      }).catch(async () => {
-        if (!mounted || checkId !== latestCheck) return;
-        continueIfEntitled(await getStoredUser());
-      });
+      const current = () => mounted && !leavingRef.current && checkId === latestCheck;
+      setTrialEligible(null);
+      setCheckingAccess(true);
+      try {
+        const [account, config] = await Promise.all([getPaymentSubscription(), getPaymentConfig()]);
+        if (!current()) return;
+        await updateStoredUser(account.user);
+        if (!current()) return;
+        if (hasPremiumAccess(account.user)) {
+          navigation.replace(isProfileComplete(account.user) ? 'Main' : 'BirthDetails');
+          return;
+        }
+        setMonthlyAmountPaise(config.monthlyAmountPaise);
+        setTrialDays(config.trialDays);
+        if (typeof account.subscription.trialEligible === 'boolean') setTrialEligible(account.subscription.trialEligible);
+      } catch {
+        if (!current()) return;
+        const user = await getMe().then(r => r.user).catch(() => getStoredUser().catch(() => null));
+        if (current() && hasPremiumAccess(user)) navigation.replace(isProfileComplete(user) ? 'Main' : 'BirthDetails');
+      } finally {
+        if (current()) setCheckingAccess(false);
+      }
     };
     checkAccess();
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') checkAccess();
     });
     return () => { mounted = false; appState.remove(); };
-  }, [navigation]));
-
-  useEffect(() => {
-    if (checkingAccess) return;
-    let mounted = true;
-    getPaymentSubscription()
-      .then((result) => {
-        if (mounted) setTrialEligible(result.subscription.trialEligible !== false);
-      })
-      .catch(() => {});
-    getPaymentConfig()
-      .then((result) => {
-        if (mounted && result.monthlyAmountPaise > 0) setMonthlyAmountPaise(result.monthlyAmountPaise);
-      })
-      .catch(() => {});
-    return () => { mounted = false; };
-  }, [checkingAccess]);
+  }, [navigation, offerAttempt]));
 
   const monthlyPrice = `₹${(monthlyAmountPaise / 100).toLocaleString('en-IN')}`;
 
@@ -215,9 +207,13 @@ export function SubscribeNowScreen({ navigation, route }: any) {
   // BirthDetails), so this screen no longer asks for them — it is purely the subscribe CTA.
   const submit = () => {
     if (leavingRef.current) return;
+    if (trialEligible === null) {
+      setOfferAttempt(n => n + 1);
+      return;
+    }
     hPress();
     hSuccess();
-    navigation.navigate('Payment', { offer: { trialEligible, monthlyAmountPaise } });
+    navigation.navigate('Payment');
   };
 
   if (checkingAccess) {
@@ -274,20 +270,20 @@ export function SubscribeNowScreen({ navigation, route }: any) {
           <View style={styles.panelInner} pointerEvents="none" />
           <View style={styles.form}>
             <Text style={styles.trialHead}>
-              {trialEligible
-                ? (hi ? '₹1 में 7 दिनों का Premium ट्रायल शुरू करें' : 'Start your 7-day Premium trial for ₹1')
-                : (hi ? `${monthlyPrice} प्रति माह में Premium फिर शुरू करें` : `Restart Premium for ${monthlyPrice} per month`)}
+              {trialEligible === null ? (hi ? 'प्लान की जानकारी नहीं मिल सकी' : 'Could not load your plan') : trialEligible
+                ? (hi ? `₹1 में ${trialDays} दिन का Premium ट्रायल शुरू करें` : `Start your ${trialDays}-day Premium trial for ₹1`)
+                : (hi ? `${monthlyPrice} में प्रीमियम पाएं` : `Get Premium for ${monthlyPrice}`)}
             </Text>
             <Text style={styles.trialTiny}>
-              {trialEligible
-                ? (hi ? `आज ₹1, फिर 7 दिनों बाद ${monthlyPrice} हर महीने AutoPay से कटेंगे। कभी भी रद्द करें।` : `₹1 today, then ${monthlyPrice} per month by AutoPay after 7 days. Cancel anytime.`)
-                : (hi ? 'आज पहले महीने का भुगतान' : 'first month payable today')}
+              {trialEligible === null ? (hi ? 'इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें।' : 'Check your connection and try again.') : trialEligible
+                ? (hi ? `आज ₹1, फिर ${trialDays} दिन बाद ${monthlyPrice} हर महीने AutoPay से कटेंगे। कभी भी रद्द करें।` : `₹1 today, then ${monthlyPrice} per month by AutoPay after ${trialDays} ${trialDays === 1 ? 'day' : 'days'}. Cancel anytime.`)
+                : (hi ? `आज ${monthlyPrice}, फिर हर महीने ${monthlyPrice}। कभी भी रद्द करें।` : `${monthlyPrice} today, then ${monthlyPrice} per month. Cancel anytime.`)}
             </Text>
 
             <Pressable disabled={leaving} onPress={submit} style={({ pressed }) => [styles.ctaWrap, pressed && { transform: [{ scale: 0.985 }], opacity: 0.97 }]}>
               <LinearGradient colors={['#fff1ad', '#f4c34a', '#b67a16']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.cta}>
                 <Crown c="#1a1000" />
-                <Text style={styles.ctaText}>{t('sub.cta', 'SUBSCRIBE NOW')}</Text>
+                <Text style={styles.ctaText}>{trialEligible === null ? (hi ? 'फिर कोशिश करें' : 'Try again') : t('sub.cta', 'SUBSCRIBE NOW')}</Text>
                 <Arrow c="#1a1000" />
               </LinearGradient>
             </Pressable>

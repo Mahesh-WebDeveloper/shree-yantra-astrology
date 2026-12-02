@@ -179,7 +179,6 @@ const TRIAL_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 const TRIAL_BASE: { k: string; kHi: string; v: string; vHi: string; icon: string; green?: boolean }[] = [
   { k: 'Plan', kHi: 'प्लान', v: 'Premium Astrology', vHi: 'Premium ज्योतिष', icon: 'plan' },
   { k: 'Trial Amount', kHi: 'ट्रायल राशि', v: '₹1 (Today)', vHi: '₹1 (आज)', icon: 'amount', green: true },
-  { k: 'Trial Duration', kHi: 'ट्रायल अवधि', v: '7 Days', vHi: '7 दिन', icon: 'duration' },
 ];
 
 export function SubscriptionActivatedScreen({ navigation }: any) {
@@ -202,10 +201,9 @@ export function SubscriptionActivatedScreen({ navigation }: any) {
   // yet (that happens on the next screen), so don't greet them by the placeholder.
   const rawName = (user?.name || '').trim();
   const firstName = rawName && rawName !== 'Friend' ? rawName.split(/\s+/)[0] : '';
-  // Trial-ends date computed live (today + 7 days) — never a stale hardcoded date
   const isTrial = user?.subscription?.initialPeriodType !== 'paid';
   const savedTrialEnd = isTrial ? user?.subscription?.trialEndsAt : user?.subscription?.currentPeriodEnd;
-  const endD = savedTrialEnd ? new Date(savedTrialEnd) : new Date(Date.now() + (isTrial ? 7 : 30) * 86400000);
+  const endD = savedTrialEnd ? new Date(savedTrialEnd) : new Date(Date.now() + (isTrial ? 1 : 30) * 86400000);
   const TRIAL = [...TRIAL_BASE, { k: 'Trial Ends', kHi: 'ट्रायल समाप्ति', v: `${endD.getDate()} ${TRIAL_MON[endD.getMonth()]} ${endD.getFullYear()}`, vHi: `${endD.getDate()} ${TRIAL_MON[endD.getMonth()]} ${endD.getFullYear()}`, icon: 'ends' }];
   const PAID: typeof TRIAL_BASE = [
     { k: 'Plan', kHi: 'प्लान', v: 'Premium Astrology', vHi: 'Premium ज्योतिष', icon: 'plan' },
@@ -308,7 +306,7 @@ export function SubscriptionActivatedScreen({ navigation }: any) {
         </Text>
         <Text style={[styles.leadAccent, { color: theme.green }]}>
           {isTrial
-            ? <>{hi ? 'अपनी ' : 'Enjoy your '}<Text style={{ fontFamily: fonts.interBold }}>{hi ? '₹1 में 7 दिन' : '₹1 for 7 Days'}</Text>{hi ? ' की ट्रायल पहुँच का आनंद लें।' : ' trial access.'}</>
+            ? <>{hi ? 'अपनी ' : 'Enjoy your '}<Text style={{ fontFamily: fonts.interBold }}>{'₹1'}</Text>{hi ? ' की ट्रायल पहुँच का आनंद लें।' : ' trial access.'}</>
             : <>{hi ? 'आपकी ' : 'Your '}<Text style={{ fontFamily: fonts.interBold }}>{hi ? 'Premium सदस्यता' : 'Premium membership'}</Text>{hi ? ' फिर से सक्रिय हो गई है।' : ' is active again.'}</>}
         </Text>
 

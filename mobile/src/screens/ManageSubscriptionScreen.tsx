@@ -98,7 +98,7 @@ export function ManageSubscriptionScreen({ navigation }: any) {
     [hi ? 'अपने आप भुगतान' : 'Automatic payment', hi ? 'नहीं' : 'None'],
   ] : [
     [hi ? 'प्लान' : 'Plan', hi ? 'Premium मासिक' : 'Premium Monthly'],
-    [subscription?.initialPeriodType === 'paid' ? (hi ? 'आज का भुगतान' : 'Paid today') : (hi ? 'ट्रायल' : 'Trial'), subscription?.initialPeriodType === 'paid' ? monthlyPrice : (hi ? '7 दिन के लिए ₹1' : '₹1 for 7 days')],
+    [subscription?.initialPeriodType === 'paid' ? (hi ? 'आज का भुगतान' : 'Paid today') : (hi ? 'ट्रायल' : 'Trial'), subscription?.initialPeriodType === 'paid' ? monthlyPrice : '₹1'],
     [hi ? 'मासिक शुल्क' : 'Monthly price', monthlyPrice],
     [hi ? 'अगला भुगतान' : 'Next payment', formatDate(subscription?.nextChargeAt || subscription?.trialEndsAt, hi)],
     [hi ? 'भुगतान व्यवस्था' : 'Payment mandate', hi ? 'Razorpay द्वारा सुरक्षित' : 'Secured by Razorpay'],

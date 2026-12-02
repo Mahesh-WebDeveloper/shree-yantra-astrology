@@ -12,7 +12,8 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
 });
 
 exports.createSubscription = asyncHandler(async (req, res) => {
-  res.status(201).json(await payments.createSubscription(req.user, req.get('X-Trial-Device')));
+  // Older APKs explicitly advertise a seven-day trial.
+  res.status(201).json(await payments.createSubscription(req.user, req.get('X-Trial-Device'), req.body?.trialDays ?? 7));
 });
 
 exports.verify = asyncHandler(async (req, res) => {

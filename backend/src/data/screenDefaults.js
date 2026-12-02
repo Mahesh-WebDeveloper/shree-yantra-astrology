@@ -109,7 +109,7 @@ const PAGE_CATALOG = {
     order: 5,
     fields: {
       subtitle: bi('Unlock Premium Predictions & Remedies', 'प्रीमियम भविष्यवाणियाँ और उपाय अनलॉक करें'),
-      trialTiny: bi('for 7 days', '7 दिनों के लिए'),
+      trialTiny: bi('for 1 day', '1 दिन के लिए'),
       bannerImage: '',
     },
     fieldMeta: {

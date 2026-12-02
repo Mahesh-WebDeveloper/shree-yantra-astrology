@@ -106,6 +106,7 @@ function isRetryableError(e: any) {
 function retryCountForPath(path: string, method: string) {
   const clean = path.split('?')[0];
   if (clean.includes('/auth') || clean.includes('/profile/avatar')) return 0;
+  if (clean.startsWith('/api/payments/')) return 0;
   if (clean.includes('/locations/search') || clean.includes('/locations/resolve')) return 0;
   if (clean.includes('/profile') && method !== 'GET') return 0;
   if (clean.includes('/api/ai/ask-astrologer')) return 0;
@@ -402,7 +403,8 @@ async function checkoutDeviceHeaders(): Promise<Record<string,string>> {
   const id = Platform.OS === 'android' ? Application.getAndroidId() : Platform.OS === 'ios' ? await Application.getIosIdForVendorAsync() : null;
   return id ? { 'X-Trial-Device': Platform.OS + ':' + id } : {};
 }
-export const createPaymentSubscription = () => post<PaymentCheckoutSession>('/api/payments/subscriptions', {});
+export const createPaymentSubscription = (trialDays: number) =>
+  post<PaymentCheckoutSession>('/api/payments/subscriptions', { trialDays });
 export const verifyPaymentSubscription = (input: {
   razorpay_payment_id: string;
   razorpay_subscription_id?: string;

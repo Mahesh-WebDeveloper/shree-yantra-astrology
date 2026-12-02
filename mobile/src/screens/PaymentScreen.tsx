@@ -72,29 +72,40 @@ function checkoutFailure(raw: unknown): { cancelled: boolean; authenticationFail
   };
 }
 
-export function PaymentScreen({ navigation, route }: any) {
+export function PaymentScreen({ navigation }: any) {
   const { theme } = useTheme();
   const { lang } = useLang();
   const hi = lang === 'hi';
   const insets = useSafeAreaInsets();
   const [config, setConfig] = useState<PaymentConfig | null>(null);
-  const [trialEligible, setTrialEligible] = useState(true);
+  const [trialEligible, setTrialEligible] = useState<boolean | null>(null);
+  const [offerAttempt, setOfferAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   const paymentBusy = useRef(false);
-  const requestedOffer = useRef(route.params?.offer);
+  const finishing = useRef(false);
+  const [awaitingCheckout, setAwaitingCheckout] = useState(false);
+  const trialDays = config?.trialDays ?? 1;
+  const durationEn = `${trialDays} ${trialDays === 1 ? 'day' : 'days'}`;
 
   const trialEnd = useMemo(() => {
     const d = new Date();
-    if (trialEligible) d.setDate(d.getDate() + (config?.trialDays || 7));
+    if (trialEligible) d.setDate(d.getDate() + trialDays);
     else d.setMonth(d.getMonth() + 1);
     return d;
-  }, [config?.trialDays, trialEligible]);
+  }, [trialDays, trialEligible]);
 
   const finish = async (response: SubscriptionResponse) => {
-    await updateStoredUser(response.user);
+    if (finishing.current || !navigation.isFocused()) return;
+    finishing.current = true;
+    try {
+      await updateStoredUser(response.user);
+    } catch (error) {
+      finishing.current = false;
+      throw error;
+    }
     hSuccess();
     track('subscribe_success', undefined, { provider: 'razorpay', status: response.subscription.status });
     const u = await getStoredUser().catch(() => response.user);
@@ -104,22 +115,23 @@ export function PaymentScreen({ navigation, route }: any) {
 
   useEffect(() => {
     let mounted = true;
+    setLoading(true);
+    setError('');
     (async () => {
       try {
         const [cfg, current] = await Promise.all([
           getPaymentConfig(),
-          getPaymentSubscription().catch(() => null),
+          getPaymentSubscription(),
         ]);
         if (!mounted) return;
         setConfig(cfg);
         if (!cfg.enabled) setError(hi ? 'भुगतान सेवा अभी उपलब्ध नहीं है। कृपया सहायता टीम से संपर्क करें।' : 'Payments are not available right now. Please contact support.');
-        if (mounted && current) {
-          setTrialEligible(current.subscription.trialEligible !== false);
-          if (current.subscription.entitlementActive) {
-            await finish(current);
-            return;
-          }
+        if (current.subscription.entitlementActive) {
+          await finish(current);
+          return;
         }
+        if (typeof current.subscription.trialEligible !== 'boolean') throw new Error(hi ? 'प्लान की जानकारी नहीं मिली।' : 'Plan details are unavailable.');
+        setTrialEligible(current.subscription.trialEligible);
       } catch (e: any) {
         if (mounted) setError(e?.message || (hi ? 'भुगतान की जानकारी लोड नहीं हो सकी।' : 'Payment details could not be loaded.'));
       } finally {
@@ -129,7 +141,7 @@ export function PaymentScreen({ navigation, route }: any) {
     return () => { mounted = false; };
     // The active language is captured for the initial load message.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [offerAttempt]);
 
   const recoverStatus = async () => {
     const current = await getPaymentSubscription();
@@ -141,7 +153,7 @@ export function PaymentScreen({ navigation, route }: any) {
   };
 
   const checkPayment = async () => {
-    if (checking || paymentBusy.current) return;
+    if (checking || (paymentBusy.current && !awaitingCheckout)) return;
     setChecking(true);
     setError('');
     try {
@@ -155,12 +167,12 @@ export function PaymentScreen({ navigation, route }: any) {
   };
 
   const startPayment = async () => {
-    if (paymentBusy.current || checking || !config?.enabled) return;
+    if (paymentBusy.current || checking || !config?.enabled || trialEligible === null) return;
     paymentBusy.current = true;
     setProcessing(true);
     setError('');
     try {
-      const session = await createPaymentSubscription();
+      const session = await createPaymentSubscription(trialDays);
       if (session?.alreadyEntitled) {
         await recoverStatus();
         return;
@@ -192,21 +204,14 @@ export function PaymentScreen({ navigation, route }: any) {
         key: keyToUse,
         name: 'Shree Yantra Astrology',
         description: sessionTrialEligible
-          ? (hi ? '7 दिन का Premium ट्रायल (₹1)' : '7-day Premium trial (₹1)')
+          ? (hi ? `${trialDays} दिन का Premium ट्रायल (₹1)` : `${trialDays}-day Premium trial (₹1)`)
           : (hi
             ? `Premium सदस्यता, ${money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE)} प्रति माह`
             : `Premium membership, ${money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE)} per month`),
         currency: session?.currency || 'INR',
-        prefill: { email: CHECKOUT_EMAIL, ...(contact ? { contact, method: 'upi' } : {}) },
+        prefill: { email: CHECKOUT_EMAIL, ...(contact ? { contact } : {}) },
         hidden: { email: true, contact: !!contact },
         readonly: { email: true, contact: !!contact },
-        config: {
-          display: {
-            blocks: { upi_first: { name: 'UPI AutoPay', instruments: [{ method: 'upi' }] } },
-            sequence: ['block.upi_first'],
-            preferences: { show_default_blocks: true },
-          },
-        },
         notes: { product: 'Shree Yantra Premium Monthly' },
         theme: { color: '#b88621' },
         modal: { confirm_close: true, handleback: true, animation: true },
@@ -216,6 +221,8 @@ export function PaymentScreen({ navigation, route }: any) {
       const effectiveOrderId = session?.orderId || (session?.providerSubscriptionId?.startsWith('order_') ? session?.providerSubscriptionId : undefined);
       if (session?.providerSubscriptionId?.startsWith('sub_') && !session?.providerSubscriptionId?.startsWith('sub_test_')) {
         checkoutOptions.subscription_id = session.providerSubscriptionId;
+      } else if (config.sandbox !== true || session.sandbox !== true) {
+        throw new Error('Missing live subscription mandate.');
       } else if (effectiveOrderId) {
         checkoutOptions.order_id = effectiveOrderId;
         checkoutOptions.amount = session?.upfrontAmountPaise;
@@ -224,7 +231,14 @@ export function PaymentScreen({ navigation, route }: any) {
       }
 
       const subscriptionId = checkoutOptions.subscription_id;
-      const result = await RazorpayCheckout.open(checkoutOptions);
+      setAwaitingCheckout(true);
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      const result = await Promise.race([
+        RazorpayCheckout.open(checkoutOptions),
+        new Promise<never>((_, reject) => {
+          watchdog = setTimeout(() => reject(Object.assign(new Error('Checkout status pending'), { code: 'CHECKOUT_TIMEOUT' })), (checkoutOptions.timeout + 15) * 1000);
+        }),
+      ]).finally(() => { clearTimeout(watchdog); setAwaitingCheckout(false); });
 
       const orderId = result.razorpay_order_id || session?.orderId;
       if (!result.razorpay_payment_id) {
@@ -247,6 +261,18 @@ export function PaymentScreen({ navigation, route }: any) {
         if (!recovered) throw verifyError;
       }
     } catch (raw: any) {
+      if (raw?.code === 'PLAN_LOOKUP_FAILED' || raw?.code === 'INVALID_PLAN_CONFIG') {
+        setError(hi ? 'भुगतान शुरू नहीं हुआ। अभी प्लान की पुष्टि नहीं हो सकी। थोड़ी देर बाद फिर कोशिश करें।' : 'Payment did not start. We could not confirm the plan. Please try again shortly.');
+        return;
+      }
+      if (raw?.code === 'CHECKOUT_TIMEOUT') {
+        if (!await recoverStatus().catch(() => false)) setError(hi ? 'भुगतान की पुष्टि बाकी है। दोबारा भुगतान करने से पहले स्थिति जाँचें।' : 'Confirmation is pending. Check payment status before paying again.');
+        return;
+      }
+      if (raw?.code === 'PRIOR_TRIAL_OFFER' || raw?.code === 'TRIAL_OFFER_CHANGED') {
+        setError(hi ? (raw.code === 'PRIOR_TRIAL_OFFER' ? 'पिछला भुगतान सत्र अभी खुला है। उसके समाप्त होने पर फिर कोशिश करें।' : 'ट्रायल की अवधि बदल गई है। नया ऐप अपडेट खोलकर ऑफ़र देखें।') : raw.message);
+        return;
+      }
       const failure = checkoutFailure(raw);
       if (failure.cancelled) {
         setError('');
@@ -264,17 +290,6 @@ export function PaymentScreen({ navigation, route }: any) {
     }
   };
 
-  useEffect(() => {
-    const offer = requestedOffer.current;
-    if (!offer || loading) return;
-    requestedOffer.current = undefined;
-    if (navigation.isFocused() && config?.enabled && !error && offer.trialEligible === trialEligible
-      && offer.monthlyAmountPaise === config.monthlyAmountPaise
-      && (!trialEligible || (config.trialAmountPaise === 100 && config.trialDays === 7))) {
-      void startPayment();
-    }
-  });
-
   const monthlyAmount = money(config?.monthlyAmountPaise || DEFAULT_MONTHLY_AMOUNT_PAISE);
   const upfrontAmount = money(trialEligible
     ? (config?.trialAmountPaise || 100)
@@ -291,12 +306,20 @@ export function PaymentScreen({ navigation, route }: any) {
         onRight={() => navigation.navigate('Notifications')}
       />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 36 }]} showsVerticalScrollIndicator={false}>
+        {trialEligible === null ? (
+          loading ? <ActivityIndicator color={theme.gold1} /> : <View>
+            <Text accessibilityRole="alert" style={[styles.checkText, { color: theme.text }]}>{error}</Text>
+            <Pressable accessibilityRole="button" onPress={() => setOfferAttempt(n => n + 1)} style={styles.checkLink}>
+              <Text style={[styles.checkText, { color: theme.goldText }]}>{hi ? 'फिर कोशिश करें' : 'Try again'}</Text>
+            </Pressable>
+          </View>
+        ) : <>
         <View style={styles.headingWrap}>
           <Text style={[styles.eyebrow, { color: theme.gold1 }]}>{hi ? 'SHREE YANTRA PREMIUM' : 'SHREE YANTRA PREMIUM'}</Text>
           <Text style={[styles.heading, { color: theme.text }]}>
             {trialEligible
-              ? (hi ? 'पहले 7 दिन केवल ₹1' : 'First 7 days for just ₹1')
-              : (hi ? `${monthlyAmount} में Premium जारी रखें` : `Continue Premium for ${monthlyAmount}`)}
+              ? (hi ? `₹1 में ${trialDays} दिन का ट्रायल` : `₹1 for ${durationEn}`)
+              : (hi ? `${monthlyAmount} में प्रीमियम पाएं` : `Get Premium for ${monthlyAmount}`)}
           </Text>
           <Text style={[styles.subheading, { color: theme.textSoft }]}>
             {trialEligible
@@ -346,10 +369,10 @@ export function PaymentScreen({ navigation, route }: any) {
           <Text style={[styles.consentText, { color: theme.textSoft }]}>
             {hi
               ? (trialEligible
-                ? `मैं सहमत हूँ कि आज ${upfrontAmount} लिया जाएगा। 7 दिन बाद ${monthlyAmount} हर महीने अपने आप कटेंगे, जब तक मैं सदस्यता रद्द नहीं करता/करती।`
+                ? `मैं सहमत हूँ कि आज ${upfrontAmount} लिया जाएगा। ${trialDays} दिन बाद ${monthlyAmount} हर महीने अपने आप कटेंगे, जब तक मैं सदस्यता रद्द नहीं करता/करती।`
                 : `मैं सहमत हूँ कि आज ${upfrontAmount} लिया जाएगा। एक महीने बाद ${monthlyAmount} हर महीने अपने आप कटेंगे, जब तक मैं सदस्यता रद्द नहीं करता/करती।`)
               : (trialEligible
-                ? `I agree to pay ${upfrontAmount} today. After 7 days, ${monthlyAmount} will be charged automatically every month until I cancel.`
+                ? `I agree to pay ${upfrontAmount} today. After ${durationEn}, ${monthlyAmount} will be charged automatically every month until I cancel.`
                 : `I agree to pay ${upfrontAmount} today. After one month, ${monthlyAmount} will be charged automatically every month until I cancel.`)}
           </Text>
         </View>
@@ -365,13 +388,15 @@ export function PaymentScreen({ navigation, route }: any) {
             {loading || processing ? <ActivityIndicator color={theme.buttonInk} /> : <ShieldIcon color={theme.buttonInk} />}
             <Text style={[styles.payText, { color: theme.buttonInk }]}>
               {processing
-                ? (hi ? 'भुगतान शुरू हो रहा है…' : 'Starting payment…')
+                ? (awaitingCheckout
+                  ? (hi ? 'Razorpay की पुष्टि का इंतज़ार है…' : 'Waiting for Razorpay confirmation…')
+                  : (hi ? 'एक पल रुकें…' : 'Please wait…'))
                 : (hi ? `${upfrontAmount} में AutoPay शुरू करें` : `Start AutoPay for ${upfrontAmount}`)}
             </Text>
           </LinearGradient>
         </Pressable>
 
-        <Pressable disabled={checking || processing} onPress={checkPayment} style={styles.checkLink}>
+        <Pressable disabled={checking || (processing && !awaitingCheckout)} onPress={checkPayment} style={styles.checkLink}>
           {checking && <ActivityIndicator size="small" color={theme.gold1} />}
           <Text style={[styles.checkText, { color: theme.textSoft }]}>{hi ? 'भुगतान हो गया? स्थिति जाँचें' : 'Already paid? Check payment status'}</Text>
         </Pressable>
@@ -380,6 +405,7 @@ export function PaymentScreen({ navigation, route }: any) {
           <ShieldIcon color={theme.textMuted} />
           <Text style={[styles.providerText, { color: theme.textMuted }]}>{hi ? 'आपका भुगतान Razorpay के ज़रिए होता है। ऐप आपके कार्ड की जानकारी, CVV या UPI PIN नहीं सहेजता।' : 'Payments are processed securely by Razorpay. The app never stores your card, CVV, or UPI PIN.'}</Text>
         </View>
+        </>}
       </ScrollView>
     </View>
   );
