@@ -190,7 +190,7 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   const gocharRows = (gc?.transits || []).map((tn) => `<tr><td class="pl">${esc(planetName(tn.planet, hi))}</td><td>${esc(signName(tn.sign, hi))}</td><td>${tn.houseFromMoon || DASH}</td></tr>`);
   const sadeText = gc?.sadeSati?.active ? (hi ? (gc.sadeSati.phaseHi || gc.sadeSati.phase || 'सक्रिय') : (gc.sadeSati.phase || 'Active')) : gc?.sadeSati?.dhaiya ? (hi ? 'ढैय्या' : 'Dhaiya') : noText(hi);
   const gocharHtml = gc ? section(
-    pickLang(hi, 'Current Transits', 'वर्तमान गोचर'),
+    pickLang(hi, 'Current Transits', 'ग्रहों की मौजूदा चाल'),
     `<div class="detailbox"><div><b>${pickLang(hi, 'Sade Sati', 'साढ़े साती')}:</b> ${esc(sadeText)}</div></div>${tableHtml(pickLang(hi, '<tr><th>Planet</th><th>Sign</th><th>House from Moon</th></tr>', '<tr><th>ग्रह</th><th>राशि</th><th>चंद्र से भाव</th></tr>'), gocharRows)}`,
     'table-section',
   ) : '';
@@ -226,7 +226,7 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
     [pickLang(hi, 'Birth Panchang', 'जन्म पंचांग'), !!bp],
     [pickLang(hi, 'Planetary Positions', 'ग्रह स्थिति'), planetRows.length],
     [pickLang(hi, 'Vimshottari Dasha', 'विंशोत्तरी दशा'), dperiods.length],
-    [pickLang(hi, 'Current Transits', 'वर्तमान गोचर'), !!gc],
+    [pickLang(hi, 'Current Transits', 'ग्रहों की मौजूदा चाल'), !!gc],
     [pickLang(hi, 'Year Forecast', 'वार्षिक गोचर'), (tf?.years || []).length],
     [pickLang(hi, 'Vedic Predictions', 'वैदिक फलादेश'), predItems.length],
     [pickLang(hi, 'Remedies', 'उपाय'), !!rem],
@@ -234,7 +234,7 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   ].filter(([, ok]) => !!ok);
   const reportScopeHtml = section(pickLang(hi, 'Report Includes', 'रिपोर्ट में शामिल'), `<div class="reportgrid">${reportItems.map(([label]) => `<div class="reportitem">${esc(label)}</div>`).join('')}</div>`, 'compact-section');
 
-  const readingGuideHtml = section(pickLang(hi, 'How to read this report', 'इस रिपोर्ट को कैसे पढ़ें'), easyBlock(hi, 'Every calculation is first shown as data, then explained in simple words. Use the simple notes for meaning and the tables for verification.', 'हर गणना पहले डेटा के रूप में दी गई है, फिर सरल भाषा में समझाई गई है। अर्थ समझने के लिए सरल नोट पढ़ें और सत्यापन के लिए तालिकाएं देखें।', 'If a section says Moon sign, the table lets you check the exact Moon placement used for it.', 'यदि किसी भाग में चंद्र राशि लिखी है, तो तालिका में उसी चंद्र स्थिति को जांच सकते हैं।'), 'compact-section explain-only');
+  const readingGuideHtml = section(pickLang(hi, 'How to read this report', 'इस रिपोर्ट को कैसे पढ़ें'), easyBlock(hi, 'Every calculation is first shown as data, then explained in simple words. Use the simple notes for meaning and the tables for verification.', 'हर गणना के साथ उसका मतलब भी आसान भाषा में दिया है। अर्थ समझने के लिए सरल नोट पढ़ें और सत्यापन के लिए तालिकाएं देखें।', 'If a section says Moon sign, the table lets you check the exact Moon placement used for it.', 'यदि किसी भाग में चंद्र राशि लिखी है, तो तालिका में उसी चंद्र स्थिति को जांच सकते हैं।'), 'compact-section explain-only');
   const panchangExplainHtml = panchangRows.length ? section(pickLang(hi, 'Birth Panchang in simple words', 'जन्म पंचांग सरल भाषा में'), easyBlock(hi, 'Birth panchang describes the quality of the birth moment: tithi, nakshatra, yoga and karana.', 'जन्म पंचांग जन्म के क्षण की प्रकृति बताता है: तिथि, नक्षत्र, योग और करण।', 'Nakshatra is used for naamakshar, dasha balance and many personality indications.', 'नक्षत्र से नामाक्षर, जन्म दशा और स्वभाव के कई संकेत निकाले जाते हैं।'), 'compact-section explain-only') : '';
   const planetExplainHtml = planetRows.length ? section(pickLang(hi, 'Planet positions in simple words', 'ग्रह स्थिति सरल भाषा में'), easyBlock(hi, 'This table tells where each planet was placed at birth. Sign shows style, house shows life area, and nakshatra gives finer behavior.', 'यह तालिका बताती है कि जन्म के समय हर ग्रह कहां स्थित था। राशि ग्रह की शैली बताती है, भाव जीवन का क्षेत्र बताता है और नक्षत्र सूक्ष्म स्वभाव दिखाता है।', 'Mars in the 10th house affects work and ambition; Venus in the 7th affects relationships.', 'जैसे मंगल दशम भाव में हो तो काम और महत्वाकांक्षा पर प्रभाव देता है; शुक्र सप्तम भाव में हो तो रिश्तों पर प्रभाव देता है।'), 'compact-section explain-only') : '';
   const janmaExplainHtml = janmaRows.length ? section(pickLang(hi, 'Janma details in simple words', 'जन्म विवरण सरल भाषा में'), easyBlock(hi, 'These details are used in naamkaran, compatibility and basic nature reading.', 'ये विवरण नामकरण, कुंडली मिलान और मूल स्वभाव समझने में उपयोग होते हैं।', 'Gana and Nadi are often checked during kundli milan.', 'कुंडली मिलान में गण और नाड़ी को अक्सर महत्वपूर्ण माना जाता है।'), 'compact-section explain-only') : '';
@@ -246,7 +246,7 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   const calcNote = `<div class="calcnote"><b>${pickLang(hi, 'Calculation Basis', 'गणना का आधार')}:</b> ${pickLang(
     hi,
     `Birth date, exact birth time, timezone and place are used for real astronomical sidereal calculations of the grahas and nakshatras. Ayanamsa: ${esc(ayanamsa)}. AI text only explains the calculated kundli, dasha and transit data; it is not used to invent planetary positions or dates.`,
-    `जन्म तिथि, सही जन्म समय, समय-क्षेत्र और जन्म स्थान से ग्रहों व नक्षत्रों की वास्तविक निरयन गणना की जाती है। अयनांश: ${esc(ayanamsa)}। AI पाठ केवल निकली हुई कुंडली, दशा और गोचर डेटा को सरल भाषा में समझाता है; ग्रह स्थिति या तिथि कल्पना से नहीं बनाता।`,
+    `जन्म तिथि, सही जन्म समय, समय-क्षेत्र और जन्म स्थान से ग्रहों और नक्षत्रों की वास्तविक निरयन गणना की जाती है। अयनांश: ${esc(ayanamsa)}। AI पाठ केवल निकली हुई कुंडली, दशा और ग्रहों की चाल को सरल भाषा में समझाता है; ग्रह स्थिति या तिथि कल्पना से नहीं बनाता।`,
   )}</div>`;
   const panchangHtml = panchangRows.length ? section(pickLang(hi, 'Birth Panchang', 'जन्म पंचांग'), tableHtml('', panchangRows), 'table-section') : '';
   const planetHtml = planetRows.length ? tableSections(

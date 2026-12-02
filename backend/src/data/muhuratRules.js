@@ -44,7 +44,7 @@ const MUHURAT_CATEGORIES = [
   cat({
     key: 'griha-pravesh', group: 'property', emoji: '🏠', art: 'home',
     name: { en: 'Griha Pravesh', hi: 'गृह प्रवेश' },
-    blurb: { en: 'Entering & living in a new home', hi: 'नए घर में प्रवेश व निवास' },
+    blurb: { en: 'Entering & living in a new home', hi: 'नए घर में प्रवेश और निवास' },
     goodNakshatras: ['Rohini', 'Mrigashira', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Anuradha', 'Uttara Ashadha', 'Uttara Bhadrapada', 'Revati', 'Shravana', 'Shatabhisha'],
     goodTithis: [2, 3, 5, 6, 7, 10, 11, 13],
     avoidPanchak: true, avoidPurnima: true,
@@ -62,14 +62,14 @@ const MUHURAT_CATEGORIES = [
   cat({
     key: 'property-buy', group: 'property', emoji: '📜', art: 'deed', purchase: true,
     name: { en: 'Property / Registry', hi: 'संपत्ति / रजिस्ट्री' },
-    blurb: { en: 'Buying land or property, registration', hi: 'ज़मीन/संपत्ति खरीद व रजिस्ट्री' },
+    blurb: { en: 'Buying land or property, registration', hi: 'ज़मीन/संपत्ति खरीद और रजिस्ट्री' },
     goodNakshatras: pool('fixedGood', 'Rohini', 'Pushya', 'Hasta', 'Chitra', 'Anuradha', 'Dhanishtha', 'Shatabhisha'),
-    why: { en: 'Buying property at a favourable time supports a secure, dispute-free asset.', hi: 'शुभ समय में संपत्ति खरीद सुरक्षित व विवाद-रहित स्वामित्व में सहायक होती है।' },
+    why: { en: 'Buying property at a favourable time supports a secure, dispute-free asset.', hi: 'शुभ समय में संपत्ति खरीद सुरक्षित और विवाद-रहित स्वामित्व में सहायक होती है।' },
   }),
   cat({
     key: 'vehicle', group: 'property', emoji: '🚗', art: 'vehicle', purchase: true,
     name: { en: 'Vehicle Purchase', hi: 'वाहन खरीद' },
-    blurb: { en: 'New car / bike delivery & first puja', hi: 'नई कार/बाइक डिलीवरी व पूजा' },
+    blurb: { en: 'New car / bike delivery & first puja', hi: 'नई कार/बाइक डिलीवरी और पूजा' },
     goodNakshatras: pool('lightGood', 'movableGood', 'softGood', 'fixedGood'),
     why: { en: 'A favourable vehicle muhurat is chosen for safety and smooth journeys.', hi: 'शुभ वाहन-मुहूर्त सुरक्षा और सुगम यात्राओं के लिए चुना जाता है।' },
   }),
@@ -83,7 +83,7 @@ const MUHURAT_CATEGORIES = [
     goodTithis: [2, 3, 5, 7, 10, 11, 13],
     avoidPurnima: false, nameBased: false,
     requires: { name: 'none', birth: 'required', couple: true },
-    why: { en: 'Vivah muhurat aligns tithi, nakshatra and lagna for a harmonious married life. Needs both bride & groom birth details.', hi: 'विवाह-मुहूर्त सुखी दाम्पत्य हेतु तिथि, नक्षत्र व लग्न का मेल देखता है। वर-वधू दोनों के जन्म विवरण चाहिए।' },
+    why: { en: 'Vivah muhurat aligns tithi, nakshatra and lagna for a harmonious married life. Needs both bride & groom birth details.', hi: 'विवाह-मुहूर्त सुखी दाम्पत्य के लिए तिथि, नक्षत्र और लग्न का मेल देखता है। वर-वधू दोनों के जन्म विवरण चाहिए।' },
   }),
   cat({
     key: 'sagai', group: 'family', emoji: '💐', art: 'engagement',
@@ -99,7 +99,7 @@ const MUHURAT_CATEGORIES = [
     blurb: { en: 'Naming ceremony of a newborn', hi: 'नवजात का नामकरण' },
     goodNakshatras: pool('lightGood', 'movableGood', 'softGood', 'fixedGood', 'Punarvasu'),
     nameBased: false, requires: { name: 'none', birth: 'required', couple: false },
-    why: { en: 'Naamkaran uses the baby’s birth details (name is being decided), on a favourable star for good fortune.', hi: 'नामकरण शिशु के जन्म विवरण से देखा जाता है (नाम अभी रखना है), शुभ नक्षत्र में सौभाग्य हेतु।' },
+    why: { en: 'Naamkaran uses the baby’s birth details (name is being decided), on a favourable star for good fortune.', hi: 'नामकरण शिशु के जन्म विवरण से देखा जाता है (नाम अभी रखना है), शुभ नक्षत्र में सौभाग्य के लिए।' },
   }),
   cat({
     key: 'mundan', group: 'family', emoji: '✂️', art: 'mundan',
@@ -107,7 +107,7 @@ const MUHURAT_CATEGORIES = [
     blurb: { en: 'First hair-cutting ceremony', hi: 'पहली बार बाल उतारना' },
     goodNakshatras: ['Ashwini', 'Mrigashira', 'Punarvasu', 'Pushya', 'Hasta', 'Chitra', 'Swati', 'Jyeshtha', 'Shravana', 'Dhanishtha', 'Shatabhisha', 'Revati'],
     avoidPanchak: true, nameBased: false, requires: { name: 'none', birth: 'required', couple: false },
-    why: { en: 'Mundan on a suitable nakshatra is traditionally chosen for the child’s health.', hi: 'उपयुक्त नक्षत्र में मुंडन शिशु के स्वास्थ्य हेतु शुभ माना जाता है।' },
+    why: { en: 'Mundan on a suitable nakshatra is traditionally chosen for the child’s health.', hi: 'उपयुक्त नक्षत्र में मुंडन शिशु के स्वास्थ्य के लिए शुभ माना जाता है।' },
   }),
   cat({
     key: 'annaprashan', group: 'family', emoji: '🥣', art: 'baby',
@@ -115,7 +115,7 @@ const MUHURAT_CATEGORIES = [
     blurb: { en: 'Baby’s first solid food', hi: 'शिशु का पहला अन्न' },
     goodNakshatras: pool('lightGood', 'movableGood', 'softGood', 'fixedGood', 'Punarvasu'),
     nameBased: false, requires: { name: 'none', birth: 'required', couple: false },
-    why: { en: 'Annaprashan on a benefic star supports the child’s health and nourishment.', hi: 'शुभ नक्षत्र में अन्नप्राशन शिशु के स्वास्थ्य व पोषण हेतु शुभ है।' },
+    why: { en: 'Annaprashan on a benefic star supports the child’s health and nourishment.', hi: 'शुभ नक्षत्र में अन्नप्राशन शिशु के स्वास्थ्य और पोषण के लिए शुभ है।' },
   }),
 
   // ── Education & career ───────────────────────────────────────────────────
@@ -131,7 +131,7 @@ const MUHURAT_CATEGORIES = [
     name: { en: 'New Job Joining', hi: 'नई नौकरी' },
     blurb: { en: 'Joining a new job / office', hi: 'नई नौकरी ज्वॉइन करना' },
     goodNakshatras: pool('fixedGood', 'lightGood', 'Anuradha', 'Chitra', 'Shravana', 'Swati'),
-    why: { en: 'Joining on a steady, benefic star supports growth and stability at work.', hi: 'स्थिर शुभ नक्षत्र में ज्वॉइनिंग करियर की वृद्धि व स्थिरता में सहायक है।' },
+    why: { en: 'Joining on a steady, benefic star supports growth and stability at work.', hi: 'स्थिर शुभ नक्षत्र में ज्वॉइनिंग करियर की वृद्धि और स्थिरता में सहायक है।' },
   }),
   cat({
     key: 'vyapar', group: 'career', emoji: '🏪', art: 'shop',
@@ -147,7 +147,7 @@ const MUHURAT_CATEGORIES = [
     blurb: { en: 'New office inauguration', hi: 'नए कार्यालय का उद्घाटन' },
     goodNakshatras: pool('fixedGood', 'lightGood', 'Anuradha', 'Chitra', 'Swati', 'Dhanishtha'),
     goodVaars: [1, 3, 4, 5],
-    why: { en: 'Opening an office at a steady, benefic time supports growth and teamwork.', hi: 'स्थिर शुभ समय में ऑफिस आरंभ वृद्धि व सहयोग में सहायक है।' },
+    why: { en: 'Opening an office at a steady, benefic time supports growth and teamwork.', hi: 'स्थिर शुभ समय में ऑफिस आरंभ वृद्धि और सहयोग में सहायक है।' },
   }),
   cat({
     key: 'new-business', group: 'career', emoji: '🚀', art: 'shop',
@@ -155,14 +155,14 @@ const MUHURAT_CATEGORIES = [
     blurb: { en: 'Launch a new venture', hi: 'नया व्यवसाय आरंभ' },
     goodNakshatras: ['Ashwini', 'Pushya', 'Hasta', 'Chitra', 'Swati', 'Anuradha', 'Shravana', 'Dhanishtha', 'Uttara Phalguni', 'Uttara Ashadha', 'Uttara Bhadrapada', 'Rohini'],
     goodVaars: [1, 3, 4, 5, 0],
-    why: { en: 'A strong start-day supports steady growth, profit and reputation for a new venture.', hi: 'शुभ आरंभ-दिन नए व्यवसाय की स्थिर वृद्धि, लाभ व प्रतिष्ठा में सहायक है।' },
+    why: { en: 'A strong start-day supports steady growth, profit and reputation for a new venture.', hi: 'शुभ आरंभ-दिन नए व्यवसाय की स्थिर वृद्धि, लाभ और प्रतिष्ठा में सहायक है।' },
   }),
 
   // ── Finance & spiritual ──────────────────────────────────────────────────
   cat({
     key: 'dhan-nivesh', group: 'finance', emoji: '💰', art: 'wealth', purchase: true,
     name: { en: 'Buying Gold / Investment', hi: 'सोना खरीद / निवेश' },
-    blurb: { en: 'Gold, valuables & new investments', hi: 'सोना, मूल्यवान वस्तु व निवेश' },
+    blurb: { en: 'Gold, valuables & new investments', hi: 'सोना, मूल्यवान वस्तु और निवेश' },
     goodNakshatras: ['Ashwini', 'Rohini', 'Pushya', 'Hasta', 'Chitra', 'Swati', 'Anuradha', 'Shravana', 'Dhanishtha', 'Revati', 'Uttara Phalguni', 'Uttara Ashadha', 'Uttara Bhadrapada'],
     goodVaars: [1, 3, 4, 5, 0],
     why: { en: 'Buying or investing at a wealth-friendly time is believed to grow “akshaya” (never-decreasing) prosperity.', hi: 'धन-अनुकूल समय में खरीद/निवेश “अक्षय” समृद्धि का प्रतीक माना जाता है।' },
@@ -170,10 +170,10 @@ const MUHURAT_CATEGORIES = [
   cat({
     key: 'electronics', group: 'finance', emoji: '📱', art: 'wealth', purchase: true,
     name: { en: 'Electronics / Gadget', hi: 'इलेक्ट्रॉनिक्स / गैजेट' },
-    blurb: { en: 'Mobile, laptop, TV & devices', hi: 'मोबाइल, लैपटॉप, टीवी व उपकरण' },
+    blurb: { en: 'Mobile, laptop, TV & devices', hi: 'मोबाइल, लैपटॉप, टीवी और उपकरण' },
     goodNakshatras: ['Ashwini', 'Rohini', 'Pushya', 'Hasta', 'Chitra', 'Swati', 'Anuradha', 'Shravana', 'Dhanishtha', 'Revati', 'Uttara Phalguni', 'Uttara Ashadha'],
     goodVaars: [1, 3, 4, 5, 0],
-    why: { en: 'A favourable day (esp. Pushya/Dhanteras) for a new device is chosen for long, trouble-free use.', hi: 'नए उपकरण के लिए शुभ दिन (खासकर पुष्य/धनतेरस) लंबे व सुखद उपयोग हेतु चुना जाता है।' },
+    why: { en: 'A favourable day (esp. Pushya/Dhanteras) for a new device is chosen for long, trouble-free use.', hi: 'नए उपकरण के लिए शुभ दिन (खासकर पुष्य/धनतेरस) लंबे और सुखद उपयोग के लिए चुना जाता है।' },
   }),
   cat({
     key: 'puja', group: 'spiritual', emoji: '🪔', art: 'puja',
@@ -195,7 +195,7 @@ const MUHURAT_CATEGORIES = [
     name: { en: 'Yagya / Havan', hi: 'यज्ञ / हवन' },
     blurb: { en: 'Fire ritual, griha-shanti', hi: 'हवन, गृह-शांति' },
     goodNakshatras: pool('lightGood', 'fixedGood', 'Pushya', 'Punarvasu', 'Anuradha', 'Shravana'),
-    why: { en: 'A benefic window strengthens the sankalp and merit of the fire ritual.', hi: 'शुभ समय हवन के संकल्प व पुण्य को बल देता है।' },
+    why: { en: 'A benefic window strengthens the sankalp and merit of the fire ritual.', hi: 'शुभ समय हवन के संकल्प और पुण्य को बल देता है।' },
   }),
 ];
 

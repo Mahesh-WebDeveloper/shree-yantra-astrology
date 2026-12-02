@@ -71,7 +71,7 @@ export function DailyShlokaScreen({ navigation, route }: any) {
           <Text style={[styles.loadingText, { color: theme.textMuted }]}>{t('daily.generating', 'व्याख्या तैयार हो रही है…')}</Text>
         </View>
       )}
-      {err && <Text style={[styles.err, { color: theme.textMuted }]}>{t('daily.err', 'व्याख्या लोड नहीं हो पाई — फिर प्रयास करें।')}</Text>}
+      {err && <Text style={[styles.err, { color: theme.textMuted }]}>{t('daily.err', 'अभी इसका अर्थ नहीं खुल पाया। फिर कोशिश करें।')}</Text>}
 
       {exp && (
         <View style={{ gap: 12, marginTop: 4 }}>

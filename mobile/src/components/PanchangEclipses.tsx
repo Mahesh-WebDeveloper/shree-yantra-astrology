@@ -1,3 +1,4 @@
+import { panchangCityInHindi } from '../i18n/homeCopy';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -80,7 +81,7 @@ export function PanchangEclipses({ place, coords, ready }: { place: string; coor
 
   const label = (type: EclipseEvent['type']) => type === 'solar'
     ? (hi ? 'सूर्य ग्रहण' : 'Solar eclipse') : (hi ? 'चंद्र ग्रहण' : 'Lunar eclipse');
-  const cityLabel = place || (hi ? 'मौजूदा लोकेशन' : 'Current location');
+  const cityLabel = (hi && place ? panchangCityInHindi(place) : place) || (hi ? 'आपकी मौजूदा जगह' : 'Current location');
   const inCity = hi ? (place ? `${place} में` : 'आपकी लोकेशन पर') : (place ? `in ${place}` : 'at your location');
   const fromCity = place ? `${place} से` : 'आपकी लोकेशन से';
   const visibility = (event: EclipseEvent) => {

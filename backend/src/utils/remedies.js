@@ -201,7 +201,7 @@ const DOSHA_REMEDIES = {
       { title: 'Worship Lord Hanuman and recite the Hanuman Chalisa daily, especially on Tuesdays',
         titleHi: 'प्रतिदिन, विशेषकर मंगलवार को, श्री हनुमान की पूजा करें और हनुमान चालीसा का पाठ करें' },
       { title: 'Observe a fast (vrat) on Tuesdays and offer red flowers, red cloth and sindoor to Hanuman',
-        titleHi: 'मंगलवार का व्रत रखें और हनुमान जी को लाल पुष्प, लाल वस्त्र व सिंदूर अर्पित करें' },
+        titleHi: 'मंगलवार का व्रत रखें और हनुमान जी को लाल पुष्प, लाल वस्त्र और सिंदूर अर्पित करें' },
       { title: 'Recite the Sundarkand path on Tuesday/Saturday evenings',
         titleHi: 'मंगलवार/शनिवार की संध्या को सुंदरकांड का पाठ करें' },
       { title: 'Donate red masoor (red lentils), copper, jaggery and red cloth on Tuesdays',
@@ -247,7 +247,7 @@ const DOSHA_REMEDIES = {
       { title: 'Donate black sesame (til), mustard oil, iron and black cloth on Saturdays',
         titleHi: 'शनिवार को काले तिल, सरसों का तेल, लोहा और काला वस्त्र दान करें' },
       { title: 'Feed crows, dogs and the needy; light a mustard-oil lamp under a Peepal tree',
-        titleHi: 'कौवों, कुत्तों व जरूरतमंदों को भोजन कराएं; पीपल के नीचे सरसों के तेल का दीपक जलाएं' }
+        titleHi: 'कौवों, कुत्तों और जरूरतमंदों को भोजन कराएं; पीपल के नीचे सरसों के तेल का दीपक जलाएं' }
     ]
   }
 };

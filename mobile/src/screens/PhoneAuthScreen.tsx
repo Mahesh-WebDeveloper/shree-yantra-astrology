@@ -53,11 +53,11 @@ const COPY = {
     resend: 'Resend OTP', resendIn: 'Resend OTP in',
   },
   hi: {
-    change: 'नंबर बदलें', otpInput: 'OTP कोड',
+    change: 'नंबर बदलें', otpInput: 'OTP',
     invalidNumber: 'सही 10 अंकों का भारतीय मोबाइल नंबर डालें।',
     sendFailed: 'OTP नहीं भेज पाए। थोड़ी देर में फिर कोशिश करें।',
     wrongCode: 'यह OTP सही नहीं है। SMS देखकर दोबारा डालें।',
-    expired: 'इस OTP की समय-सीमा खत्म हो गई है। नया OTP मँगाएँ।',
+    expired: 'यह OTP अब काम नहीं करेगा। नया OTP मँगाएँ।',
     verifyFailed: 'OTP की पुष्टि नहीं हो सकी। फिर कोशिश करें।',
     googleFailed: 'Google से लॉगिन पूरा नहीं हुआ। फिर कोशिश करें या मोबाइल नंबर इस्तेमाल करें।',
     resend: 'OTP दोबारा मँगाएँ', resendIn: 'दोबारा OTP मँगाने में',

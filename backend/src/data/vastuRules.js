@@ -173,7 +173,7 @@ const ROOM_TYPES = {
   studyRoom: {
     order: 8,
     weight: 7,
-    label: { en: 'Study room', hi: 'अध्ययन कक्ष' },
+    label: { en: 'Study room', hi: 'पढ़ाई का कमरा' },
     ideal: ['NE', 'E', 'N'],
     ok: ['W'],
     avoid: ['S', 'SW'],
@@ -181,7 +181,7 @@ const ROOM_TYPES = {
     confidence: 'moderate-traditional',
     why: {
       en: 'Study areas are traditionally placed in lighter zones with clarity and morning light.',
-      hi: 'अध्ययन क्षेत्र को परंपरा में हल्के, स्पष्ट और सुबह के प्रकाश वाले क्षेत्रों में रखना अच्छा माना जाता है।',
+      hi: 'पढ़ने की जगह को परंपरा में हल्के, स्पष्ट और सुबह के प्रकाश वाले क्षेत्रों में रखना अच्छा माना जाता है।',
     },
     remedy: {
       en: 'Face East or North while studying where possible and keep the desk clean.',
@@ -276,7 +276,7 @@ const LEARN_TOPICS = [
     title: { en: 'Directions and elements', hi: 'दिशाएं और तत्व' },
     body: {
       en: 'Every direction is treated as having a different quality. For example, South-East is linked with fire, North-East with purity, and South-West with weight and stability.',
-      hi: 'हर दिशा की अलग गुणवत्ता मानी जाती है। जैसे दक्षिण-पूर्व अग्नि से, ईशान पवित्रता से और नैऋत्य भार व स्थिरता से जोड़ा जाता है।',
+      hi: 'हर दिशा की अलग गुणवत्ता मानी जाती है। जैसे दक्षिण-पूर्व अग्नि से, ईशान पवित्रता से और नैऋत्य भार और स्थिरता से जोड़ा जाता है।',
     },
   },
   {

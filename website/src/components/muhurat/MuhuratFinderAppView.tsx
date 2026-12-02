@@ -13,7 +13,7 @@ import { useBirthProfile } from '@/hooks/useBirthProfile'
 import { useLang } from '@/i18n/LangProvider'
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const MON_HI = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस']
+const MON_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
 
 type PeriodSel = 'r3' | 'r6' | 'year' | number
 
@@ -349,7 +349,7 @@ export function MuhuratFinderAppView({ categoryKey }: { categoryKey: string }) {
             </p>
             {req.name !== 'none' ?
               <>
-                <SyField label={hi ? 'नाम (चंद्रबल हेतु)' : 'Name (for Chandrabal)'}>
+                <SyField label={hi ? 'नाम (चंद्रबल के लिए)' : 'Name (for Chandrabal)'}>
                   <SyInput value={name} onChange={(e) => setName(e.target.value)} />
                 </SyField>
                 {name.trim() ?

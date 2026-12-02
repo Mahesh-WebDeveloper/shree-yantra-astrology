@@ -52,7 +52,7 @@ const adminLoginLimiter = rateLimit({
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many login attempts. Please try again after a few minutes. · बहुत अधिक प्रयास — कृपया कुछ मिनट बाद पुनः प्रयास करें।' },
+  message: { error: 'Too many login attempts. Please try again after a few minutes. · बहुत अधिक प्रयास — कृपया कुछ मिनट बाद फिर कोशिश करें।' },
 });
 
 // stricter limiter for the paid AI / astrology generation endpoints (cost-abuse / billing-DoS guard)

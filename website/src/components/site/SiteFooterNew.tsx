@@ -17,7 +17,7 @@ const COLUMNS: Col[] = [
     ],
   },
   {
-    head: { hi: 'धार्मिक पुस्तकालय', en: 'Spiritual Library' },
+    head: { hi: 'भक्ति संग्रह', en: 'Spiritual Library' },
     links: [
       { label: { hi: 'भगवद्गीता', en: 'Bhagavad Gita' }, hash: '#library' },
       { label: { hi: 'रामायण · रामचरितमानस', en: 'Ramayan · Ramcharitmanas' }, hash: '#library' },
@@ -103,7 +103,7 @@ export function SiteFooterNew() {
 
             <p className="sy-body mt-5" style={{ maxWidth: '34ch' }}>
               {t(
-                'श्री यंत्र एक आधुनिक वैदिक ज्योतिष ऐप है, जिसमें व्यक्तिगत कुंडली, शहर के अनुसार पंचांग, सरल ज्योतिषीय व्याख्या और सुव्यवस्थित धार्मिक पुस्तकालय उपलब्ध हैं।',
+                'श्री यंत्र एक आधुनिक वैदिक ज्योतिष ऐप है, जिसमें व्यक्तिगत कुंडली, शहर के अनुसार पंचांग, सरल ज्योतिषीय व्याख्या और भक्ति संग्रह उपलब्ध हैं।',
                 'Shree Yantra is a modern Vedic astrology app with personalised Kundli, location-based Panchang, clear astrological explanations and an organised spiritual library.',
               )}
             </p>

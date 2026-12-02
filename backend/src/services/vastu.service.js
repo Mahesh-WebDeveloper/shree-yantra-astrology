@@ -298,7 +298,7 @@ function generateSuggestedPlan(input, rooms = {}) {
   const entranceDir = ['N', 'NE', 'E', 'NW'].includes(facing) ? facing : (facing === 'W' ? 'NW' : 'E');
   const planRooms = [
     roomPlan('toilet', 'NW'),
-    roomPlan('studyRoom', 'N', { label: requirements.includeStudy ? ROOM_TYPES.studyRoom.label : bi('Study / kids', 'अध्ययन / बच्चे') }),
+    roomPlan('studyRoom', 'N', { label: requirements.includeStudy ? ROOM_TYPES.studyRoom.label : bi('Study / kids', 'पढ़ाई / बच्चे') }),
     roomPlan(requirements.includePujaRoom ? 'pujaRoom' : 'livingRoom', 'NE'),
     roomPlan('bedroom', 'W'),
     roomPlan('center', 'CENTER'),
@@ -379,7 +379,7 @@ function buildAnalysis(input = {}) {
       auditedRooms: Object.keys(rooms).length,
       note: bi(
         'Scores are deterministic from the app rule database. Vastu outcomes are traditional guidance, not a scientific guarantee.',
-        'स्कोर ऐप के नियम-डेटाबेस से निश्चित रूप से निकाला गया है। वास्तु परिणाम पारंपरिक मार्गदर्शन हैं, वैज्ञानिक गारंटी नहीं।'
+        'स्कोर ऐप के तय नियमों से निकाला गया है। वास्तु परिणाम पारंपरिक मार्गदर्शन हैं, वैज्ञानिक गारंटी नहीं।'
       ),
     },
     findings: audit.findings.sort((a, b) => ROOM_TYPES[a.roomType].order - ROOM_TYPES[b.roomType].order),

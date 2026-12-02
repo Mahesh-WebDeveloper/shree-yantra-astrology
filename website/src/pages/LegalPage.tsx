@@ -45,7 +45,7 @@ export function LegalPage() {
           </Link>
         </div>
         <Link className="mt-4 inline-block text-[var(--sy-accent)] underline" to="/delete-account">
-          {hi ? 'खाता और डेटा हटाने का अनुरोध' : 'Request account and data deletion'}
+          {hi ? 'खाता और जानकारी हटाने का अनुरोध' : 'Request account and data deletion'}
         </Link>
         <p className="mt-4 text-xs text-[var(--sy-text-muted)]">{hi ? LEGAL_UPDATED.hi : LEGAL_UPDATED.en}</p>
         <div className="mt-8 space-y-8">

@@ -171,7 +171,7 @@ export function BabyNamesScreen({ navigation }: any) {
       setData(r);
       trackSearch('baby_names', `${gender.toLowerCase()} ${mode}:${q.trim()}`);
       scrollToResults();
-    } catch (e: any) { hError(); dialog(hi ? 'त्रुटि' : 'Error', hi ? 'अभी नाम नहीं मिल पाए। कृपया फिर प्रयास करें।' : (e?.message || 'Try again')); }
+    } catch (e: any) { hError(); dialog(hi ? 'त्रुटि' : 'Error', hi ? 'अभी नाम नहीं मिल पाए। फिर से कोशिश करें।' : (e?.message || 'Try again')); }
     finally { setBusy(false); }
   };
 
@@ -530,7 +530,7 @@ function NameDetail({ n, hi, theme, saved, onSave, onClose }: any) {
       </View>
       {!!num && (
         <View style={[styles.dBlock, { borderColor: theme.gold2 + '55', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.06)' : 'rgba(244,195,74,0.08)' }]}>
-          <Text style={[styles.dBlockH, { color: theme.gold1 }]}>{hi ? 'अंकशास्त्र व शुभता' : 'Numerology & Luck'}</Text>
+          <Text style={[styles.dBlockH, { color: theme.gold1 }]}>{hi ? 'अंकशास्त्र और शुभता' : 'Numerology & Luck'}</Text>
           {row(hi ? 'नामांक का प्रभाव' : 'Name number meaning', n.numerologyNote)}
           <View style={styles.luckGrid}>
             <Luck k={hi ? 'अंक' : 'Number'} v={String(num.luckyNumber)} theme={theme} />

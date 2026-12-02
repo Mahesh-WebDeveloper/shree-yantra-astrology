@@ -13,7 +13,7 @@ export function RigvedaPage() {
   return (
     <FeaturePageShell route="/library" titleEn="Rigveda" titleHi="ऋग्वेद">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <div className="mb-6 text-center">
         <p className="font-deva text-2xl">ॐ</p>
@@ -21,7 +21,7 @@ export function RigvedaPage() {
           {hi ? 'ऋग्वेद' : 'Rigveda'}
         </h2>
         <p className="mt-2 text-sm text-[var(--sy-text-muted)]">
-          {hi ? 'संस्कृत व अंग्रेज़ी · 10 मंडल' : 'Sanskrit & English · 10 Mandala'}
+          {hi ? 'संस्कृत और अंग्रेज़ी · 10 मंडल' : 'Sanskrit & English · 10 Mandala'}
         </p>
       </div>
       {q.isLoading ? <Skeleton className="h-40 rounded-2xl" /> : null}

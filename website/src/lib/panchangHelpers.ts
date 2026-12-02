@@ -2,11 +2,11 @@ import type { PanchangObservance, PanchangPeriod, PanchangResponse } from '@/lib
 import { angaEndLabel } from '@/lib/location'
 
 export const PERIOD_GUIDE: Record<string, { en: string; hi: string; bad?: boolean }> = {
-  'Rahu Kaal': { bad: true, en: 'Avoid new beginnings, travel, marriage, housewarming & important work.', hi: 'नया कार्य, यात्रा, विवाह, गृह-प्रवेश व महत्वपूर्ण काम न करें।' },
+  'Rahu Kaal': { bad: true, en: 'Avoid new beginnings, travel, marriage, housewarming & important work.', hi: 'नया कार्य, यात्रा, विवाह, गृह-प्रवेश और महत्वपूर्ण काम न करें।' },
   Yamaganda: { bad: true, en: 'Avoid auspicious work — ventures begun now tend to fail.', hi: 'शुभ कार्य न करें — इस समय शुरू किए काम असफल होते हैं।' },
-  'Gulika Kaal': { bad: true, en: 'Avoid loans & funerals; buying property is considered favourable.', hi: 'ऋण व अंत्येष्टि से बचें; संपत्ति/घर खरीदना शुभ माना जाता है।' },
+  'Gulika Kaal': { bad: true, en: 'Avoid loans & funerals; buying property is considered favourable.', hi: 'ऋण और अंत्येष्टि से बचें; संपत्ति/घर खरीदना शुभ माना जाता है।' },
   'Abhijit Muhurat': { en: 'Most auspicious window — good for ANY work (except on Wednesday).', hi: 'सबसे शुभ समय — किसी भी कार्य के लिए श्रेष्ठ (बुधवार को छोड़कर)।' },
-  'Brahma Muhurat': { en: 'Best for meditation, yoga, prayer, study & spiritual practice.', hi: 'ध्यान, योग, पूजा, अध्ययन व साधना के लिए उत्तम।' },
+  'Brahma Muhurat': { en: 'Best for meditation, yoga, prayer, study & spiritual practice.', hi: 'ध्यान, योग, पूजा, पढ़ाई और साधना के लिए उत्तम।' },
 }
 
 export const PANCHAK_AVOID_EN = [

@@ -46,13 +46,37 @@ export async function resolveUserLocation(): Promise<{
 export function greetingForHour(h: number, hi: boolean): string {
   if (h < 5) return hi ? 'शुभ रात्रि' : 'Good night'
   if (h < 12) return hi ? 'सुप्रभात' : 'Good morning'
-  if (h < 17) return hi ? 'शुभ अपराह्न' : 'Good afternoon'
+  if (h < 17) return hi ? 'नमस्ते' : 'Good afternoon'
   if (h < 21) return hi ? 'शुभ संध्या' : 'Good evening'
   return hi ? 'शुभ रात्रि' : 'Good night'
 }
 
 const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const MON_HI = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस']
+const MON_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
+
+const citiesInHindi = new Map([
+  ['your location', 'आपकी जगह'], ['jodhpur', 'जोधपुर'], ['jaipur', 'जयपुर'], ['udaipur', 'उदयपुर'],
+  ['ajmer', 'अजमेर'], ['bikaner', 'बीकानेर'], ['kota', 'कोटा'],
+  ['alwar', 'अलवर'], ['jaisalmer', 'जैसलमेर'], ['pali', 'पाली'],
+  ['delhi', 'दिल्ली'], ['new delhi', 'नई दिल्ली'], ['noida', 'नोएडा'],
+  ['gurgaon', 'गुरुग्राम'], ['gurugram', 'गुरुग्राम'], ['faridabad', 'फ़रीदाबाद'],
+  ['mumbai', 'मुंबई'], ['navi mumbai', 'नवी मुंबई'], ['pune', 'पुणे'],
+  ['ahmedabad', 'अहमदाबाद'], ['surat', 'सूरत'], ['vadodara', 'वडोदरा'],
+  ['rajkot', 'राजकोट'], ['indore', 'इंदौर'], ['bhopal', 'भोपाल'],
+  ['lucknow', 'लखनऊ'], ['kanpur', 'कानपुर'], ['agra', 'आगरा'],
+  ['varanasi', 'वाराणसी'], ['prayagraj', 'प्रयागराज'], ['meerut', 'मेरठ'],
+  ['chandigarh', 'चंडीगढ़'], ['amritsar', 'अमृतसर'], ['ludhiana', 'लुधियाना'],
+  ['dehradun', 'देहरादून'], ['haridwar', 'हरिद्वार'], ['shimla', 'शिमला'],
+  ['patna', 'पटना'], ['ranchi', 'राँची'], ['raipur', 'रायपुर'],
+  ['kolkata', 'कोलकाता'], ['bhubaneswar', 'भुवनेश्वर'], ['guwahati', 'गुवाहाटी'],
+  ['bengaluru', 'बेंगलुरु'], ['bangalore', 'बेंगलुरु'], ['hyderabad', 'हैदराबाद'],
+  ['chennai', 'चेन्नई'], ['kochi', 'कोच्चि'], ['thiruvananthapuram', 'तिरुवनंतपुरम'],
+]);
+
+export function panchangCityInHindi(place: string): string {
+  const city = place.split(',')[0].trim();
+  return citiesInHindi.get(city.toLowerCase()) || city;
+}
 
 export function todayLabel(hi: boolean): string {
   const d = new Date()

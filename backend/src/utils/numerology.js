@@ -36,14 +36,14 @@ const CHALDEAN = {
 // Root-number (1..9) → ruling planet + lucky attributes (Cheiro, standard).
 // en + hi labels so the app can show either language.
 const NUMBER_INFO = {
-  1: { planet: 'Sun',     planetHi: 'सूर्य',    color: 'Gold / Orange',   colorHi: 'सुनहरा / नारंगी', stone: 'Ruby',          stoneHi: 'माणिक',       metal: 'Gold',   metalHi: 'सोना',    day: 'Sunday',    dayHi: 'रविवार',   supporting: [2, 4, 7] },
-  2: { planet: 'Moon',    planetHi: 'चंद्र',    color: 'White / Cream',   colorHi: 'सफ़ेद / क्रीम',   stone: 'Pearl',         stoneHi: 'मोती',        metal: 'Silver', metalHi: 'चाँदी',   day: 'Monday',    dayHi: 'सोमवार',   supporting: [1, 7] },
+  1: { planet: 'Sun',     planetHi: 'सूर्य',    color: 'Gold / Orange',   colorHi: 'सुनहरा', stone: 'Ruby',          stoneHi: 'माणिक',       metal: 'Gold',   metalHi: 'सोना',    day: 'Sunday',    dayHi: 'रविवार',   supporting: [2, 4, 7] },
+  2: { planet: 'Moon',    planetHi: 'चंद्र',    color: 'White / Cream',   colorHi: 'क्रीम',   stone: 'Pearl',         stoneHi: 'मोती',        metal: 'Silver', metalHi: 'चाँदी',   day: 'Monday',    dayHi: 'सोमवार',   supporting: [1, 7] },
   3: { planet: 'Jupiter', planetHi: 'गुरु',     color: 'Yellow',          colorHi: 'पीला',           stone: 'Yellow Sapphire', stoneHi: 'पुखराज',   metal: 'Gold',   metalHi: 'सोना',    day: 'Thursday',  dayHi: 'गुरुवार',  supporting: [6, 9] },
-  4: { planet: 'Rahu',    planetHi: 'राहु',     color: 'Grey / Blue',     colorHi: 'धूसर / नीला',    stone: 'Hessonite (Gomed)', stoneHi: 'गोमेद',  metal: 'Mixed',  metalHi: 'मिश्र',   day: 'Saturday',  dayHi: 'शनिवार',   supporting: [1, 8] },
+  4: { planet: 'Rahu',    planetHi: 'राहु',     color: 'Grey / Blue',     colorHi: 'हल्का नीला',    stone: 'Hessonite (Gomed)', stoneHi: 'गोमेद',  metal: 'Mixed',  metalHi: 'मिश्र',   day: 'Saturday',  dayHi: 'शनिवार',   supporting: [1, 8] },
   5: { planet: 'Mercury', planetHi: 'बुध',      color: 'Green',           colorHi: 'हरा',            stone: 'Emerald',       stoneHi: 'पन्ना',       metal: 'Bronze', metalHi: 'काँसा',   day: 'Wednesday', dayHi: 'बुधवार',   supporting: [6, 9] },
-  6: { planet: 'Venus',   planetHi: 'शुक्र',    color: 'White / Pink',    colorHi: 'सफ़ेद / गुलाबी',  stone: 'Diamond',       stoneHi: 'हीरा',        metal: 'Silver', metalHi: 'चाँदी',   day: 'Friday',    dayHi: 'शुक्रवार', supporting: [3, 5, 9] },
-  7: { planet: 'Ketu',    planetHi: 'केतु',     color: 'White / Sea-green', colorHi: 'सफ़ेद / समुद्री हरा', stone: "Cat's Eye",   stoneHi: 'लहसुनिया',   metal: 'Silver', metalHi: 'चाँदी',   day: 'Monday',    dayHi: 'सोमवार',   supporting: [1, 2] },
-  8: { planet: 'Saturn',  planetHi: 'शनि',      color: 'Black / Dark Blue', colorHi: 'काला / गहरा नीला', stone: 'Blue Sapphire', stoneHi: 'नीलम',     metal: 'Iron',   metalHi: 'लोहा',    day: 'Saturday',  dayHi: 'शनिवार',   supporting: [4, 1] },
+  6: { planet: 'Venus',   planetHi: 'शुक्र',    color: 'White / Pink',    colorHi: 'गुलाबी',  stone: 'Diamond',       stoneHi: 'हीरा',        metal: 'Silver', metalHi: 'चाँदी',   day: 'Friday',    dayHi: 'शुक्रवार', supporting: [3, 5, 9] },
+  7: { planet: 'Ketu',    planetHi: 'केतु',     color: 'White / Sea-green', colorHi: 'सफ़ेद', stone: "Cat's Eye",   stoneHi: 'लहसुनिया',   metal: 'Silver', metalHi: 'चाँदी',   day: 'Monday',    dayHi: 'सोमवार',   supporting: [1, 2] },
+  8: { planet: 'Saturn',  planetHi: 'शनि',      color: 'Black / Dark Blue', colorHi: 'हल्का नीला', stone: 'Blue Sapphire', stoneHi: 'नीलम',     metal: 'Iron',   metalHi: 'लोहा',    day: 'Saturday',  dayHi: 'शनिवार',   supporting: [4, 1] },
   9: { planet: 'Mars',    planetHi: 'मंगल',     color: 'Red',             colorHi: 'लाल',            stone: 'Red Coral',     stoneHi: 'मूँगा',       metal: 'Copper', metalHi: 'ताँबा',   day: 'Tuesday',   dayHi: 'मंगलवार',  supporting: [3, 6] },
 };
 

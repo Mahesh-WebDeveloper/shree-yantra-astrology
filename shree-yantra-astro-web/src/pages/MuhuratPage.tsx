@@ -17,7 +17,7 @@ export function MuhuratPage() {
           </GradientText>
           <p className="mt-2 text-sm text-[var(--sy-text-soft)]">
             {hi ?
-              'किसी भी शुभ कार्य के लिए सबसे अच्छा दिन व समय — ऐप जैसी श्रेणी चुनकर खोजें।'
+              'किसी भी शुभ कार्य के लिए सबसे अच्छा दिन और समय — ऐप जैसी श्रेणी चुनकर खोजें।'
             : 'Best day & time for any auspicious work — pick a category like the app.'}
           </p>
         </header>

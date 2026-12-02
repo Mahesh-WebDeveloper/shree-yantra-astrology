@@ -9,7 +9,7 @@ type NavItem = { id: string; hi: string; en: string }
 const NAV_ITEMS: NavItem[] = [
   { id: 'features', hi: 'ऐप की विशेषताएँ', en: 'App features' },
   { id: 'accuracy', hi: 'गणना का आधार', en: 'Methodology' },
-  { id: 'library', hi: 'धार्मिक पुस्तकालय', en: 'Library' },
+  { id: 'library', hi: 'भक्ति संग्रह', en: 'Library' },
   { id: 'faq', hi: 'सामान्य प्रश्न', en: 'FAQ' },
 ]
 

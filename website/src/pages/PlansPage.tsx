@@ -9,9 +9,9 @@ import { useAuth } from '@/context/AuthProvider'
 import { useLang } from '@/i18n/LangProvider'
 
 const PERKS = [
-  { en: 'Personal rashifal & AI guidance', hi: 'व्यक्तिगत राशिफल व AI मार्गदर्शन' },
+  { en: 'Personal rashifal & AI guidance', hi: 'व्यक्तिगत राशिफल और AI मार्गदर्शन' },
   { en: 'Kundli, gochar, remedies, muhurat', hi: 'कुंडली, गोचर, उपाय, मुहूर्त' },
-  { en: 'Brihat report & life timeline', hi: 'बृहत रिपोर्ट व दशा समयरेखा' },
+  { en: 'Brihat report & life timeline', hi: 'बृहत रिपोर्ट और दशा समयरेखा' },
   { en: 'Premium support', hi: 'प्रीमियम सहायता' },
 ]
 
@@ -30,7 +30,7 @@ export function PlansPage() {
         </h2>
         <p className="mt-2 text-sm text-[var(--sy-text-soft)]">
           {hi
-            ? 'ऐप जैसे प्लान — भुगतान व सक्रियण मोबाइल ऐप में पूरा होता है।'
+            ? 'ऐप जैसे प्लान — भुगतान और सक्रियण मोबाइल ऐप में पूरा होता है।'
             : 'Same plans as the app — complete payment & activation in the mobile app.'}
         </p>
         {premium ? (

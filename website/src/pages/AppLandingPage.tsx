@@ -18,7 +18,7 @@ export function AppLandingPage() {
           </h1>
           <p className="mt-4 text-[16px] leading-relaxed text-[var(--sy-text-soft)]">
             {hi
-              ? 'Android के लिए एक आधुनिक वैदिक ज्योतिष ऐप — कुंडली, राशिफल, पंचांग, मुहूर्त, कुंडली मिलान, अंकशास्त्र, वास्तु और दिव्य पुस्तकालय एक ही अनुभव में।'
+              ? 'Android के लिए एक आधुनिक वैदिक ज्योतिष ऐप — कुंडली, राशिफल, पंचांग, मुहूर्त, कुंडली मिलान, अंकशास्त्र, वास्तु और भक्ति संग्रह एक ही अनुभव में।'
               : 'A modern Vedic astrology app for Android — Kundli, Rashifal, Panchang, Muhurat, Kundli Milan, numerology, Vastu and a sacred library in one experience.'}
           </p>
 

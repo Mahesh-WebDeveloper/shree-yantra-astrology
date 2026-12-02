@@ -152,7 +152,7 @@ const WORDS = {
   },
   "dobRequired": {
     "en": "Add your date of birth in your profile to use palm reading.",
-    "hi": "हस्तरेखा देखने के लिए अपनी प्रोफ़ाइल में जन्मतिथि दर्ज करें।"
+    "hi": "हस्तरेखा देखने के लिए अपनी प्रोफ़ाइल में जन्म की तारीख भरें।"
   },
   "adultsOnly": {
     "en": "Palm reading is available from age 18.",

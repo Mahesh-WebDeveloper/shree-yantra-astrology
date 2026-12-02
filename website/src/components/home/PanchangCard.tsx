@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import type { PanchangResponse } from '@/lib/api'
-import { angaEndLabel } from '@/lib/location'
+import { angaEndLabel, panchangCityInHindi } from '@/lib/location'
 import { useLang } from '@/i18n/LangProvider'
 import { Panel } from '@/components/ui/Panel'
 import { SectionHeading } from '@/components/ui/SectionHeading'
@@ -24,6 +24,7 @@ export function PanchangCard({
   city?: string
 }) {
   const { hi } = useLang()
+  const place = data?.location || city
   const ref = useGsapReveal<HTMLElement>()
 
   return (
@@ -31,7 +32,7 @@ export function PanchangCard({
       <SectionHeading
         eyebrow={hi ? 'पंचांग' : 'Panchang'}
         title={hi ? 'आज की तिथि और समय' : 'Today’s sacred calendar'}
-        subtitle={data?.location || city}
+        subtitle={hi && place ? panchangCityInHindi(place) : place}
       />
       <Panel
         className="home-color-card flex flex-1 flex-col"

@@ -505,10 +505,10 @@ export function LibraryScreen({ navigation, route }: any) {
           start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
           <View style={styles.heroCopy}>
             <Text accessibilityRole="header" style={[styles.heroTitle, hi && styles.hindi, { color: palette.ink }]}>
-              {lib.t('heading', hi ? 'दिव्य पुस्तकालय' : 'Divine Library')}
+              {lib.t('heading', hi ? 'भक्ति संग्रह' : 'Divine Library')}
             </Text>
             <Text style={[styles.heroSub, { color: palette.dim }]}>
-              {lib.t('subtitle', hi ? 'मंत्र, शास्त्र व वैदिक ज्ञान' : 'Mantras, Scriptures & Vedic Wisdom')}
+              {lib.t('subtitle', hi ? 'मंत्र, शास्त्र और वैदिक ज्ञान' : 'Mantras, Scriptures & Vedic Wisdom')}
             </Text>
             <View style={[styles.heroRule, { backgroundColor: palette.gold }]} />
           </View>
@@ -531,7 +531,7 @@ export function LibraryScreen({ navigation, route }: any) {
           <TextInput
             value={query}
             onChangeText={(value) => { setQuery(value); setSearchLimit(12); }}
-            accessibilityLabel={hi ? 'पुस्तकालय खोजें' : 'Search library'}
+            accessibilityLabel={hi ? 'भक्ति संग्रह में खोजें' : 'Search library'}
             placeholder={hi ? 'मंत्र, ग्रंथ, आरती खोजें…' : 'Search mantras, scriptures, aarti…'}
             placeholderTextColor={palette.dim}
             style={[styles.searchInput, { color: palette.ink }]}
@@ -608,7 +608,7 @@ export function LibraryScreen({ navigation, route }: any) {
       {/* ── SAVED (only when the Saved filter is active) ── */}
       {filter === 'saved' && (
         <LibCard theme={theme}>
-          <SectionHead label={hi ? 'मेरा पुस्तकालय' : 'MY LIBRARY'} theme={theme} count={savedEntries.length} />
+          <SectionHead label={hi ? 'मेरे ग्रंथ' : 'MY LIBRARY'} theme={theme} count={savedEntries.length} />
           {savedEntries.length === 0 ? (
             <View style={styles.empty}>
               <View style={[styles.emptyIc, { borderColor: theme.cardBorder }]}>

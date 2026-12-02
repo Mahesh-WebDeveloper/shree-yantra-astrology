@@ -18,7 +18,7 @@ export function AboutPage() {
         <div className="mt-6 space-y-6 text-[15px] leading-relaxed text-[var(--sy-text-soft)]">
           <p>
             {hi
-              ? 'श्री यंत्र एस्ट्रोलॉजी एक वैदिक ज्योतिष और आध्यात्मिक सामग्री ऐप है — कुंडली, पंचांग, राशिफल, मुहूर्त और दिव्य पुस्तकालय को हिंदी और अंग्रेजी में सुलभ बनाने के लिए।'
+              ? 'श्री यंत्र एस्ट्रोलॉजी एक वैदिक ज्योतिष और आध्यात्मिक सामग्री ऐप है — कुंडली, पंचांग, राशिफल, मुहूर्त और भक्ति संग्रह को हिंदी और अंग्रेजी में सुलभ बनाने के लिए।'
               : 'Shree Yantra Astrology is a Vedic astrology and spiritual-content app — built to make Kundli, Panchang, Rashifal, Muhurat and a sacred library accessible in Hindi and English.'}
           </p>
           <section>

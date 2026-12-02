@@ -21,7 +21,7 @@ export function VedaPage() {
   return (
     <FeaturePageShell route="/library">
       <Link to="/vedas" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'वेद व पुराण' : 'Vedas & Puranas'}
+        ← {hi ? 'वेद और पुराण' : 'Vedas & Puranas'}
       </Link>
       <div className="mb-6 text-center">
         <h2 className="font-display text-xl font-semibold text-[var(--sy-accent)]">{L(cfg.title)}</h2>

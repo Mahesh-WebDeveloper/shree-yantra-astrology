@@ -181,7 +181,7 @@ const GROUPS: Group[] = [
         },
       },
       {
-        hi: 'व्रत व त्योहार',
+        hi: 'व्रत और त्योहार',
         en: 'Vrat & festivals',
         what: {
           hi: 'वर्षभर के व्रत-त्योहार की तिथि, पूजा विधि और धार्मिक महत्व',
@@ -217,7 +217,7 @@ const GROUPS: Group[] = [
         hi: 'ज्योतिषी से प्रश्न',
         en: 'Ask the Jyotishi',
         what: {
-          hi: 'कुंडली, दशा और वर्तमान गोचर को ध्यान में रखकर प्रश्नों के उत्तर',
+          hi: 'कुंडली, दशा और ग्रहों की मौजूदा चाल को ध्यान में रखकर प्रश्नों के उत्तर',
           en: 'Answers that consider your chart, dasha and current transits',
         },
       },
@@ -304,7 +304,7 @@ const GROUPS: Group[] = [
         stat: { hi: 'संग्रह', en: 'Collection' },
       },
       {
-        hi: 'वेद व उपनिषद्',
+        hi: 'वेद और उपनिषद्',
         en: 'Vedas & Upanishads',
         what: { hi: 'सूक्त और खंड, मूल पाठ के साथ', en: 'Suktas and sections, with the source text' },
         stat: { hi: 'मूल पाठ', en: 'Source text' },
@@ -370,7 +370,7 @@ const GROUPS: Group[] = [
         what: { hi: 'आने वाले व्रत और त्योहार की समय पर सूचना', en: 'Timely reminders for upcoming vrat and festivals' },
       },
       {
-        hi: 'सहेजा हुआ पुस्तकालय',
+        hi: 'सहेजे गए ग्रंथ',
         en: 'Saved library',
         what: { hi: 'पढ़ने और सुनने की प्रगति आपके खाते में सुरक्षित', en: 'Your reading and listening progress stays saved' },
       },
@@ -425,7 +425,7 @@ export function ServicesUniverse() {
           </h2>
           <p className="sy-lead syu__lead">
             {hi
-              ? 'जन्म कुंडली, पंचांग, चौघड़िया, शुभ मुहूर्त, राशिफल, कुंडली मिलान, वास्तु, अंक ज्योतिष और धार्मिक पुस्तकालय — सभी प्रमुख सुविधाएँ एक ही ऐप में।'
+              ? 'जन्म कुंडली, पंचांग, चौघड़िया, शुभ मुहूर्त, राशिफल, कुंडली मिलान, वास्तु, अंक ज्योतिष और भक्ति संग्रह — सभी प्रमुख सुविधाएँ एक ही ऐप में।'
               : 'Kundli, Panchang, Choghadiya, Muhurat, Rashifal, Kundli Milan, Vastu, Numerology and a spiritual library, all within one app.'}
           </p>
         </header>

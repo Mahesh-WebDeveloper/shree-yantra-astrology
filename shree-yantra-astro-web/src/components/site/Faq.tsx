@@ -19,7 +19,7 @@ const ITEMS: Item[] = [
     id: 'who',
     q: { hi: 'ज्योतिषी सुविधा उत्तर कैसे तैयार करती है?', en: 'How does the Jyotishi feature prepare an answer?' },
     a: {
-      hi: 'यह एआई-सहायित सुविधा आपकी सहेजी हुई जन्म जानकारी, कुंडली, दशा और वर्तमान गोचर के आधार पर उत्तर तैयार करती है। इसका उद्देश्य जटिल ज्योतिषीय जानकारी को सरल भाषा में समझाना है। इसे निश्चित भविष्यवाणी या चिकित्सकीय, कानूनी अथवा वित्तीय सलाह न मानें।',
+      hi: 'यह एआई-सहायित सुविधा आपकी सहेजी हुई जन्म जानकारी, कुंडली, दशा और ग्रहों की मौजूदा चाल के आधार पर उत्तर तैयार करती है। इसका उद्देश्य जटिल ज्योतिषीय जानकारी को सरल भाषा में समझाना है। इसे निश्चित भविष्यवाणी या चिकित्सकीय, कानूनी अथवा वित्तीय सलाह न मानें।',
       en: 'This AI-assisted feature uses your saved birth details, chart, dasha and current transits to prepare a personalised response. It is intended to explain complex astrology clearly and should not be treated as a guaranteed prediction or as medical, legal or financial advice.',
     },
   },
@@ -59,7 +59,7 @@ const ITEMS: Item[] = [
     id: 'sources',
     q: { hi: 'ये ग्रंथ कहाँ से लिए गए हैं?', en: 'Where do the scriptures come from?' },
     a: {
-      hi: 'पुस्तकालय की सामग्री सार्वजनिक रूप से उपलब्ध पारंपरिक संस्करणों पर आधारित है। मूल पाठ, अनुवाद, सरल अर्थ और कथा को अलग-अलग पहचान के साथ प्रस्तुत किया जाता है, ताकि पाठक मूल ग्रंथ और उसकी व्याख्या में अंतर समझ सके।',
+      hi: 'भक्ति संग्रह की सामग्री सार्वजनिक रूप से उपलब्ध पारंपरिक संस्करणों पर आधारित है। मूल पाठ, अनुवाद, सरल अर्थ और कथा को अलग-अलग पहचान के साथ प्रस्तुत किया जाता है, ताकि पाठक मूल ग्रंथ और उसकी व्याख्या में अंतर समझ सके।',
       en: 'The library content is based on traditional editions available in the public domain. Source text, translation, simplified meaning and retelling are identified separately so readers can distinguish the original text from its explanation.',
     },
   },

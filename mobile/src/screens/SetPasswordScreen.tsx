@@ -41,7 +41,7 @@ export function SetPasswordScreen({ navigation }: any) {
 
   const save = async () => {
     if (!email.trim()) { hError(); dialog(lang === 'hi' ? 'ईमेल आवश्यक है' : 'Email Required', lang === 'hi' ? 'ईमेल लॉगिन के लिए ईमेल आवश्यक है।' : 'Email is required to set up email login.'); return; }
-    if (emailErr) { hError(); dialog(lang === 'hi' ? 'अमान्य ईमेल' : 'Invalid Email', lang === 'hi' ? 'कृपया वैध ईमेल दर्ज करें।' : 'Please enter a valid email.'); return; }
+    if (emailErr) { hError(); dialog(lang === 'hi' ? 'अमान्य ईमेल' : 'Invalid Email', lang === 'hi' ? 'कृपया सही ईमेल पता लिखें।' : 'Please enter a valid email.'); return; }
     if (pw.length < 6) { hError(); dialog(lang === 'hi' ? 'पासवर्ड बहुत छोटा है' : 'Password Too Short', lang === 'hi' ? 'पासवर्ड कम से कम 6 वर्णों का होना चाहिए।' : 'Password must be at least 6 characters.'); return; }
     if (pw !== pw2) { hError(); dialog(lang === 'hi' ? 'पासवर्ड मेल नहीं खाते' : 'Passwords Don’t Match', lang === 'hi' ? 'दोनों पासवर्ड समान होने चाहिए।' : 'Both passwords must be the same.'); return; }
     if (busy) return;
@@ -55,7 +55,7 @@ export function SetPasswordScreen({ navigation }: any) {
       ]);
     } catch (e: any) {
       hError();
-      dialog(hi ? 'सहेजा नहीं जा सका' : 'Could not save', e?.message || (hi ? 'कृपया पुनः प्रयास करें।' : 'Please try again.'));
+      dialog(hi ? 'सहेजा नहीं जा सका' : 'Could not save', e?.message || (hi ? 'एक बार फिर कोशिश करें।' : 'Please try again.'));
     } finally {
       setBusy(false);
     }
@@ -78,7 +78,7 @@ export function SetPasswordScreen({ navigation }: any) {
               onChangeText={setEmail}
               placeholder="you@example.com"
               keyboardType="email-address"
-              error={emailErr ? (lang === 'hi' ? 'वैध ईमेल दर्ज करें' : 'Enter a valid email') : null}
+              error={emailErr ? (lang === 'hi' ? 'सही ईमेल पता लिखें' : 'Enter a valid email') : null}
             />
             <TextField
               icon={<LockIcon color={theme.gold2} size={20} />}

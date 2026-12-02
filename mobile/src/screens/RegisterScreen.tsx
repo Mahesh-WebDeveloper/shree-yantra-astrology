@@ -31,13 +31,13 @@ const PhoneIcon = ({ color }: { color: string }) => (
 );
 
 const INTERESTS = [
-  { key: 'love', title: 'Love & Relationships', titleHi: 'प्रेम व रिश्ते', sub: 'Compatibility, marriage timing, conflicts', subHi: 'अनुकूलता, विवाह का समय, मतभेद',
+  { key: 'love', title: 'Love & Relationships', titleHi: 'प्रेम और रिश्ते', sub: 'Compatibility, marriage timing, conflicts', subHi: 'अनुकूलता, विवाह का समय, मतभेद',
     icon: (c: string) => <Svg {...sw(c)}><Path d="M12 21s-7-4.4-7-11a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.6-7 11-7 11z" /></Svg> },
-  { key: 'career', title: 'Career & Business', titleHi: 'करियर व व्यापार', sub: 'Job changes, promotions, business luck', subHi: 'नौकरी बदलाव, पदोन्नति, व्यापार में भाग्य',
+  { key: 'career', title: 'Career & Business', titleHi: 'करियर और व्यापार', sub: 'Job changes, promotions, business luck', subHi: 'नौकरी बदलाव, पदोन्नति, व्यापार में भाग्य',
     icon: (c: string) => <Svg {...sw(c)}><Path d="M3 7h18v13H3z" /><Path d="M8 7V5a4 4 0 0 1 8 0v2" /></Svg> },
-  { key: 'wealth', title: 'Wealth & Finance', titleHi: 'धन व वित्त', sub: 'Money, investments, prosperity yogas', subHi: 'धन, निवेश, समृद्धि योग',
+  { key: 'wealth', title: 'Wealth & Finance', titleHi: 'धन और वित्त', sub: 'Money, investments, prosperity yogas', subHi: 'धन, निवेश, समृद्धि योग',
     icon: (c: string) => <Svg {...sw(c)}><Circle cx={12} cy={12} r={9} /><Path d="M3 12h18" /><Path d="M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18" /></Svg> },
-  { key: 'health', title: 'Health & Wellness', titleHi: 'स्वास्थ्य व कल्याण', sub: 'Daily energy, mental peace, ayurveda', subHi: 'दैनिक ऊर्जा, मानसिक शांति, आयुर्वेद',
+  { key: 'health', title: 'Health & Wellness', titleHi: 'स्वास्थ्य और कल्याण', sub: 'Daily energy, mental peace, ayurveda', subHi: 'दैनिक ऊर्जा, मानसिक शांति, आयुर्वेद',
     icon: (c: string) => <Svg {...sw(c)}><Path d="M12 2C9 6 7 8 7 12a5 5 0 0 0 10 0c0-2-1-4-3-6-1 2-2 2-2 0z" /></Svg> },
 ];
 
@@ -137,8 +137,8 @@ export function RegisterScreen({ navigation }: any) {
   const validateStep1 = () => {
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = hi ? 'कृपया अपना नाम बताएँ' : 'Please tell us your name';
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) e.email = hi ? 'वैध ईमेल दर्ज करें' : 'Enter a valid email';
-    if (mobile.replace(/\D/g, '').length < 10) e.mobile = hi ? 'वैध मोबाइल नंबर दर्ज करें' : 'Enter a valid mobile number';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) e.email = hi ? 'सही ईमेल पता लिखें' : 'Enter a valid email';
+    if (mobile.replace(/\D/g, '').length < 10) e.mobile = hi ? 'सही मोबाइल नंबर डालें' : 'Enter a valid mobile number';
     if (password.length < 8) e.password = hi ? 'पासवर्ड कम से कम 8 वर्णों का होना चाहिए' : 'Password must be at least 8 characters';
     setErrors(e);
     const ok = Object.keys(e).length === 0;
@@ -165,7 +165,7 @@ export function RegisterScreen({ navigation }: any) {
       navigation.replace(nextScreen, nextScreen === 'Subscribe' ? { authScreen: 'Register' } : undefined);
     } catch (e: any) {
       hError();
-      dialog(hi ? 'पंजीकरण विफल' : 'Registration failed', e?.message || (hi ? 'कुछ गड़बड़ हो गई — कृपया पुनः प्रयास करें।' : 'Something went wrong — please try again.'), [{ text: hi ? 'ठीक है' : 'OK' }]);
+      dialog(hi ? 'खाता नहीं बन पाया' : 'Registration failed', e?.message || (hi ? 'कुछ गड़बड़ हो गई — एक बार फिर कोशिश करें।' : 'Something went wrong — please try again.'), [{ text: hi ? 'ठीक है' : 'OK' }]);
     } finally {
       setSubmitting(false);
     }
@@ -275,7 +275,7 @@ export function RegisterScreen({ navigation }: any) {
                   </View>
                 </Panel>
                 <Text style={[styles.selCount, { color: theme.textMuted }]}>
-                  {prefs.length > 0 ? (hi ? `${prefs.length} चयनित — आप इन्हें कभी भी बदल सकते हैं` : `${prefs.length} selected — you can change these anytime`) : (hi ? 'अपने अनुभव को वैयक्तिकृत करने के लिए कम से कम एक चुनें' : 'Select at least one to personalise your experience')}
+                  {prefs.length > 0 ? (hi ? `${prefs.length} चुने हैं। आप इन्हें कभी भी बदल सकते हैं` : `${prefs.length} selected — you can change these anytime`) : (hi ? 'अपनी पसंद का कम से कम एक विकल्प चुनें' : 'Select at least one to personalise your experience')}
                 </Text>
               </View>
             )}

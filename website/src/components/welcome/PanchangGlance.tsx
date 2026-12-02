@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import type { PanchangResponse } from '@/lib/api'
-import { angaEndLabel } from '@/lib/location'
+import { angaEndLabel, panchangCityInHindi } from '@/lib/location'
 import { useLang } from '@/i18n/LangProvider'
 import { useTheme } from '@/theme/ThemeProvider'
 import { Skeleton } from '@/components/ui/Skeleton'
 
 const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const MON_HI = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस']
+const MON_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
 
 function dateShort(hi: boolean) {
   const d = new Date()
@@ -24,6 +24,7 @@ export function PanchangGlance({
   city?: string
 }) {
   const { hi } = useLang()
+  if (hi && city) city = panchangCityInHindi(city)
   const { theme } = useTheme()
   const t = panchang ? panchang.sunriseTithi || panchang.tithi : null
   const n = panchang ? panchang.sunriseNakshatra || panchang.nakshatra : null
@@ -64,7 +65,7 @@ export function PanchangGlance({
             </>
           ) : (
             <p className="mt-1 text-sm text-[var(--sy-text-muted)]">
-              {hi ? 'तिथि व नक्षत्र देखें' : 'View tithi & nakshatra'}
+              {hi ? 'तिथि और नक्षत्र देखें' : 'View tithi & nakshatra'}
             </p>
           )}
         </div>

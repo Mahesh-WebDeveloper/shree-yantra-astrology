@@ -14,7 +14,7 @@ export const VEDA_CONFIG: Record<string, VedaConfig> = {
   atharvaveda: {
     key: 'atharvaveda',
     title: { en: 'Atharvaveda', hi: 'अथर्ववेद' },
-    subtitle: { en: 'Sanskrit & English · 20 Kanda', hi: 'संस्कृत व अंग्रेज़ी · 20 कांड' },
+    subtitle: { en: 'Sanskrit & English · 20 Kanda', hi: 'संस्कृत और अंग्रेज़ी · 20 कांड' },
     bookLabel: { en: 'Kanda', hi: 'कांड' },
     sectionLabel: { en: 'Sukta', hi: 'सूक्त' },
     verseLabel: { en: 'Mantra', hi: 'मंत्र' },
@@ -23,7 +23,7 @@ export const VEDA_CONFIG: Record<string, VedaConfig> = {
   yajurveda: {
     key: 'yajurveda',
     title: { en: 'Yajurveda', hi: 'यजुर्वेद' },
-    subtitle: { en: 'Sanskrit & English · 40 Adhyaya', hi: 'संस्कृत व अंग्रेज़ी · 40 अध्याय' },
+    subtitle: { en: 'Sanskrit & English · 40 Adhyaya', hi: 'संस्कृत और अंग्रेज़ी · 40 अध्याय' },
     bookLabel: { en: 'Adhyaya', hi: 'अध्याय' },
     sectionLabel: { en: 'Section', hi: 'खंड' },
     verseLabel: { en: 'Mantra', hi: 'मंत्र' },
@@ -32,7 +32,7 @@ export const VEDA_CONFIG: Record<string, VedaConfig> = {
   samaveda: {
     key: 'samaveda',
     title: { en: 'Samaveda', hi: 'सामवेद' },
-    subtitle: { en: 'Sanskrit & English', hi: 'संस्कृत व अंग्रेज़ी' },
+    subtitle: { en: 'Sanskrit & English', hi: 'संस्कृत और अंग्रेज़ी' },
     bookLabel: { en: 'Part', hi: 'भाग' },
     sectionLabel: { en: 'Chapter', hi: 'अध्याय' },
     verseLabel: { en: 'Mantra', hi: 'मंत्र' },
@@ -41,7 +41,7 @@ export const VEDA_CONFIG: Record<string, VedaConfig> = {
   upanishads: {
     key: 'upanishads',
     title: { en: 'Upanishads', hi: 'उपनिषद्' },
-    subtitle: { en: 'Sanskrit & English', hi: 'संस्कृत व अंग्रेज़ी' },
+    subtitle: { en: 'Sanskrit & English', hi: 'संस्कृत और अंग्रेज़ी' },
     bookLabel: { en: 'Upanishad', hi: 'उपनिषद्' },
     sectionLabel: { en: 'Valli', hi: 'वल्ली' },
     verseLabel: { en: 'Mantra', hi: 'मंत्र' },
@@ -66,11 +66,11 @@ export const VEDA_CONFIG: Record<string, VedaConfig> = {
   // Rudra's 5 khandas and Vayaviya's 2 bhagas are separate `book`s in the store, hence 12 parts.
   "puran-shiva": { key: "puran-shiva", title: { en: "Shiva Purana", hi: "शिव पुराण" }, subtitle: { en: "Sanskrit · 7 Samhita · 458 chapters", hi: "संस्कृत · 7 संहिता · 458 अध्याय" }, bookLabel: { en: "Samhita", hi: "संहिता" }, sectionLabel: { en: "Adhyaya", hi: "अध्याय" }, verseLabel: { en: "Shloka", hi: "श्लोक" }, hasSections: true },
   "puran-skanda": { key: "puran-skanda", title: { en: "Skanda Purana", hi: "स्कन्द पुराण" }, subtitle: { en: "Sanskrit · 7 Khanda · 1748 chapters", hi: "संस्कृत · 7 खण्ड · 1748 अध्याय" }, bookLabel: { en: "Khanda", hi: "खण्ड" }, sectionLabel: { en: "Adhyaya", hi: "अध्याय" }, verseLabel: { en: "Shloka", hi: "श्लोक" }, hasSections: true },
-  "puran-linga": { key: "puran-linga", title: { en: "Linga Purana", hi: "लिङ्ग पुराण" }, subtitle: { en: "Sanskrit & English · 7 chapters", hi: "संस्कृत व हिन्दी · 7 अध्याय" }, bookLabel: { en: "Chapter", hi: "अध्याय" }, sectionLabel: { en: "Chapter", hi: "अध्याय" }, verseLabel: { en: "Verse", hi: "श्लोक" }, hasSections: false },
+  "puran-linga": { key: "puran-linga", title: { en: "Linga Purana", hi: "लिङ्ग पुराण" }, subtitle: { en: "Sanskrit & English · 7 chapters", hi: "संस्कृत और हिन्दी · 7 अध्याय" }, bookLabel: { en: "Chapter", hi: "अध्याय" }, sectionLabel: { en: "Chapter", hi: "अध्याय" }, verseLabel: { en: "Verse", hi: "श्लोक" }, hasSections: false },
   "puran-markandeya": { key: "puran-markandeya", title: { en: "Markandeya Purana", hi: "मार्कण्डेय पुराण" }, subtitle: { en: "Sanskrit · 134 chapters", hi: "संस्कृत · 134 अध्याय" }, bookLabel: { en: "Purana", hi: "पुराण" }, sectionLabel: { en: "Adhyaya", hi: "अध्याय" }, verseLabel: { en: "Shloka", hi: "श्लोक" }, hasSections: true },
   "puran-narada": { key: "puran-narada", title: { en: "Narada Purana", hi: "नारद पुराण" }, subtitle: { en: "Sanskrit · 2 Bhaga · 195 chapters", hi: "संस्कृत · 2 भाग · 195 अध्याय" }, bookLabel: { en: "Bhaga", hi: "भाग" }, sectionLabel: { en: "Adhyaya", hi: "अध्याय" }, verseLabel: { en: "Shloka", hi: "श्लोक" }, hasSections: true },
   "puran-agni": { key: "puran-agni", title: { en: "Agni Purana", hi: "अग्नि पुराण" }, subtitle: { en: "Sanskrit · 383 chapters", hi: "संस्कृत · 383 अध्याय" }, bookLabel: { en: "Purana", hi: "पुराण" }, sectionLabel: { en: "Adhyaya", hi: "अध्याय" }, verseLabel: { en: "Verse", hi: "श्लोक" }, hasSections: true },
-  "puran-bhavishya": { key: "puran-bhavishya", title: { en: "Bhavishya Purana", hi: "भविष्य पुराण" }, subtitle: { en: "Sanskrit & English · 7 chapters", hi: "संस्कृत व हिन्दी · 7 अध्याय" }, bookLabel: { en: "Chapter", hi: "अध्याय" }, sectionLabel: { en: "Chapter", hi: "अध्याय" }, verseLabel: { en: "Verse", hi: "श्लोक" }, hasSections: false },
+  "puran-bhavishya": { key: "puran-bhavishya", title: { en: "Bhavishya Purana", hi: "भविष्य पुराण" }, subtitle: { en: "Sanskrit & English · 7 chapters", hi: "संस्कृत और हिन्दी · 7 अध्याय" }, bookLabel: { en: "Chapter", hi: "अध्याय" }, sectionLabel: { en: "Chapter", hi: "अध्याय" }, verseLabel: { en: "Verse", hi: "श्लोक" }, hasSections: false },
   "puran-brahmavaivarta": { key: "puran-brahmavaivarta", title: { en: "Brahmavaivarta Purana", hi: "ब्रह्मवैवर्त पुराण" }, subtitle: { en: "Sanskrit · 4 Khanda · 275 chapters", hi: "संस्कृत · 4 खण्ड · 275 अध्याय" }, bookLabel: { en: "Khanda", hi: "खण्ड" }, sectionLabel: { en: "Adhyaya", hi: "अध्याय" }, verseLabel: { en: "Verse", hi: "श्लोक" }, hasSections: true },
   "puran-varaha": { key: "puran-varaha", title: { en: "Varaha Purana", hi: "वराह पुराण" }, subtitle: { en: "Sanskrit · 218 chapters", hi: "संस्कृत · 218 अध्याय" }, bookLabel: { en: "Purana", hi: "पुराण" }, sectionLabel: { en: "Adhyaya", hi: "अध्याय" }, verseLabel: { en: "Verse", hi: "श्लोक" }, hasSections: true },
   "puran-vamana": { key: "puran-vamana", title: { en: "Vamana Purana", hi: "वामन पुराण" }, subtitle: { en: "Sanskrit · 96 chapters", hi: "संस्कृत · 96 अध्याय" }, bookLabel: { en: "Purana", hi: "पुराण" }, sectionLabel: { en: "Adhyaya", hi: "अध्याय" }, verseLabel: { en: "Shloka", hi: "श्लोक" }, hasSections: true },

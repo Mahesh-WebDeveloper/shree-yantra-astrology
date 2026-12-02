@@ -48,7 +48,7 @@ export function MantraSangrahScreen({ navigation }: any) {
         <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.crest}><Text style={{ fontSize: 30 }}>📿</Text></LinearGradient>
         <Text style={[styles.heroDeva, { color: theme.text }]}>मंत्र संग्रह</Text>
         <GradientText style={styles.heroTitle}>{hi ? 'मंत्र संग्रह' : 'MANTRA SANGRAH'}</GradientText>
-        <Text style={[styles.heroSub, { color: theme.gold2 }]}>{hi ? `${MANTRAS_COLL.length} मुख्य मंत्र · अर्थ · कब व कितनी बार` : `${MANTRAS_COLL.length} key mantras · meaning · when & count`}</Text>
+        <Text style={[styles.heroSub, { color: theme.gold2 }]}>{hi ? `${MANTRAS_COLL.length} मुख्य मंत्र · अर्थ · कब और कितनी बार` : `${MANTRAS_COLL.length} key mantras · meaning · when & count`}</Text>
       </LinearGradient>
 
       <TextInput value={query} onChangeText={setQuery} placeholder={hi ? 'मंत्र या देवता खोजें…' : 'Search mantra or deity…'} placeholderTextColor={theme.textMuted} style={[styles.search, { borderColor: theme.cardBorder, color: theme.text, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.62)' }]} />

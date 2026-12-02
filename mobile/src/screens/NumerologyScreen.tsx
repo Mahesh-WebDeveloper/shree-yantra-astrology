@@ -38,7 +38,7 @@ const GUIDE: { icon: string; tEn: string; tHi: string; bEn: string; bHi: string 
   {
     icon: '🚌', tEn: 'Bhagyank (Conductor) — how it\'s found', tHi: 'भाग्यांक (कंडक्टर) कैसे निकलता है?',
     bEn: 'Add the WHOLE date (day+month+year) to a single digit. Example: 19/04/2005 → 1+9+0+4+2+0+0+5 = 21 → 2+1 = 3. This is your life-path & destiny — like a bus conductor who manages the route.',
-    bHi: 'पूरी जन्म-तिथि (दिन+माह+वर्ष) को जोड़कर एक अंक बनाएँ। उदाहरण: 19/04/2005 → 1+9+0+4+2+0+0+5 = 21 → 2+1 = 3। यह आपका जीवन-पथ व भाग्य है — जैसे बस का कंडक्टर जो रास्ता संभालता है।',
+    bHi: 'पूरी जन्म-तिथि (दिन+माह+वर्ष) को जोड़कर एक अंक बनाएँ। उदाहरण: 19/04/2005 → 1+9+0+4+2+0+0+5 = 21 → 2+1 = 3। यह आपका जीवन-पथ और भाग्य है — जैसे बस का कंडक्टर जो रास्ता संभालता है।',
   },
   {
     icon: '🔤', tEn: 'Namank (Name number) — Chaldean', tHi: 'नामांक (नाम अंक) — चेल्डियन',
@@ -46,12 +46,12 @@ const GUIDE: { icon: string; tEn: string; tHi: string; bEn: string; bHi: string 
     bHi: 'आपके नाम के हर अक्षर का एक अंक होता है (चेल्डियन चार्ट)। सबको जोड़कर घटाएँ। उदाहरण: "Mahesh Choudhary" → 57 → 5+7 = 12 → 3। (चेल्डियन में 9 पवित्र है, किसी अक्षर को नहीं दिया जाता।)',
   },
   {
-    icon: '✦', tEn: 'Master & Karmic numbers', tHi: 'मास्टर व कार्मिक अंक',
+    icon: '✦', tEn: 'Master & Karmic numbers', tHi: 'मास्टर और कार्मिक अंक',
     bEn: '11, 22 and 33 are "Master" numbers — very powerful, so they are NOT reduced. 13, 14, 16 and 19 are "Karmic Debt" numbers — they ask for extra effort and patience in life.',
-    bHi: '11, 22 और 33 “मास्टर” अंक हैं — बहुत शक्तिशाली, इसलिए इन्हें घटाया नहीं जाता। 13, 14, 16 और 19 “कार्मिक ऋण” अंक हैं — ये जीवन में थोड़ी अतिरिक्त मेहनत व धैर्य माँगते हैं।',
+    bHi: '11, 22 और 33 “मास्टर” अंक हैं — बहुत शक्तिशाली, इसलिए इन्हें घटाया नहीं जाता। 13, 14, 16 और 19 “कार्मिक ऋण” अंक हैं — ये जीवन में थोड़ी अतिरिक्त मेहनत और धैर्य माँगते हैं।',
   },
   {
-    icon: '🔲', tEn: 'Lo Shu Grid & missing numbers', tHi: 'लो-शु ग्रिड व अनुपस्थित अंक',
+    icon: '🔲', tEn: 'Lo Shu Grid & missing numbers', tHi: 'लो-शु ग्रिड और अनुपस्थित अंक',
     bEn: 'A 3×3 magic square. We fill in the digits of your birth date + your Mulank + your Bhagyank (not the name). Whichever numbers are MISSING show the areas you can work on, with simple remedies.',
     bHi: 'एक 3×3 जादुई वर्ग। इसमें आपकी जन्म-तिथि के अंक + मूलांक + भाग्यांक भरते हैं (नाम नहीं)। जो अंक अनुपस्थित हैं वे बताते हैं कि आपको किन क्षेत्रों पर काम करना है, साथ में आसान उपाय।',
   },
@@ -68,12 +68,12 @@ const GUIDE: { icon: string; tEn: string; tHi: string; bEn: string; bHi: string 
   {
     icon: '📖', tEn: 'How to read your report', tHi: 'अपनी रिपोर्ट कैसे पढ़ें',
     bEn: '1) Mulank = who you are inside. 2) Bhagyank = your life direction & best career. 3) Check if your Namank matches them. 4) Lo Shu missing = areas to strengthen. 5) Personal Year = this year\'s focus.',
-    bHi: '1) मूलांक = आप भीतर से कैसे हैं। 2) भाग्यांक = आपकी जीवन-दिशा व सर्वोत्तम करियर। 3) देखें नामांक इनसे मेल खाता है या नहीं। 4) लो-शु अनुपस्थित = मज़बूत करने वाले क्षेत्र। 5) व्यक्तिगत वर्ष = इस साल का फोकस।',
+    bHi: '1) मूलांक = आप भीतर से कैसे हैं। 2) भाग्यांक = आपकी जीवन-दिशा और सर्वोत्तम करियर। 3) देखें नामांक इनसे मेल खाता है या नहीं। 4) लो-शु अनुपस्थित = मज़बूत करने वाले क्षेत्र। 5) व्यक्तिगत वर्ष = इस साल का फोकस।',
   },
   {
     icon: '🙏', tEn: 'Please note', tHi: 'ध्यान दें',
     bEn: 'The maths here is exact and reproducible. The meanings are traditional guidance for reflection — not scientific fact. Use them as a helpful mirror, not a fixed prediction.',
-    bHi: 'यहाँ की गणना सटीक व पुनः-सत्यापित है। अर्थ परंपरागत मार्गदर्शन हैं (चिंतन हेतु) — वैज्ञानिक तथ्य नहीं। इन्हें एक सहायक दर्पण की तरह लें, तय भविष्यवाणी नहीं।',
+    bHi: 'यहाँ अंकों की गणना के साथ उनका पारंपरिक अर्थ बताया गया है। इसे अपने बारे में सोचने का एक तरीका मानें। यह कोई वैज्ञानिक नतीजा या तय भविष्यवाणी नहीं है।',
   },
 ];
 
@@ -158,7 +158,7 @@ export function NumerologyScreen({ navigation }: any) {
           <GoldButton label={busy ? (hi ? 'गणना हो रही है…' : 'Calculating…') : (hi ? 'अंक निकालें' : 'Calculate')} onPress={calc} />
         </View>
         <Text style={[styles.trust, { color: theme.textMuted }]}>
-          {hi ? '🔒 चेल्डियन प्रणाली पर आधारित शुद्ध गणित — कोई अनुमान नहीं। व्याख्या केवल मार्गदर्शन हेतु।'
+          {hi ? '🔒 चेल्डियन प्रणाली पर आधारित शुद्ध गणित — कोई अनुमान नहीं। व्याख्या केवल मार्गदर्शन के लिए।'
               : '🔒 Pure math on the Chaldean system — nothing guessed. Interpretation is guidance only.'}
         </Text>
         {busy && <ActivityIndicator color={theme.gold1} style={{ marginTop: 12 }} />}
@@ -182,10 +182,10 @@ export function NumerologyScreen({ navigation }: any) {
         <View style={{ gap: 14, marginTop: 14 }} onLayout={onResultsLayout}>
           <Text style={[styles.section, { color: theme.goldText }]}>{hi ? 'मुख्य त्रिमूर्ति' : 'Core Trinity'}</Text>
           <Trinity theme={theme} hi={hi} focus="nature" label={hi ? 'मूलांक' : 'Mulank'} tag={hi ? 'ड्राइवर · स्वभाव' : 'Driver · Nature'}
-            plain={hi ? 'सिर्फ़ जन्म-तारीख से बना अंक — यह आपका स्वभाव व व्यक्तित्व “चलाता” है (जैसे गाड़ी का ड्राइवर)।' : "Made from just your birth day — it 'drives' your nature & personality (like a car's driver)."}
+            plain={hi ? 'सिर्फ़ जन्म-तारीख से बना अंक — यह आपका स्वभाव और व्यक्तित्व “चलाता” है (जैसे गाड़ी का ड्राइवर)।' : "Made from just your birth day — it 'drives' your nature & personality (like a car's driver)."}
             data={profile.mulank} />
           <Trinity theme={theme} hi={hi} focus="path" label={hi ? 'भाग्यांक' : 'Bhagyank'} tag={hi ? 'कंडक्टर · जीवन-पथ' : 'Conductor · Life Path'}
-            plain={hi ? 'पूरी जन्म-तिथि (दिन+माह+वर्ष) का जोड़ — यह आपके जीवन-पथ व भाग्य को दिशा देता है (जैसे बस का कंडक्टर)।' : 'Sum of your full birth date — it guides your life-path & destiny (like a bus conductor).'}
+            plain={hi ? 'पूरी जन्म-तिथि (दिन+माह+वर्ष) का जोड़ — यह आपके जीवन-पथ और भाग्य को दिशा देता है (जैसे बस का कंडक्टर)।' : 'Sum of your full birth date — it guides your life-path & destiny (like a bus conductor).'}
             data={profile.bhagyank} />
           <Trinity theme={theme} hi={hi} focus="name" label={hi ? 'नामांक' : 'Namank'} tag={hi ? 'चेल्डियन · नाम कंपन' : 'Chaldean · Name'}
             plain={hi ? 'आपके नाम के अक्षरों की ऊर्जा (चेल्डियन विधि) — नाम मूलांक/भाग्यांक से मिले तो जीवन आसान।' : "The energy of your name's letters (Chaldean) — if it matches your Mulank/Bhagyank, life flows easier."}

@@ -146,7 +146,7 @@ export function PaymentScreen({ navigation, route }: any) {
     setError('');
     try {
       const recovered = await recoverStatus();
-      if (!recovered) setError(hi ? 'अभी सफल भुगतान नहीं मिला। भुगतान पूरा करके दोबारा जाँचें।' : 'No successful payment was found yet. Complete the payment and check again.');
+      if (!recovered) setError(hi ? 'अभी भुगतान की पुष्टि नहीं मिली है। भुगतान पूरा करके दोबारा जाँचें।' : 'No successful payment was found yet. Complete the payment and check again.');
     } catch (e: any) {
       setError(e?.message || (hi ? 'भुगतान की स्थिति जाँची नहीं जा सकी।' : 'Payment status could not be checked.'));
     } finally {
@@ -167,7 +167,7 @@ export function PaymentScreen({ navigation, route }: any) {
       }
 
       const keyToUse = session?.keyId || config?.keyId;
-      if (!keyToUse) throw new Error(hi ? 'सुरक्षित भुगतान कॉन्फ़िगरेशन उपलब्ध नहीं है।' : 'Secure payment configuration is unavailable.');
+      if (!keyToUse) throw new Error(hi ? 'अभी सुरक्षित भुगतान शुरू नहीं हो पा रहा है।' : 'Secure payment configuration is unavailable.');
       const sessionTrialEligible = session?.initialPeriodType !== 'paid';
 
       if (sessionTrialEligible !== trialEligible) {
@@ -256,7 +256,7 @@ export function PaymentScreen({ navigation, route }: any) {
       hError();
       setError(failure.authenticationFailed
         ? (hi ? 'भुगतान पूरा नहीं हुआ। दोबारा प्रयास करें या दूसरा भुगतान तरीका चुनें। यदि पैसा कटा है तो “स्थिति जाँचें” दबाएँ।' : 'Payment was not completed. Retry or choose another payment method. If money was debited, tap “Check payment status”.')
-        : (hi ? 'भुगतान पूरा नहीं हो सका। कृपया दोबारा प्रयास करें।' : 'Payment could not be completed. Please try again.'));
+        : (hi ? 'भुगतान पूरा नहीं हो सका। फिर से कोशिश करें।' : 'Payment could not be completed. Please try again.'));
       track('subscribe_failed', undefined, { provider: 'razorpay', cancelled: false });
     } finally {
       paymentBusy.current = false;
@@ -300,8 +300,8 @@ export function PaymentScreen({ navigation, route }: any) {
           </Text>
           <Text style={[styles.subheading, { color: theme.textSoft }]}>
             {trialEligible
-              ? (hi ? `इसके बाद ${monthlyAmount} प्रति माह स्वतः भुगतान होगा। सदस्यता कभी भी रद्द की जा सकती है।` : `After that, ${monthlyAmount} is charged automatically every month. Cancel anytime.`)
-              : (hi ? `आज ${monthlyAmount} का भुगतान होगा। अगला स्वतः भुगतान एक महीने बाद होगा।` : `Pay ${monthlyAmount} today. The next automatic payment will be one month later.`)}
+              ? (hi ? `इसके बाद ${monthlyAmount} हर महीने अपने आप कटेंगे। सदस्यता कभी भी रद्द की जा सकती है।` : `After that, ${monthlyAmount} is charged automatically every month. Cancel anytime.`)
+              : (hi ? `आज ${monthlyAmount} कटेंगे। अगला भुगतान एक महीने बाद अपने आप होगा।` : `Pay ${monthlyAmount} today. The next automatic payment will be one month later.`)}
           </Text>
         </View>
 
@@ -346,8 +346,8 @@ export function PaymentScreen({ navigation, route }: any) {
           <Text style={[styles.consentText, { color: theme.textSoft }]}>
             {hi
               ? (trialEligible
-                ? `मैं सहमत हूँ कि आज ${upfrontAmount} लिया जाएगा। 7 दिन बाद ${monthlyAmount} प्रति माह स्वतः भुगतान होगा, जब तक मैं सदस्यता रद्द नहीं करता/करती।`
-                : `मैं सहमत हूँ कि आज ${upfrontAmount} लिया जाएगा। एक महीने बाद ${monthlyAmount} प्रति माह स्वतः भुगतान होगा, जब तक मैं सदस्यता रद्द नहीं करता/करती।`)
+                ? `मैं सहमत हूँ कि आज ${upfrontAmount} लिया जाएगा। 7 दिन बाद ${monthlyAmount} हर महीने अपने आप कटेंगे, जब तक मैं सदस्यता रद्द नहीं करता/करती।`
+                : `मैं सहमत हूँ कि आज ${upfrontAmount} लिया जाएगा। एक महीने बाद ${monthlyAmount} हर महीने अपने आप कटेंगे, जब तक मैं सदस्यता रद्द नहीं करता/करती।`)
               : (trialEligible
                 ? `I agree to pay ${upfrontAmount} today. After 7 days, ${monthlyAmount} will be charged automatically every month until I cancel.`
                 : `I agree to pay ${upfrontAmount} today. After one month, ${monthlyAmount} will be charged automatically every month until I cancel.`)}
@@ -378,7 +378,7 @@ export function PaymentScreen({ navigation, route }: any) {
 
         <View style={styles.providerRow}>
           <ShieldIcon color={theme.textMuted} />
-          <Text style={[styles.providerText, { color: theme.textMuted }]}>{hi ? 'भुगतान Razorpay द्वारा सुरक्षित रूप से संसाधित किया जाता है। ऐप कार्ड, CVV या UPI PIN नहीं रखता।' : 'Payments are processed securely by Razorpay. The app never stores your card, CVV, or UPI PIN.'}</Text>
+          <Text style={[styles.providerText, { color: theme.textMuted }]}>{hi ? 'आपका भुगतान Razorpay के ज़रिए होता है। ऐप आपके कार्ड की जानकारी, CVV या UPI PIN नहीं सहेजता।' : 'Payments are processed securely by Razorpay. The app never stores your card, CVV, or UPI PIN.'}</Text>
         </View>
       </ScrollView>
     </View>

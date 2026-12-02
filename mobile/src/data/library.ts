@@ -534,7 +534,7 @@ const PURAN_VAMANA: BookDoc = {
   subtitle: 'महापुराण · वैष्णव · ~10,000 श्लोक',
   intro: 'The Purana of Vishnu\'s dwarf incarnation, Vamana, who as Trivikrama measured the three worlds in three strides and humbled the demon-king Bali. A Mahapurana of about 10,000 verses narrated by the sage Pulastya, it weaves together Vaishnava, Shaiva and tirtha lore. It is especially famed for the Trivikrama story, the tale of Prahlada, and its Saromahatmya on sacred lakes and Kurukshetra.',
   chapters: [
-    { title: 'अध्याय १ · मंगलाचरण (Invocation)', verses: [
+    { title: 'अध्याय 1 · मंगलाचरण (Invocation)', verses: [
       { ref: '1.1', sa: 'नारायणं नमस्कृत्य नरं चैव नरोत्तमम् ।\nदेवीं सरस्वतीं व्यासं ततो जयमुदीरयेत् ॥', en: 'Having bowed to Narayana and to Nara, the most exalted of men, and to the goddess Sarasvati and to Vyasa — then let one recite the sacred narrative. The opening benediction (mangalacharana) of the Vamana Purana, spoken before the sage Pulastya begins the telling.' },
     ] },
     { title: 'वामनावतार · Trivikrama & King Bali', verses: [
@@ -549,7 +549,7 @@ const PURAN_VAMANA: BookDoc = {
     { title: 'सरोमाहात्म्य · Sacred Lakes & Kurukshetra', verses: [
       { ref: 'Saromahatmya', sa: 'तीर्थमाहात्म्य · कुरुक्षेत्र', en: 'The famed Saromahatmya glorifies holy lakes and pilgrimage sites, above all the sacred field of Kurukshetra — describing their origin, the merit of bathing and gifting there, and the vows (vratas) observed by pilgrims.' },
     ] },
-    { title: 'सृष्टि व वंश · Cosmogony & Genealogies', verses: [
+    { title: 'सृष्टि और वंश · Cosmogony & Genealogies', verses: [
       { ref: 'Sarga & Vamsha', sa: 'सर्ग · प्रतिसर्ग · वंश', en: 'Like every Mahapurana it recounts the five marks (pancha-lakshana): creation and re-creation of the cosmos, the ages of the Manus, and the genealogies of gods, sages and kings — including the tale of Daksha\'s sacrifice.' },
     ] },
   ],
@@ -565,7 +565,7 @@ const PURAN_KURMA: BookDoc = {
   subtitle: 'महापुराण · शैव · ~17,000 श्लोक',
   intro: 'Narrated by Vishnu in his Kurma (tortoise) form during the churning of the ocean of milk, this Mahapurana of about 17,000 verses is arranged in a Purva and an Uttara portion. It is most celebrated for embedding the Ishvara Gita — Lord Shiva\'s discourse on yoga, OM and non-dual reality to the sages at Badarikashrama — together with the Vyasa Gita. It blends Vaishnava, Shaiva and Shakta devotion and glorifies Varanasi and Prayaga.',
   chapters: [
-    { title: 'अध्याय १ · मंगलाचरण (Invocation)', verses: [
+    { title: 'अध्याय 1 · मंगलाचरण (Invocation)', verses: [
       { ref: '1.1.1', sa: 'नमस्कृत्वाप्रमेयाय विष्णवे कूर्मरूपिणे ।\nपुराणं संप्रवक्ष्यामि यदुक्तं विश्वयोनिना ॥', en: 'Bowing to the immeasurable Vishnu who took the form of the tortoise (Kurma), I shall relate the Purana as it was told by the Source of the universe. The Kurma Purana\'s opening verse, spoken as the sages of Naimisha ask the story of Suta.' },
     ] },
     { title: 'कूर्मावतार · The Tortoise & the Churning', verses: [
@@ -580,7 +580,7 @@ const PURAN_KURMA: BookDoc = {
     { title: 'काशी-प्रयाग माहात्म्य · Varanasi & Prayaga', verses: [
       { ref: 'Kashi Mahatmya', sa: 'वाराणसी · प्रयाग · तीर्थ', en: 'Extended glorifications of Varanasi (Kashi), the city of Shiva, and of Prayaga at the confluence of the rivers — describing their sanctity, shrines and the liberation granted to those who dwell or die there.' },
     ] },
-    { title: 'सृष्टि व मन्वन्तर · Creation & the Manvantaras', verses: [
+    { title: 'सृष्टि और मन्वन्तर · Creation & the Manvantaras', verses: [
       { ref: 'Sarga & Manvantara', sa: 'सर्ग · मन्वन्तर · देवीमाहात्म्य', en: 'Accounts of cosmic creation, the reigns of the Manus, and the greatness of Lakshmi and Parvati as the Divine Mother, along with genealogies of sages and royal houses.' },
     ] },
   ],
@@ -596,22 +596,22 @@ const PURAN_MATSYA: BookDoc = {
   subtitle: 'महापुराण · शैव · ~14,000 श्लोक',
   intro: 'Told by Vishnu in his Matsya (fish) avatar to King Manu during the great deluge, this Mahapurana of roughly 14,000 verses is among the oldest of the eighteen. The fish tows Manu\'s ark to safety, preserving the seeds of all life and the Vedas across the cosmic flood. It is uniquely famed for its detailed chapters on temple architecture and Vastu Shastra, and for the Narmada Mahatmya.',
   chapters: [
-    { title: 'अध्याय १ · मत्स्यावतार (Invocation)', verses: [
+    { title: 'अध्याय 1 · मत्स्यावतार (Invocation)', verses: [
       { ref: 'Matsya', sa: 'श्रुतीनां यत्र कल्पादौ प्रवृत्त्यर्थं जनार्दनः ।\nमत्स्यरूपेण मनवे नरसिंहस्य वर्णनम् ॥', en: 'That in which, at the beginning of a cosmic age, Janardana (Vishnu) in the form of a fish related to Manu — for the sake of promulgating the Vedas — the account of Narasimha and the ages: this is declared the Matsya Purana. The verse by which the Purana names and defines itself.' },
     ] },
-    { title: 'प्रलय व नौका · The Deluge and the Ark', verses: [
+    { title: 'प्रलय और नौका · The Deluge and the Ark', verses: [
       { ref: 'Matsya Avatara', sa: 'प्रलय · मनु · वेदरक्षा', en: 'The central legend: warned of the coming flood, King Manu shelters a small fish that grows to immense size. As the waters rise, the fish tows Manu\'s boat — bearing the seeds of all beings and the Vedas — tethered by a serpent to its horn, until the deluge subsides and creation begins anew.' },
     ] },
-    { title: 'सृष्टि व वंश · Creation & Dynasties', verses: [
+    { title: 'सृष्टि और वंश · Creation & Dynasties', verses: [
       { ref: 'Sarga & Vamsha', sa: 'सर्ग · वंश · मन्वन्तर', en: 'Cosmogony and the genealogies of gods, sages, and the solar and lunar royal lines, including accounts of the Andhra and other dynasties and the duties of kings (rajadharma).' },
     ] },
-    { title: 'देवालय व वास्तु · Temple Architecture & Vastu', verses: [
+    { title: 'देवालय और वास्तु · Temple Architecture & Vastu', verses: [
       { ref: 'Vastu Shastra', sa: 'देवालयलक्षण · वास्तुशास्त्र · प्रतिमा', en: 'The chapters for which the Purana is best known — describing about twenty styles of Hindu temple, the sacred square grids (mandalas) of building design, the making and consecration of images, and the rites of construction.' },
     ] },
     { title: 'नर्मदा माहात्म्य · The Glory of the Narmada', verses: [
       { ref: 'Narmada Mahatmya', sa: 'नर्मदा · तीर्थ · प्रयाग', en: 'The renowned Narmada Mahatmya, a pilgrim\'s guide to the shrines and sacred fords along the Narmada river, together with the glory of Prayaga and the merit of bathing at these tirthas.' },
     ] },
-    { title: 'दान व व्रत · Great Gifts and Vows', verses: [
+    { title: 'दान और व्रत · Great Gifts and Vows', verses: [
       { ref: 'Dana & Vrata', sa: 'षोडशमहादान · व्रत · श्राद्ध', en: 'A detailed treatment of religious giving — including the sixteen great gifts (shodasha-mahadana) such as the golden-embryo and cosmic-egg gifts — along with sacred vows (vratas) and the rites of ancestral offering.' },
     ] },
   ],
@@ -627,19 +627,19 @@ const PURAN_GARUDA: BookDoc = {
   subtitle: 'महापुराण · वैष्णव · ~19,000 श्लोक',
   intro: 'A Vaishnava Mahapurana of about 19,000 verses, presented as the knowledge Vishnu imparted to his mount Garuda and retold by Suta to the sages of Naimisha. Its first part (Acara Khanda) covers Vishnu devotion, worship, cosmology, gemmology and medicine. It is most widely known for the Preta Khanda, which addresses death, the soul\'s journey and the rites for the departed — for which it is traditionally read after a death in the family.',
   chapters: [
-    { title: 'अध्याय १ · मंगलाचरण (Invocation)', verses: [
+    { title: 'अध्याय 1 · मंगलाचरण (Invocation)', verses: [
       { ref: '1.1.1', sa: 'अजमजरमनन्तं ज्ञानरूपं महान्तं\nशिवममलमनादिं भूतदेहादिहीनम् ।\nसकलकरणहीनं सर्वभूतस्थितं तं\nहरिममलममायं सर्वगं वन्द एकम् ॥', en: 'Unborn, ageless, endless, the very form of knowledge, vast, auspicious, spotless, beginningless, free of elements and body, without any organs yet dwelling in all beings — that one Hari, pure, without illusion, all-pervading, I worship. The opening verse of the Garuda Purana\'s first chapter.' },
     ] },
     { title: 'विष्णुभक्ति · Worship of Vishnu', verses: [
       { ref: 'Acara Khanda', sa: 'विष्णुपूजा · अवतार · व्रत', en: 'The dialogue of Vishnu and Garuda on devotion: the forms and incarnations of the Lord, the methods of worship and installation, sacred vows and festivals, and the path of bhakti as the surest means of liberation.' },
     ] },
-    { title: 'नीति व विद्या · Worldly Knowledge', verses: [
+    { title: 'नीति और विद्या · Worldly Knowledge', verses: [
       { ref: 'Vidya', sa: 'रत्नपरीक्षा · आयुर्वेद · नीति', en: 'A remarkable compendium of practical learning — the testing of gems (ratna-pariksha), the medicine of Dhanvantari, astrology, grammar and statecraft (niti) — set within the Purana\'s devotional frame.' },
     ] },
     { title: 'प्रेतकल्प · The Preta Khanda (After Death)', verses: [
       { ref: 'Preta Khanda', sa: 'प्रेतकल्प · यमलोक · शरीरानित्यता', en: 'The Purana\'s most famous portion, read respectfully in a house of mourning. It reflects on the impermanence of the body, describes the soul\'s passage after death and the realm of Yama, and prescribes the shraddha and pinda-dana rites by which the living aid the departed toward a peaceful onward journey.' },
     ] },
-    { title: 'शरीर व मोक्ष · Body, Soul and Liberation', verses: [
+    { title: 'शरीर और मोक्ष · Body, Soul and Liberation', verses: [
       { ref: 'Brahma Khanda', sa: 'आत्मज्ञान · मोक्षधर्म', en: 'Teachings on the nature of the soul, the making of the human body, and the discipline of self-knowledge that leads beyond birth and death to final release (moksha).' },
     ] },
     { title: 'सारोद्धार · The Garuda Gita', verses: [
@@ -658,14 +658,14 @@ const PURAN_BRAHMANDA: BookDoc = {
   subtitle: 'महापुराण · शाक्त · ~12,000 श्लोक',
   intro: 'One of the oldest Mahapuranas — about 12,000 verses named for the Brahmanda, the cosmic egg from which the universe unfolds. Narrated by Suta and arranged in four sections (Prakriya, Anushanga, Upodghata and Upasamhara), it details creation, sacred geography and the ages of the Manus. It is celebrated above all for containing the Lalita Sahasranama, the thousand names of the Goddess Lalita Tripurasundari, and it also carries the Adhyatma Ramayana.',
   chapters: [
-    { title: 'अध्याय १ · मंगलाचरण (Invocation)', verses: [
+    { title: 'अध्याय 1 · मंगलाचरण (Invocation)', verses: [
       { ref: '1.1.1', sa: 'नमोनमः क्षये सृष्टौ स्थितौ सत्त्वमयाय वा ।\nनमो रजस्तमःसत्त्वत्रिरूपाय स्वयंभुवे ॥', en: 'Obeisance, obeisance to the Self-born, embodied in goodness (sattva), in dissolution, creation and sustenance; obeisance to the one of threefold nature — the qualities of rajas, tamas and sattva. The opening invocation of the Brahmanda Purana.' },
       { ref: '1.1.2', sa: 'जितं भगवता तेन हरिणा लोकधारिणा ।\nअजेन विश्वरूपेण निर्गुणेन गुणात्मना ॥', en: 'Victorious is the Lord Hari, upholder of the worlds — the unborn, of universal form, beyond the qualities yet their very soul.' },
     ] },
     { title: 'ब्रह्माण्ड · The Cosmic Egg', verses: [
       { ref: 'Prakriya Pada', sa: 'ब्रह्माण्ड · क्षेत्रज्ञ · सृष्टि', en: 'The cosmology that gives the Purana its name: from unmanifest Prakriti forms the golden Cosmic Egg (Brahmanda), within which Brahma the Field-knower (kshetrajna) awakens as the first embodied being and creation proceeds through its ordered stages.' },
     ] },
-    { title: 'भुवनकोश व मन्वन्तर · Geography & the Ages', verses: [
+    { title: 'भुवनकोश और मन्वन्तर · Geography & the Ages', verses: [
       { ref: 'Anushanga & Upodghata', sa: 'भुवनकोश · मन्वन्तर · वंश', en: 'The description of the worlds (bhuvana-kosha) — continents, oceans and mountains — together with the reckoning of time, the reigns of the Manus, and the genealogies of gods, sages and kings.' },
     ] },
     { title: 'ललिता सहस्रनाम · Thousand Names of Lalita', verses: [
@@ -674,7 +674,7 @@ const PURAN_BRAHMANDA: BookDoc = {
     { title: 'अध्यात्म रामायण · The Adhyatma Ramayana', verses: [
       { ref: 'Adhyatma Ramayana', sa: 'अध्यात्मरामायण · रामतत्त्व', en: 'Embedded within the Brahmanda Purana, the Adhyatma Ramayana retells the story of Rama as a spiritual allegory — a dialogue of Shiva and Parvati in which Rama is the supreme Brahman and Sita the divine power, teaching devotion and self-knowledge.' },
     ] },
-    { title: 'भविष्य व उपसंहार · Future Ages & Conclusion', verses: [
+    { title: 'भविष्य और उपसंहार · Future Ages & Conclusion', verses: [
       { ref: 'Upasamhara Pada', sa: 'भविष्यराजवंश · परशुराम · उपसंहार', en: 'The concluding section foretells the royal lines of the ages to come, recounts the deeds of Parashurama, and closes the Purana with the fruit (phala) of hearing it.' },
     ] },
   ],

@@ -1,3 +1,4 @@
+import { panchangCityInHindi } from '@/lib/location'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FeaturePageShell } from '@/components/feature/FeaturePageShell'
@@ -57,7 +58,7 @@ export function ChoghadiyaPage() {
           onDateChange={setDate}
           sun={sunQ.data?.sun ?? null}
           nextSunrise={sunQ.data?.nextSunrise}
-          placeLabel={panchangLoc.placeLabel}
+          placeLabel={hi ? panchangCityInHindi(panchangLoc.placeLabel || '') : panchangLoc.placeLabel}
           hi={hi}
         />
       )}

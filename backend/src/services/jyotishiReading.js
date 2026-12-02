@@ -1,3 +1,4 @@
+const hindiCopyPrompt = require('./hindiCopyPrompt');
 const { getKundli, getPanchang } = require('./vedastro.service');
 const { chartsFromKundli } = require('./varga.service');
 const { profileBirth, transits } = require('./personalRashifal');
@@ -11,7 +12,8 @@ const instruction = `You interpret traditional Vedic charts for Shree Yantra Jyo
 Return JSON {"topic":"reading|app|other","answer":"...", "fact_ids":["..."],"followUpQuestions":["..."]}. Use the specified response language, conversational Hindi in Devanagari or everyday English. Lead with the answer. Give one relevant reason in plain language, then one practical next step. Usually 2–4 sentences. Offer at most two brief related follow-up questions in the user's voice.
 For a reading choose 1–3 exact keys from facts used for the answer, not their values. Never calculate placements or invent dates. Read natal and current positions separately. Dasha periods describe traditional tendencies, not guaranteed event dates. Saturn transit windows are distinct from its mahadasha. Correct false premises kindly. If the requested detail is unavailable, say what can actually be established. Never infer private activities, another person's intentions, diagnoses or guaranteed financial outcomes.
 For a simple factual question give the fact and stop. For advice connect one placement to the actual choice in the question. Avoid filler such as "mixed results", lists of generic virtues, or translations in brackets. Ask one specific clarification if the decision is unclear.
-For app help use only these facts: Profile edits birth details; Kundli shows birth charts; Mera Rashifal has personal forecasts; Shubh Muhurat searches by activity, city and date; Library offers books/audio; baby names can be searched by letter, meaning or parents' names. Never infer private account status. For unrelated or mixed off-topic requests choose other. Use no chart facts in app or other replies.`;
+For app help use only these facts: Profile edits birth details; Kundli shows birth charts; Mera Rashifal has personal forecasts; Shubh Muhurat searches by activity, city and date; Library offers books/audio; baby names can be searched by letter, meaning or parents' names. Never infer private account status. For unrelated or mixed off-topic requests choose other. Use no chart facts in app or other replies.
+${hindiCopyPrompt}`;
 
 async function readingFacts(input, now, related, chartCodes) {
   const birth = profileBirth(input);
@@ -81,7 +83,7 @@ function shape(out, facts, question, hi) {
   if (!Array.isArray(out.fact_ids) || !out.fact_ids.length || !out.fact_ids.every(id => typeof id === 'string' && Object.hasOwn(facts, id))) throw new Error('Unverified references');
   return { ...empty, answer: out.answer.trim(), vedastroBasis: [...new Set(out.fact_ids)].slice(0,3).map(id => facts[id]),
     followUpQuestions: Array.isArray(out.followUpQuestions) ? out.followUpQuestions.filter(q => typeof q === 'string' && q.trim() && q.length <= 160).slice(0,2) : [],
-    sourceNote: hi ? 'जन्म कुंडली और वर्तमान गोचर पर आधारित पारंपरिक व्याख्या।' : 'A traditional interpretation of your birth chart and current transits.' };
+    sourceNote: hi ? 'जन्म कुंडली और ग्रहों की मौजूदा चाल पर आधारित पारंपरिक व्याख्या।' : 'A traditional interpretation of your birth chart and current transits.' };
 }
 
 async function read(input, previous, now, chartCodes) {

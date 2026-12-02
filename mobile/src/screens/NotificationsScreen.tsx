@@ -93,11 +93,11 @@ function Glyph({ name, color, size = 20 }: { name: keyof typeof GLYPHS; color: s
 }
 const DATE_FORMAT = {
   en: new Intl.DateTimeFormat('en-IN', { month: 'short', day: 'numeric' }),
-  hi: new Intl.DateTimeFormat('hi-IN', { month: 'short', day: 'numeric' }),
+  hi: new Intl.DateTimeFormat('hi-IN-u-nu-latn', { month: 'long', day: 'numeric' }),
 };
 const TIMES = {
   en: new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' }),
-  hi: new Intl.DateTimeFormat('hi-IN', { hour: 'numeric', minute: '2-digit' }),
+  hi: new Intl.DateTimeFormat('hi-IN-u-nu-latn', { hour: 'numeric', minute: '2-digit' }),
 };
 const categoryFor = (type: string): Category => type === 'account' ? 'account' : type === 'promo' ? 'offers' : 'predictions';
 const routeFor = (type: string) => type === 'account' ? 'ManageSubscription' : type === 'prediction' ? 'DailyPrediction' : undefined;

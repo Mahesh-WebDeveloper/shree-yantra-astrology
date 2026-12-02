@@ -119,7 +119,7 @@ export function JanamPatriScreen({ navigation }: any) {
 
 
   const generate = async () => {
-    if (!dob || !tob.trim() || !place.trim()) { hError(); dialog(lang === 'hi' ? 'विवरण अधूरा' : 'Details incomplete', lang === 'hi' ? 'जन्म तिथि, समय व स्थान भरें।' : 'Fill date, time & place of birth.'); return; }
+    if (!dob || !tob.trim() || !place.trim()) { hError(); dialog(lang === 'hi' ? 'विवरण अधूरा' : 'Details incomplete', lang === 'hi' ? 'जन्म तिथि, समय और स्थान भरें।' : 'Fill date, time & place of birth.'); return; }
     if (busy) return;
     setBusy(true); setReading(null); setNames(null); setKundli(null); setTimeline(null); setRemedies(null); setGochar(null); setVarga(null); setTransitForecast(null);
     try {
@@ -188,7 +188,7 @@ export function JanamPatriScreen({ navigation }: any) {
       <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
         <View style={styles.intro}>
           <GradientText style={styles.introTitle}>{t('patri.heading', lang === 'hi' ? 'जन्म पत्रिका बनाएँ' : 'Create Janam Patri')}</GradientText>
-          <Text style={[styles.introSub, { color: theme.textMuted }]}>{lang === 'hi' ? 'बच्चे/किसी के भी जन्म विवरण से पूरी कुंडली, शुभ नाम व PDF' : "Full kundli, lucky names & PDF from anyone's birth details"}</Text>
+          <Text style={[styles.introSub, { color: theme.textMuted }]}>{lang === 'hi' ? 'बच्चे/किसी के भी जन्म विवरण से पूरी कुंडली, शुभ नाम और PDF' : "Full kundli, lucky names & PDF from anyone's birth details"}</Text>
         </View>
         <View style={{ gap: 11, marginTop: 6 }}>
           <TextField icon={<UserLine color={theme.gold2} size={19} />} label={lang === 'hi' ? 'नाम (वैकल्पिक)' : 'Name (optional)'} value={name} onChangeText={setName} placeholder={lang === 'hi' ? 'बच्चे का नाम' : "Child's name"} autoCapitalize="words" />

@@ -141,7 +141,7 @@ export const APP_SCREENS: Record<AppScreenId, AppScreen> = {
   library: {
     id: 'library',
     src: library,
-    alt: { en: 'Divine library — aarti sangrah with audio', hi: 'दिव्य पुस्तकालय — आरती संग्रह' },
+    alt: { en: 'Divine library — aarti sangrah with audio', hi: 'भक्ति संग्रह — आरती संग्रह' },
     crop: TAB_CROP,
   },
   vedic_reading: {

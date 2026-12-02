@@ -155,7 +155,7 @@ export function PeriodForecast({ period }: { period: PredPeriod }) {
 
       <SaralVivaran text={data.saralVivaran} />
 
-      <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'आपकी जन्म कुंडली, दशा व गोचर पर आधारित।' : 'Based on your birth chart, dasha & transits.'}</Text>
+      <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'आपकी जन्म कुंडली, दशा और गोचर पर आधारित।' : 'Based on your birth chart, dasha & transits.'}</Text>
       <View style={{ height: 8 }} />
     </View>
   );

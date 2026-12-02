@@ -12,10 +12,10 @@ export function ShowcaseLibrary() {
           <div className="showcase-library__head">
             <p className="showcase-kicker w-fit">
               <span className="showcase-kicker__mark" aria-hidden />
-              <span>{hi ? 'दिव्य पुस्तकालय' : 'Divine Library'}</span>
+              <span>{hi ? 'भक्ति संग्रह' : 'Divine Library'}</span>
             </p>
             <h2 className="mt-4 font-playfair text-[2rem] font-bold tracking-tight text-[var(--sy-text)] sm:text-[2.5rem]">
-              {hi ? 'मंत्र, शास्त्र व वैदिक ज्ञान — एक जेब में' : 'Mantras, scriptures & Vedic wisdom — in your pocket'}
+              {hi ? 'मंत्र, शास्त्र और वैदिक ज्ञान — एक जेब में' : 'Mantras, scriptures & Vedic wisdom — in your pocket'}
             </h2>
             <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--sy-text-soft)]">
               {hi

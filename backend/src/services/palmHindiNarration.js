@@ -1,3 +1,4 @@
+const hindiCopyPrompt = require('./hindiCopyPrompt');
 const titles = {
   heart: 'दिल की रेखा',
   head: 'सोच की रेखा',
@@ -86,7 +87,7 @@ async function generatePalmCopy(input, instruction, schema, { request, signal, k
       method: 'POST', redirect: 'error', signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: instruction }] },
+        systemInstruction: { parts: [{ text: instruction + '\n' + hindiCopyPrompt }] },
         contents: [{ parts: [{ text: JSON.stringify(input) }] }],
         generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens, temperature },
       }),

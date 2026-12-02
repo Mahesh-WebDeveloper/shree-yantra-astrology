@@ -64,7 +64,7 @@ export function SignInScreen({ navigation }: any) {
       navigation.replace(nextScreen, nextScreen === 'Subscribe' ? { authScreen: 'SignIn' } : undefined);
     } catch (err: any) {
       hError();
-      dialog(hi ? 'साइन इन विफल' : 'Sign in failed', err?.message || 'Galat email/mobile ya password.', [{ text: hi ? 'ठीक है' : 'OK' }]);
+      dialog(hi ? 'साइन इन नहीं हो पाया' : 'Sign in failed', err?.message || 'Galat email/mobile ya password.', [{ text: hi ? 'ठीक है' : 'OK' }]);
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +103,7 @@ export function SignInScreen({ navigation }: any) {
         {/* form */}
         <View style={{ gap: 14, marginTop: 4 }}>
           <TextField icon={<MailIcon color={theme.gold2} size={20} />} label={t('signin.emailOrMobile', 'Email or Mobile')} value={id} onChangeText={setId} placeholder="you@cosmos.com or +91 ..." keyboardType="email-address" error={errors.id} />
-          <TextField icon={<LockIcon color={theme.gold2} size={20} />} label={t('signin.password', 'Password')} value={pw} onChangeText={setPw} placeholder={hi ? 'अपना पासवर्ड दर्ज करें' : 'Enter your password'} secureTextEntry error={errors.pw} />
+          <TextField icon={<LockIcon color={theme.gold2} size={20} />} label={t('signin.password', 'Password')} value={pw} onChangeText={setPw} placeholder={hi ? 'अपना पासवर्ड डालें' : 'Enter your password'} secureTextEntry error={errors.pw} />
 
           <View style={styles.rowBetween}>
             <Pressable style={styles.remember} onPress={() => { hSelect(); setRemember((r) => !r); }} hitSlop={6}>

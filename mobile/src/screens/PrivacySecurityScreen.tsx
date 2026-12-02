@@ -113,27 +113,27 @@ export function PrivacySecurityScreen({ navigation }: any) {
   };
 
   return (
-    <Page title={hi ? 'गोपनीयता व सुरक्षा' : 'Privacy & Security'} onBack={() => { hTap(); navigation.goBack(); }}>
+    <Page title={hi ? 'गोपनीयता और सुरक्षा' : 'Privacy & Security'} onBack={() => { hTap(); navigation.goBack(); }}>
       {/* intro */}
       <Card contentStyle={styles.intro}>
         <View style={[styles.shieldWrap, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.10)' : '#ffffff' }]}>
           <Svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke={theme.gold1} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z" /><Polyline points="9 12 11 14 15 10" /></Svg>
         </View>
-        <Text style={[styles.introTitle, { color: theme.text }]}>{hi ? 'आपका डेटा सुरक्षित है' : 'Your data is protected'}</Text>
-        <Text style={[styles.introSub, { color: theme.textMuted }]}>{hi ? 'सिंगल-डिवाइस लॉगिन, सुरक्षित कीस्टोर व एन्क्रिप्टेड कनेक्शन — और नीचे आपकी सहमति के नियंत्रण।' : 'Single-device login, secure keystore & encrypted connections — with your consent controls below.'}</Text>
+        <Text style={[styles.introTitle, { color: theme.text }]}>{hi ? 'आपकी जानकारी सुरक्षित है' : 'Your data is protected'}</Text>
+        <Text style={[styles.introSub, { color: theme.textMuted }]}>{hi ? 'सिंगल-डिवाइस लॉगिन, सुरक्षित कीस्टोर और एन्क्रिप्टेड कनेक्शन — और नीचे आपकी सहमति के नियंत्रण।' : 'Single-device login, secure keystore & encrypted connections — with your consent controls below.'}</Text>
       </Card>
 
       <SectionLabel text={hi ? 'गोपनीयता' : 'Privacy'} theme={theme} />
       <Card padded={false} contentStyle={styles.listCard}>
-        <ToggleRow icon="chart" title={hi ? 'उपयोग विश्लेषण' : 'Usage Analytics'} sub={hi ? 'ऐप को बेहतर बनाने हेतु अनाम उपयोग-डेटा साझा करें' : 'Share anonymous app usage to improve'} value={p.analytics} onValueChange={setAnalytics} theme={theme} last />
+        <ToggleRow icon="chart" title={hi ? 'ऐप के इस्तेमाल की जानकारी' : 'Usage Analytics'} sub={hi ? 'ऐप कैसे इस्तेमाल होता है, इसकी जानकारी अपनी पहचान बताए बिना साझा करें' : 'Share anonymous app usage to improve'} value={p.analytics} onValueChange={setAnalytics} theme={theme} last />
       </Card>
 
       <SectionLabel text={hi ? 'नीतियाँ' : 'Policies'} theme={theme} />
       <Card padded={false} contentStyle={styles.listCard}>
         <ActionRow icon="doc" title={hi ? 'गोपनीयता नीति' : 'Privacy Policy'} sub={hi ? 'हम आपकी जानकारी कैसे संभालते हैं' : 'How we handle your information'} onPress={() => { hTap(); openLegalPage('privacy', hi); }} theme={theme} />
-        <ActionRow icon="doc" title={hi ? 'सेवा की शर्तें' : 'Terms of Service'} sub={hi ? 'हमारे नियम व शर्तें' : 'Our terms & conditions'} onPress={() => { hTap(); openLegalPage('terms', hi); }} theme={theme} />
-        <ActionRow icon="trash" title={hi ? 'खाता और डेटा हटाएँ' : 'Delete account and data'} sub={hi ? 'वेबसाइट पर अनुरोध भेजें' : 'Request deletion on our website'} onPress={() => { hTap(); openLegalPage('delete-account', hi); }} theme={theme} />
-        <ActionRow icon="mail" title={hi ? 'डेटा अनुरोध / शिकायत' : 'Data Request / Grievance'} sub={hi ? 'डेटा की प्रति, सुधार या हटाने हेतु सहायता से संपर्क करें' : 'Contact support for a copy, correction or deletion of your data'} onPress={() => { hTap(); navigation.navigate('Help'); }} theme={theme} last />
+        <ActionRow icon="doc" title={hi ? 'सेवा की शर्तें' : 'Terms of Service'} sub={hi ? 'हमारे नियम और शर्तें' : 'Our terms & conditions'} onPress={() => { hTap(); openLegalPage('terms', hi); }} theme={theme} />
+        <ActionRow icon="trash" title={hi ? 'खाता और जानकारी हटाएँ' : 'Delete account and data'} sub={hi ? 'वेबसाइट पर अनुरोध भेजें' : 'Request deletion on our website'} onPress={() => { hTap(); openLegalPage('delete-account', hi); }} theme={theme} />
+        <ActionRow icon="mail" title={hi ? 'अपनी जानकारी या शिकायत के बारे में लिखें' : 'Data Request / Grievance'} sub={hi ? 'अपनी जानकारी की कॉपी लेने, उसमें सुधार करने या उसे हटाने के लिए हमसे संपर्क करें' : 'Contact support for a copy, correction or deletion of your data'} onPress={() => { hTap(); navigation.navigate('Help'); }} theme={theme} last />
       </Card>
 
       <Text style={[styles.foot, { color: theme.textMuted }]}>{hi ? '🔒 सिंगल-डिवाइस लॉगिन सक्रिय है — नए डिवाइस पर साइन-इन करते ही पुराना अपने-आप लॉगआउट हो जाता है।' : '🔒 Single-device login is active — signing in on a new device signs the old one out automatically.'}</Text>

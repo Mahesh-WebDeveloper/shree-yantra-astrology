@@ -19,7 +19,8 @@ import { locationForPanchang } from '../lib/deviceLocation';
 import { useAppConfig, useScreen, useBranding } from '../context/AppConfigProvider';
 import { useT, useLang } from '../i18n/LanguageProvider';
 
-const MON_HI = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस'];
+const MON_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+const PANCHANG_MONTH_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
 import { openAppDrawer } from '../navigation/AppDrawerHost';
 
 const WELCOME_DEFAULT_BIRTH = { dob: '01-01-2000', tob: '06:42', tz: '+05:30', place: 'Jaipur' };
@@ -136,12 +137,12 @@ const JYOTHISHI_IMG = require('../../assets/jyothishi.png');
 type SvcTint = readonly [string, string, string];
 const SERVICES: { key: string; en: string; hi: string; subEn: string; subHi: string; icon: ServiceIconName; accent: string; route: string; tint: SvcTint; lightTint: SvcTint }[] = [
   { key: 'horoscope', en: 'Rashifal · 12 Signs', hi: '12 राशियाँ', subEn: "Today's horoscope for every zodiac sign", subHi: 'हर राशि का आज का राशिफल', icon: 'zodiac', accent: '#e3b6f7', route: 'Predictions', tint: ['#6d3b8f', '#3a1f5e', '#1d0f38'], lightTint: ['#efdcff', '#f6ecff', '#fdf8ff'] },
-  { key: 'milan', en: 'Kundli Milan', hi: 'कुंडली मिलान', subEn: 'Match two kundlis for marriage (36 guna)', subHi: 'विवाह हेतु दो कुंडली मिलान (36 गुण)', icon: 'milan', accent: '#f5a3ba', route: 'KundliMatch', tint: ['#9c2f54', '#5e1c38', '#2c0e1f'], lightTint: ['#fbe1ec', '#fdeef4', '#fff8fb'] },
+  { key: 'milan', en: 'Kundli Milan', hi: 'कुंडली मिलान', subEn: 'Match two kundlis for marriage (36 guna)', subHi: 'शादी के लिए 36 गुण मिलान और दोष जांच', icon: 'milan', accent: '#f5a3ba', route: 'KundliMatch', tint: ['#9c2f54', '#5e1c38', '#2c0e1f'], lightTint: ['#fbe1ec', '#fdeef4', '#fff8fb'] },
   { key: 'chog', en: 'Choghadiya', hi: 'चौघड़िया', subEn: 'Find the good time for any work', subHi: 'किसी भी काम का शुभ समय', icon: 'clock', accent: '#84e8b4', route: 'Choghadiya', tint: ['#1e7a54', '#11543a', '#0a2c20'], lightTint: ['#daf2e4', '#ebfaf1', '#f5fdf9'] },
-  { key: 'muhurat', en: 'Shubh Muhurat', hi: 'शुभ मुहूर्त', subEn: 'Best day & time for griha pravesh, vivah…', subHi: 'गृह प्रवेश, विवाह आदि का शुभ दिन व समय', icon: 'calendar', accent: '#f3cd7e', route: 'Muhurat', tint: ['#9a6418', '#5c3a10', '#2e1d08'], lightTint: ['#fbeccf', '#fef5e2', '#fffbf2'] },
-  { key: 'baby', en: 'Child Name Finder', hi: 'शिशु के शुभ नाम', subEn: 'Lucky names with meaning for your child', subHi: 'अर्थ सहित बच्चे के सुंदर व शुभ नाम', icon: 'name', accent: '#8ce0e0', route: 'BabyNames', ...serviceSurfaces.baby },
-  { key: 'numerology', en: 'Numerology', hi: 'अंकशास्त्र', subEn: 'Mulank, Bhagyank, Lo Shu grid & lucky numbers', subHi: 'मूलांक, भाग्यांक, लो-शु ग्रिड व शुभ अंक', icon: 'name', accent: '#cbb1f2', route: 'Numerology', ...serviceSurfaces.numerology },
-  { key: 'vastu', en: 'Vastu Shastra', hi: 'वास्तु शास्त्र', subEn: 'Home audit, corrections and Vastu map', subHi: 'घर का ऑडिट, सुधार और वास्तु नक्शा', icon: 'vastu', accent: '#f0c65e', route: 'Vastu', ...serviceSurfaces.vastu },
+  { key: 'muhurat', en: 'Shubh Muhurat', hi: 'शुभ मुहूर्त', subEn: 'Best day & time for griha pravesh, vivah…', subHi: 'शादी, गृह प्रवेश और नए काम के शुभ दिन', icon: 'calendar', accent: '#f3cd7e', route: 'Muhurat', tint: ['#9a6418', '#5c3a10', '#2e1d08'], lightTint: ['#fbeccf', '#fef5e2', '#fffbf2'] },
+  { key: 'baby', en: 'Child Name Finder', hi: 'शिशु के शुभ नाम', subEn: 'Lucky names with meaning for your child', subHi: 'अर्थ सहित बच्चे के सुंदर और शुभ नाम', icon: 'name', accent: '#8ce0e0', route: 'BabyNames', ...serviceSurfaces.baby },
+  { key: 'numerology', en: 'Numerology', hi: 'अंकशास्त्र', subEn: 'Mulank, Bhagyank, Lo Shu grid & lucky numbers', subHi: 'मूलांक, भाग्यांक और आपका शुभ अंक', icon: 'name', accent: '#cbb1f2', route: 'Numerology', ...serviceSurfaces.numerology },
+  { key: 'vastu', en: 'Vastu Shastra', hi: 'वास्तु शास्त्र', subEn: 'Home audit, corrections and Vastu map', subHi: 'घर और दुकान के लिए सही वास्तु उपाय', icon: 'vastu', accent: '#f0c65e', route: 'Vastu', ...serviceSurfaces.vastu },
 ];
 
 const SERVICE_LIGHT_ACCENT: Record<string, string> = {
@@ -197,7 +198,7 @@ function AskJyotishiCard({ title, invitation, onPress }: { title: string; invita
           borderColor: theme.isDark ? '#624437' : '#ebcbb9',
         }]}>
           <Text style={[styles.jyotishiInvitation, { color: theme.textSoft, fontFamily: hi ? fonts.devanagari : fonts.inter }]}>
-            {t('home.jyotishi.hello', 'Namaste!')} {invitation}
+            {hi ? invitation : `${t('home.jyotishi.hello', 'Namaste!')} ${invitation}`}
           </Text>
         </View>
         <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.jyotishiAction}>
@@ -376,15 +377,15 @@ export function WelcomeScreen({ navigation }: any) {
 
   const d = new Date();
   const todayLabel = `${t('home.today', 'Today')}, ${d.getDate()} ${(hi ? MON_HI : MON3)[d.getMonth()]} ${d.getFullYear()}`;
-  const dateShort = `${d.getDate()} ${(hi ? MON_HI : MON3)[d.getMonth()]}`;
+  const dateShort = `${d.getDate()} ${(hi ? PANCHANG_MONTH_HI : MON3)[d.getMonth()]}`;
 
-  // Time-of-day greeting — सुप्रभात / Good morning, with a matching sun/moon glyph.
+  // Keep the time-of-day glyph in both languages.
   const hour = d.getHours();
-  const greeting = hour < 5 ? (hi ? 'शुभ रात्रि' : 'Good night')
-    : hour < 12 ? (hi ? 'सुप्रभात' : 'Good morning')
-      : hour < 17 ? (hi ? 'शुभ अपराह्न' : 'Good afternoon')
-        : hour < 21 ? (hi ? 'शुभ संध्या' : 'Good evening')
-          : (hi ? 'शुभ रात्रि' : 'Good night');
+  const greeting = hour < 5 ? 'Good night'
+    : hour < 12 ? 'Good morning'
+      : hour < 17 ? 'Good afternoon'
+        : hour < 21 ? 'Good evening'
+          : 'Good night';
   const greetKind: 'sun' | 'moon' = hour >= 5 && hour < 17 ? 'sun' : 'moon';
 
   // hasPred = real rashifal loaded. _fallback / null → show honest state, NOT fabricated lucky numbers.
@@ -395,7 +396,9 @@ export function WelcomeScreen({ navigation }: any) {
   const rashiSign = hasPred ? pred?.basis?.moonSign || null : naamRashi(user?.name);
   const rashiImg = rashiImage(rashiSign);
   const rashiLabel = rashiSign
-    ? `${hasPred ? (hi ? 'जन्म' : 'Birth') : (hi ? 'नाम' : 'Name')}: ${hi ? aSign(rashiSign, lang) : rashiSign.toUpperCase()}`
+    ? hi
+      ? (hasPred ? `${aSign(rashiSign, lang)} राशि` : `नाम: ${aSign(rashiSign, lang)}`)
+      : `${hasPred ? 'Birth' : 'Name'}: ${rashiSign.toUpperCase()}`
     : '';
   const welcomeAccent = theme.isDark ? '#edc485' : '#854b24';
   const heroColors: [string, string, string] = theme.isDark
@@ -465,16 +468,16 @@ export function WelcomeScreen({ navigation }: any) {
           <View style={styles.greetRow}>
             <GreetGlyph kind={greetKind} color={welcomeAccent} />
             <Text style={[styles.greetText, { color: welcomeAccent, fontFamily: hi ? fonts.devanagari : fonts.interSemi }]}>
-              {greeting}, {firstName}
+              {hi ? `नमस्ते, ${firstName} 🙏` : `${greeting}, ${firstName}`}
             </Text>
           </View>
           <View style={styles.welcomeTitleRow}>
             <View style={styles.welcomeTitleCopy}>
               <GradientText colors={heroColors} style={[styles.welcomeTitle, { fontFamily: hi ? fonts.devanagariBold : fonts.playfairBold }]}>
-                {home.t('greeting', t('home.greeting', 'Welcome'))}, {firstName}
+                {home.t('greeting', t('home.greeting', 'Welcome'))}{hi ? '' : `, ${firstName}`}
               </GradientText>
             </View>
-            <Text style={{ fontSize: 19 }} accessible={false} importantForAccessibility="no">🙏</Text>
+            <Text style={{ fontSize: 19 }} accessible={false} importantForAccessibility="no">{hi ? '' : '🙏'}</Text>
           </View>
           <Text style={[styles.welcomeSub, { color: theme.textSoft, fontFamily: hi ? fonts.devanagari : fonts.inter }]}>
             {home.t('subtitle', t('home.dailyHoroscope', 'Your Daily Horoscope'))}

@@ -183,7 +183,7 @@ export function EditProfileScreen({ navigation, route }: any) {
     hSuccess();
     uploadAvatar(uri)
       .then((r) => updateStoredUser({ profile: { avatar: r.avatar } }))
-      .catch((e) => dialog(lang === 'hi' ? 'अपलोड विफल' : 'Upload failed', e?.message || (lang === 'hi' ? 'फ़ोटो सर्वर पर सहेजी नहीं जा सकी।' : 'Photo could not be saved on the server.')));
+      .catch((e) => dialog(lang === 'hi' ? 'फ़ोटो अपलोड नहीं हुई' : 'Upload failed', e?.message || (lang === 'hi' ? 'फ़ोटो सर्वर पर सहेजी नहीं जा सकी।' : 'Photo could not be saved on the server.')));
   };
   const openCamera = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -245,7 +245,7 @@ export function EditProfileScreen({ navigation, route }: any) {
   };
 
   return (
-    <Page title={lang === 'hi' ? 'प्रोफ़ाइल संपादित करें' : 'Edit Profile'} onBack={() => { hTap(); navigation.goBack(); }}>
+    <Page title={lang === 'hi' ? 'प्रोफ़ाइल बदलें' : 'Edit Profile'} onBack={() => { hTap(); navigation.goBack(); }}>
       <Card style={styles.avatarCardOuter} contentStyle={styles.avatarCardInner}>
         <View style={styles.avatarWrap}>
           {/* delicate outer hairline ring (with a gap) — premium medallion frame */}
@@ -266,8 +266,8 @@ export function EditProfileScreen({ navigation, route }: any) {
       <Card contentStyle={styles.formCard}>
         <View style={styles.formGap}>
           <TextField icon={<UserLine color={theme.gold2} size={20} />} label={t('profile.fullName', 'Full Name')} value={name} onChangeText={setName} placeholder="Raj Kumar" autoCapitalize="words" editable={nameEditable} error={nameErr ? (hi ? 'आवश्यक' : 'Required') : null} />
-          <TextField icon={<MailIcon color={theme.gold2} size={20} />} label={t('profile.email', 'Email')} value={email} onChangeText={setEmail} placeholder="raj.kumar@cosmos.com" keyboardType="email-address" error={emailErr ? (hi ? 'वैध ईमेल दर्ज करें' : 'Enter a valid email') : null} />
-          <TextField icon={<UserLine color={theme.gold2} size={20} />} label={t('auth.mobileNumber', 'Mobile Number')} value={mobile} onChangeText={setMobile} placeholder="+91 98765 43210" keyboardType="phone-pad" error={mobileErr ? (hi ? 'वैध मोबाइल नंबर दर्ज करें' : 'Enter a valid mobile number') : null} />
+          <TextField icon={<MailIcon color={theme.gold2} size={20} />} label={t('profile.email', 'Email')} value={email} onChangeText={setEmail} placeholder="raj.kumar@cosmos.com" keyboardType="email-address" error={emailErr ? (hi ? 'सही ईमेल पता लिखें' : 'Enter a valid email') : null} />
+          <TextField icon={<UserLine color={theme.gold2} size={20} />} label={t('auth.mobileNumber', 'Mobile Number')} value={mobile} onChangeText={setMobile} placeholder="+91 98765 43210" keyboardType="phone-pad" error={mobileErr ? (hi ? 'सही मोबाइल नंबर डालें' : 'Enter a valid mobile number') : null} />
           {!nameEditable && <Text style={[styles.lockNote, { color: theme.textMuted }]}>🔒 {hi ? 'नाम में बदलाव अभी बंद है। मदद के लिए सहायता से संपर्क करें।' : 'Name editing is currently disabled. Contact support for help.'}</Text>}
         </View>
       </Card>
@@ -276,7 +276,7 @@ export function EditProfileScreen({ navigation, route }: any) {
       <Card contentStyle={styles.formCard}>
         <View style={styles.formGap}>
           <PickerField icon={<CalendarIcon color={theme.gold2} size={20} />} label={t('profile.dob', 'Date of Birth')} value={fmtDob(dob)} onPress={() => { hTap(); setShowDate(true); }} theme={theme} locked={!dobEditable} />
-          {!dobEditable && <Text style={[styles.lockNote, { color: theme.textMuted }]}>🔒 {hi ? 'जन्म तिथि में बदलाव अभी बंद है (सटीक कुंडली के लिए)। मदद हेतु सहायता से संपर्क करें।' : 'Date of birth editing is currently disabled (to keep your kundli accurate). Contact support for help.'}</Text>}
+          {!dobEditable && <Text style={[styles.lockNote, { color: theme.textMuted }]}>🔒 {hi ? 'जन्म तिथि में बदलाव अभी बंद है (सटीक कुंडली के लिए)। मदद के लिए सहायता से संपर्क करें।' : 'Date of birth editing is currently disabled (to keep your kundli accurate). Contact support for help.'}</Text>}
           <TimeField value={tob} onChangeText={setTob} onClock={() => { hTap(); setShowTime(true); }} theme={theme} hi={hi} />
           <BirthPlaceField label={t('profile.place', 'Place of Birth')} value={place} onChangeText={setPlace} onSelect={setBirthLocation} placeholder="Agolai, Jodhpur, Rajasthan" />
 

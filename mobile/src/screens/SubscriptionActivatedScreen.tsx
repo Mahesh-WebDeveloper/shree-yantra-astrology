@@ -172,7 +172,7 @@ const sw = (c: string) => ({ width: 22, height: 22, viewBox: '0 0 24 24', fill: 
 const PERKS = [
   { label: 'Unlimited\npredictions', labelHi: 'असीमित\nभविष्यवाणी', icon: (c: string) => <Svg {...sw(c)}><Polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></Svg> },
   { label: 'Full kundli\nanalysis', labelHi: 'पूर्ण कुंडली\nविश्लेषण', icon: (c: string) => <Svg {...sw(c)}><Rect x={3} y={3} width={18} height={18} /><Line x1={3} y1={3} x2={21} y2={21} /><Line x1={21} y1={3} x2={3} y2={21} /></Svg> },
-  { label: 'Divine library\naudio & books', labelHi: 'दिव्य पुस्तकालय\nऑडियो और पुस्तकें', icon: (c: string) => <Svg {...sw(c)}><Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></Svg> },
+  { label: 'Divine library\naudio & books', labelHi: 'भक्ति संग्रह\nऑडियो और पुस्तकें', icon: (c: string) => <Svg {...sw(c)}><Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></Svg> },
 ];
 
 const TRIAL_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

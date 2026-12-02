@@ -118,11 +118,11 @@ function scoreWindow(p, rule, ctx, tw) {
   }
   // second person (couple muhurat — bride/groom): the day must be clean for BOTH
   if (ctx.nameRashi2 && p.moon && p.moon.sign && chandraHouse(ctx.nameRashi2, p.moon.sign) === 8) {
-    return { ok: false, reject: { en: 'Chandra Ashtam for partner', hi: 'साथी हेतु चंद्र अष्टम' } };
+    return { ok: false, reject: { en: 'Chandra Ashtam for partner', hi: 'साथी के लिए चंद्र अष्टम' } };
   }
   if (ctx.janmaNak2 && p.nakshatra && p.nakshatra.num) {
     const t2 = taraOf(ctx.janmaNak2, p.nakshatra.num);
-    if (t2 && !t2.ok) return { ok: false, reject: { en: `${t2.en} Tara for partner`, hi: `साथी हेतु ${t2.hi} तारा` } };
+    if (t2 && !t2.ok) return { ok: false, reject: { en: `${t2.en} Tara for partner`, hi: `साथी के लिए ${t2.hi} तारा` } };
   }
 
   const br = [];

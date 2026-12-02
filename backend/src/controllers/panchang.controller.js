@@ -146,7 +146,7 @@ const buildFestivalDetail = ({ panchang, observance, lang }) => {
       end: p.end,
       quality: 'auspicious',
       advice: L === 'hi'
-        ? (p.name === 'Abhijit Muhurat' ? 'किसी भी सामान्य शुभ कार्य के लिए श्रेष्ठ मध्याह्न समय।' : p.name === 'Brahma Muhurat' ? 'प्रार्थना, ध्यान, जप और अध्ययन के लिए उत्तम।' : p.note)
+        ? (p.name === 'Abhijit Muhurat' ? 'किसी भी सामान्य शुभ कार्य के लिए श्रेष्ठ मध्याह्न समय।' : p.name === 'Brahma Muhurat' ? 'प्रार्थना, ध्यान, जप और पढ़ाई के लिए उत्तम।' : p.note)
         : p.note,
       source: 'daily-panchang',
     }));

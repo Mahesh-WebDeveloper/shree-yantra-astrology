@@ -19,7 +19,7 @@ const GROUP_COPY = {
   },
   spirit: {
     en: { title: 'Sacred library', body: 'Scriptures, stotra, mantra, aarti, chalisa and daily shloka.' },
-    hi: { title: 'दिव्य पुस्तकालय', body: 'ग्रंथ, स्तोत्र, मंत्र, आरती, चालीसा और दैनिक श्लोक।' },
+    hi: { title: 'भक्ति संग्रह', body: 'ग्रंथ, स्तोत्र, मंत्र, आरती, चालीसा और दैनिक श्लोक।' },
   },
 } as const
 

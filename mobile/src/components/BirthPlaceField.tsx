@@ -180,7 +180,7 @@ export function BirthPlaceField({ label, value, onChangeText, onSelect, placehol
           })}
           {!!message && <Text style={[styles.hint, { color: theme.textMuted }]}>{message}</Text>}
           <Text style={[styles.source, { color: theme.textMuted }]}>
-            {lang === 'hi' ? 'सुझाव चुनें; न मिले तो पूरा गाँव, तहसील, ज़िला व राज्य लिखें।' : 'Select a suggestion, or type full village, tehsil, district and state.'}
+            {lang === 'hi' ? 'सुझाव चुनें; न मिले तो पूरा गाँव, तहसील, ज़िला और राज्य लिखें।' : 'Select a suggestion, or type full village, tehsil, district and state.'}
           </Text>
         </View>
       )}

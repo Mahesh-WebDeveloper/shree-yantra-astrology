@@ -9,7 +9,7 @@ export function OccasionsPage() {
   return (
     <FeaturePageShell route="/library" titleEn="Shubh Avsar" titleHi="शुभ अवसर">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <p className="mb-6 text-center text-sm text-[var(--sy-text-soft)]">
         {hi

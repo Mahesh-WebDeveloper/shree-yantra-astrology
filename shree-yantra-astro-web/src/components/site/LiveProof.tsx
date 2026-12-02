@@ -14,7 +14,7 @@ const CITIES = [
 ]
 
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const MONTHS_HI = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस']
+const MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
 
 /** "25 Jul 2026" / "25 जुल 2026" — always English numerals. */
 function longDate(dmy: string, hi: boolean) {
@@ -213,7 +213,7 @@ export function LiveProof() {
               <p className="sy-h3">{t('पंचांग की जानकारी उपलब्ध नहीं है', 'Panchang information is currently unavailable')}</p>
               <p className="sy-body mt-3">
                 {t(
-                  'इस समय पंचांग सेवा से संपर्क नहीं हो पा रहा है। अनुमानित जानकारी दिखाने के बजाय हम सही डेटा उपलब्ध होने तक प्रतीक्षा करते हैं। कृपया कुछ समय बाद दोबारा प्रयास करें।',
+                  'इस समय पंचांग सेवा से संपर्क नहीं हो पा रहा है। अनुमानित जानकारी दिखाने के बजाय हम सही जानकारी मिलने तक इंतज़ार करते हैं। कृपया कुछ समय बाद दोबारा प्रयास करें।',
                   'The Panchang service cannot be reached at the moment. Rather than display estimated information, we wait for verified data. Please try again shortly.',
                 )}
               </p>

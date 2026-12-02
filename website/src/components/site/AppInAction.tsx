@@ -112,7 +112,7 @@ const DEMOS: Demo[] = [
     rail: { hi: 'कुंडली के आधार पर उत्तर', en: 'Answers informed by your chart' },
     title: { hi: 'ज्योतिषी से प्रश्न', en: 'Ask the Jyotishi' },
     caption: {
-      hi: 'अपना प्रश्न सामान्य भाषा में पूछें। उत्तर तैयार करते समय आपकी कुंडली, दशा और वर्तमान गोचर को ध्यान में रखा जाता है।',
+      hi: 'अपना प्रश्न सामान्य भाषा में पूछें। उत्तर तैयार करते समय आपकी कुंडली, दशा और ग्रहों की मौजूदा चाल को ध्यान में रखा जाता है।',
       en: 'Ask in your own words. Responses consider your birth chart, dasha and current transits.',
     },
     facts: [

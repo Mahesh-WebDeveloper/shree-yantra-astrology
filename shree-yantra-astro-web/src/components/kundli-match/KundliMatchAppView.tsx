@@ -344,7 +344,7 @@ export function KundliMatchAppView() {
       const res = await getKundliMatch(boyBirth, girlBirth)
       setResult(res)
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : hi ? 'कृपया दोबारा प्रयास करें।' : 'Please try again.'
+      const msg = e instanceof Error ? e.message : hi ? 'फिर से कोशिश करें।' : 'Please try again.'
       setError(msg)
     } finally {
       setBusy(false)
@@ -371,7 +371,7 @@ export function KundliMatchAppView() {
         </GradientText>
         <p className="match-intro-sub">
           {hi ?
-            '36 गुण अष्टकूट विधि से शादी की अनुकूलता जानें — असली कुंडली गणना के साथ सरल व्याख्या।'
+            'दोनों की कुंडलियाँ मिलाकर देखें कि 36 में से कितने गुण मिलते हैं और उनका क्या मतलब है।'
           : 'Marriage compatibility by the 36-guna Ashtakoot method — real chart calculation with simple explanation.'}
         </p>
       </header>

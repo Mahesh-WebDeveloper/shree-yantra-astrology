@@ -78,7 +78,7 @@ async function fetchT(url: string, options: RequestInit = {}, timeoutMs = REQUES
     if (msg.includes('abort')) {
       throw createApiError(
         apiLang === 'hi'
-          ? 'अनुरोध समय सीमा से बाहर। कनेक्शन जांचें और पुनः प्रयास करें।'
+          ? 'अनुरोध समय सीमा से बाहर। कनेक्शन जांचें और फिर कोशिश करें।'
           : 'Request timed out. Check your connection and try again.',
         true,
       )

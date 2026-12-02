@@ -1,3 +1,4 @@
+import { panchangCityInHindi } from '@/lib/location'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FeaturePageShell } from '@/components/feature/FeaturePageShell'
@@ -68,7 +69,7 @@ export function PanchangPage() {
     staleTime: 24 * 60 * 60_000,
   })
 
-  const placeLabel = panchangLoc.placeLabel
+  const placeLabel = hi ? panchangCityInHindi(panchangLoc.placeLabel || '') : panchangLoc.placeLabel
   const where = panchangLoc.where
 
   return (

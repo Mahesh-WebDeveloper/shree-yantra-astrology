@@ -419,7 +419,7 @@ function computeGrahaMaitri(boyR, girlR) {
     boy: PLANET_NAME[lp], girl: PLANET_NAME[lg],
     boyHi: PLANET_NAME_HI[lp], girlHi: PLANET_NAME_HI[lg],
     note: `Lords: ${PLANET_NAME[lp]} & ${PLANET_NAME[lg]} (${rel}).`,
-    noteHi: `स्वामी: ${PLANET_NAME_HI[lp]} व ${PLANET_NAME_HI[lg]}।`,
+    noteHi: `स्वामी: ${PLANET_NAME_HI[lp]} और ${PLANET_NAME_HI[lg]}।`,
   };
 }
 
@@ -518,7 +518,7 @@ function computeBhakoot(boyR, girlR) {
       ? 'No Bhakoot dosha — favourable for health/prosperity.'
       : `Bhakoot dosha (${d1}-${d2} relation) — inauspicious.`,
     noteHi: got === 7
-      ? 'भकूट दोष नहीं — स्वास्थ्य/समृद्धि हेतु शुभ।'
+      ? 'भकूट दोष नहीं — स्वास्थ्य/समृद्धि के लिए शुभ।'
       : `भकूट दोष (${d1}-${d2}) — अशुभ।`,
   };
 }

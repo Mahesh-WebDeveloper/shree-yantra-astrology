@@ -39,21 +39,21 @@ export const PAGE_CATALOG: Record<string, {
     group: 'App Pages',
     order: 1,
     fields: {
-      greeting: bi('Welcome', 'स्वागत है'),
+      greeting: bi('Welcome', 'आपका दिन शुभ हो'),
       subtitle: bi('Your Daily Horoscope', 'आपका दैनिक राशिफल'),
-      sectionTitle: bi('Explore Premium Features', 'प्रीमियम सुविधाएँ देखें'),
+      sectionTitle: bi('Explore Premium Features', 'विशेष सेवाएँ'),
       featurePredTitle: bi('My Rashifal', 'मेरा राशिफल'),
-      featurePredDesc: bi('YOUR personal horoscope — daily, weekly, monthly & yearly from your birth chart', 'आपका व्यक्तिगत राशिफल — अपनी जन्म कुंडली से दैनिक, साप्ताहिक, मासिक व वार्षिक'),
-      featureKundliTitle: bi('Kundli / Birth Chart', 'कुंडली / जन्म कुंडली'),
-      featureKundliDesc: bi('View your detailed birth chart and planetary positions', 'अपनी विस्तृत जन्म कुंडली और ग्रहों की स्थिति देखें'),
-      featureAiTitle: bi('Ask the Astrologer', 'ज्योतिषी से प्रश्न पूछें'),
-      featureAiDesc: bi('Ask personal questions using your chart and precise planetary data', 'अपनी कुंडली और सटीक ग्रह डेटा के आधार पर प्रश्न पूछें'),
+      featurePredDesc: bi('YOUR personal horoscope — daily, weekly, monthly & yearly from your birth chart', 'अपनी कुंडली से दिन, हफ़्ते, महीने और साल का राशिफल जानें'),
+      featureKundliTitle: bi('Kundli / Birth Chart', 'जन्म कुंडली'),
+      featureKundliDesc: bi('View your detailed birth chart and planetary positions', 'ग्रह दशा, योग और पूरा फलादेश जानें'),
+      featureAiTitle: bi('Ask the Astrologer', 'ज्योतिषी से सवाल पूछें'),
+      featureAiDesc: bi('Ask personal questions using your chart and precise planetary data', 'अपनी कुंडली और ग्रहों की स्थिति के अनुसार अपनी उलझन का समाधान पाएं।'),
       featurePatriTitle: bi('Naamkaran — Baby Names', 'नामकरण — शिशु के शुभ नाम'),
-      featurePatriDesc: bi('Naming ceremony help: lucky baby names by nakshatra + full kundli & Vedic PDF', 'नामकरण संस्कार: नक्षत्र अनुसार शिशु के शुभ नाम + पूरी कुंडली व वैदिक PDF'),
+      featurePatriDesc: bi('Naming ceremony help: lucky baby names by nakshatra + full kundli & Vedic PDF', 'नामकरण संस्कार: नक्षत्र अनुसार शिशु के शुभ नाम + पूरी कुंडली और वैदिक PDF'),
       featureHoroscopeTitle: bi('Rashifal · 12 Signs', 'राशिफल · 12 राशियाँ'),
       featureHoroscopeDesc: bi("Today's horoscope for any of the 12 zodiac signs (yourself or family)", 'किसी भी राशि का आज का राशिफल (अपना या परिवार का)'),
       featureChogTitle: bi('Choghadiya Muhurat', 'चौघड़िया मुहूर्त'),
-      featureChogDesc: bi('Find auspicious timings for important work and decisions', 'महत्वपूर्ण कार्यों के लिए शुभ मुहूर्त जानें'),
+      featureChogDesc: bi('Find auspicious timings for important work and decisions', 'ज़रूरी कामों के लिए शुभ समय देखें'),
       bannerImage: '',
     },
     fieldMeta: {
@@ -72,7 +72,7 @@ export const PAGE_CATALOG: Record<string, {
     group: 'App Pages',
     order: 2,
     fields: {
-      noteText: bi('Predictions are based on your precise chart and Panchang data.', 'भविष्यवाणियाँ आपकी सटीक कुंडली व पंचांग डेटा पर आधारित हैं।'),
+      noteText: bi('Predictions are based on your precise chart and Panchang data.', 'भविष्यवाणियाँ आपकी कुंडली और पंचांग पर आधारित हैं।'),
       heroImage: '',
     },
     fieldMeta: {
@@ -98,7 +98,7 @@ export const PAGE_CATALOG: Record<string, {
     group: 'App Pages',
     order: 4,
     fields: {
-      subtitle: bi("Know Today's Auspicious & Inauspicious Timings", 'आज के शुभ व अशुभ समय जानें'),
+      subtitle: bi("Know Today's Auspicious & Inauspicious Timings", 'आज के शुभ और अशुभ समय जानें'),
       locationNote: bi('Timings based on your location', 'आपके स्थान के अनुसार समय'),
     },
     fieldMeta: {
@@ -111,7 +111,7 @@ export const PAGE_CATALOG: Record<string, {
     group: 'App Pages',
     order: 5,
     fields: {
-      subtitle: bi('Unlock Premium Predictions & Remedies', 'प्रीमियम भविष्यवाणियाँ व उपाय अनलॉक करें'),
+      subtitle: bi('Unlock Premium Predictions & Remedies', 'प्रीमियम भविष्यवाणियाँ और उपाय अनलॉक करें'),
       trialTiny: bi('for 7 days', '7 दिनों के लिए'),
       bannerImage: '',
     },
@@ -140,8 +140,8 @@ export const PAGE_CATALOG: Record<string, {
     group: 'App Pages',
     order: 7,
     fields: {
-      heading: bi('DIVINE LIBRARY', 'दिव्य पुस्तकालय'),
-      subtitle: bi('Mantras, Scriptures & Vedic Wisdom', 'मंत्र, शास्त्र व वैदिक ज्ञान'),
+      heading: bi('DIVINE LIBRARY', 'भक्ति संग्रह'),
+      subtitle: bi('Mantras, Scriptures & Vedic Wisdom', 'मंत्र, शास्त्र और वैदिक ज्ञान'),
       playerTitle: bi('Now playing', 'अभी बज रहा है'),
       playerCoverImage: '',
     },

@@ -35,7 +35,7 @@ export function AartiSangrahPage() {
   return (
     <FeaturePageShell route="/library" titleEn="Aarti Sangrah" titleHi="आरती संग्रह">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <div className="sy-stat-tile mb-4 text-center">
         <p className="font-deva text-2xl">🪔</p>

@@ -1,3 +1,4 @@
+import { panchangCityInHindi } from '@/lib/location'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   PanchangFestivalDay,
@@ -247,7 +248,7 @@ export function PanchangAppView({
 
       <div className="flex flex-wrap items-center justify-center gap-2 rounded-full border border-[var(--sy-glass-border)] bg-amber-500/10 px-4 py-2 text-sm">
         <span aria-hidden>📍</span>
-        <span className="font-semibold">{placeLabel || data.location}</span>
+        <span className="font-semibold">{hi ? panchangCityInHindi(placeLabel || data.location || '') : placeLabel || data.location}</span>
         {data.provider ?
           <span
             className={`h-2 w-2 rounded-full ${data.provider === 'local' ? 'bg-sky-400' : 'bg-emerald-400'}`}
@@ -292,7 +293,7 @@ export function PanchangAppView({
         <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-center text-sm font-semibold text-amber-600 dark:text-amber-300">
           ⚠{' '}
           {hi ?
-            'भद्रा (विष्टि करण) सक्रिय — शुभ कार्य व यात्रा से बचें।'
+            'भद्रा (विष्टि करण) सक्रिय — शुभ कार्य और यात्रा से बचें।'
           : 'Bhadra (Vishti Karana) active — avoid auspicious work & travel.'}
         </div>
       : null}

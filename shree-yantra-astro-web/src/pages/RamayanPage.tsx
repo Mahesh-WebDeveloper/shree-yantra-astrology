@@ -18,7 +18,7 @@ export function RamayanPage() {
   return (
     <FeaturePageShell route="/library" titleEn="Ramayana" titleHi="रामायण">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <div className="mb-6 text-center">
         <p className="font-deva text-2xl">ॐ</p>

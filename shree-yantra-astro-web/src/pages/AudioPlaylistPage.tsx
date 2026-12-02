@@ -25,7 +25,7 @@ export function AudioPlaylistPage() {
   return (
     <FeaturePageShell route="/library" titleEn={title.en} titleHi={title.hi}>
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <h2 className="font-display mb-4 text-xl font-semibold text-[var(--sy-accent)]">
         🎧 {hi ? title.hi : title.en}

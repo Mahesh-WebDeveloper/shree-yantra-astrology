@@ -91,7 +91,7 @@ export function RemediesAppView({ data }: { data: RemediesResponse }) {
       ) : null}
 
       {data.remedies?.doshaRemedies?.length ? (
-        <AppSection title={hi ? 'दोष व उनके उपाय' : 'Doshas & their Remedies'}>
+        <AppSection title={hi ? 'दोष और उनके उपाय' : 'Doshas & their Remedies'}>
           <div className="space-y-3">
             {data.remedies.doshaRemedies.map((d) => (
               <DoshaCard key={d.key || d.name} d={d} />

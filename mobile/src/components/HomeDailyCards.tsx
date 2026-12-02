@@ -3,6 +3,7 @@ import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, useWindowDi
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { aColor, aSign } from '../i18n/astro';
+import { panchangCityInHindi } from '../i18n/homeCopy';
 import { useLang, useT } from '../i18n/LanguageProvider';
 import type { DailyPrediction, PanchangResponse } from '../lib/api';
 import { useTheme } from '../theme/ThemeProvider';
@@ -96,7 +97,8 @@ export const HomePanchangCard = React.memo(function HomePanchangCard({ panchang,
   const hi = lang === 'hi';
   const accent = theme.isDark ? '#f3cc80' : '#844207';
   const title = t('dp.panchang');
-  const location = city || panchang?.location;
+  const place = city || panchang?.location;
+  const location = hi && place ? panchangCityInHindi(place) : place;
   // The sunrise values anchor the calendar day even after today's tithi changes.
   const tithi = panchang?.sunriseTithi || panchang?.tithi;
   const star = panchang?.sunriseNakshatra || panchang?.nakshatra;

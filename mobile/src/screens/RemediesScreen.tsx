@@ -119,7 +119,7 @@ export function RemediesScreen({ navigation }: any) {
           {/* Dosha remedies */}
           {!!(data.remedies?.doshaRemedies || []).length && (
             <View style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
-              <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'दोष व उनके उपाय' : 'Doshas & their Remedies'}</Text>
+              <Text style={[styles.cardTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'दोष और उनके उपाय' : 'Doshas & their Remedies'}</Text>
               <View style={{ gap: 11, marginTop: 8 }}>
                 {data.remedies.doshaRemedies.map((d) => <DoshaCard key={d.key} d={d} lang={lang} theme={theme} />)}
               </View>

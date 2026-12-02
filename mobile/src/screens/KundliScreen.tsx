@@ -86,7 +86,7 @@ function planetsBySign(planets: ApiPlanet[], lang: 'en' | 'hi' = 'en'): Record<n
 }
 const houseNum = (h?: string) => { const m = (h || '').match(/\d+/); return m ? Number(m[0]) : null; };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MON_HI = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस'];
+const MON_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
 const fmtDob = (ddmmyyyy: string, lang: 'en' | 'hi' = 'en') => { const [d, m, y] = String(ddmmyyyy || '').split('-'); const mon = lang === 'hi' ? MON_HI[(Number(m) || 1) - 1] : MON[(Number(m) || 1) - 1]; return `${d || ''} ${mon || ''} ${y || ''}`.trim(); }; // 15-06-1990 → 15 Jun 1990
 // "00:00 18/06/2026 +05:30" → "Jun 2026"
 const fmtMonYr = (std: string, lang: 'en' | 'hi' = 'en') => { const p = String(std || '').split(' '); const dmy = (p[1] || '').split('/'); if (dmy.length !== 3) return lang === 'hi' ? aAstroText(String(std || ''), lang) : String(std || ''); const mon = lang === 'hi' ? MON_HI[(Number(dmy[1]) || 1) - 1] : MON[(Number(dmy[1]) || 1) - 1]; return `${mon} ${dmy[2]}`; };
@@ -1145,11 +1145,11 @@ export function KundliScreen({ navigation }: any) {
   const goNav = useCallback((nav: string) => { hTap(); navigation.navigate(nav); }, [navigation]);
   const features = useMemo(() => ([
     { kind: 'milan', nav: 'KundliMatch', title: t('match.title', 'Kundli Milan'), sub: t('match.entrySub', hi ? '36 गुण मिलान — शादी की अनुकूलता जानें' : '36-guna matching — check marriage compatibility') },
-    { kind: 'gochar', nav: 'Gochar', title: t('gochar.title', 'Gochar · Transits'), sub: t('gochar.entrySub', hi ? 'अभी ग्रह कहाँ — साढ़े साती व मुख्य गोचर' : 'Where planets are now — Sade Sati & key transits') },
-    { kind: 'remedies', nav: 'Remedies', title: t('rem.title', 'Remedies · Upaay'), sub: t('rem.entrySub', hi ? 'भाग्य रत्न, दोष उपाय व नवग्रह मंत्र' : 'Lucky gemstone, dosha remedies & graha mantras') },
-    { kind: 'reading', nav: 'VedicReading', title: t('reading.title', 'Vedic Reading'), sub: t('reading.entrySub', hi ? 'गण-योनि-नाड़ी, गण्डमूल, राजयोग व शास्त्रीय फलादेश' : 'Gana-Yoni-Nadi, Gandmool, Rajyogas & classical readings') },
+    { kind: 'gochar', nav: 'Gochar', title: t('gochar.title', 'Gochar · Transits'), sub: t('gochar.entrySub', hi ? 'ग्रह अभी कहाँ हैं? उनकी चाल और साढ़े साती के बारे में जानें' : 'Where planets are now — Sade Sati & key transits') },
+    { kind: 'remedies', nav: 'Remedies', title: t('rem.title', 'Remedies · Upaay'), sub: t('rem.entrySub', hi ? 'भाग्य रत्न, दोष उपाय और नवग्रह मंत्र' : 'Lucky gemstone, dosha remedies & graha mantras') },
+    { kind: 'reading', nav: 'VedicReading', title: t('reading.title', 'Vedic Reading'), sub: t('reading.entrySub', hi ? 'गण-योनि-नाड़ी, गण्डमूल, राजयोग और शास्त्रीय फलादेश' : 'Gana-Yoni-Nadi, Gandmool, Rajyogas & classical readings') },
     { kind: 'timeline', nav: 'LifeTimeline', title: t('timeline.title', 'Life Timeline'), sub: t('timeline.entrySub', hi ? 'किस उम्र में कौन सी दशा — कारण, लाभ, सावधानी' : 'Which dasha at which age — why, benefits & cautions') },
-    { kind: 'forecast', nav: 'TransitForecast', title: t('forecast.title', 'Year Forecast'), sub: t('forecast.entrySub', hi ? 'साल-दर-साल साढ़े साती व गुरु गोचर का फल' : 'Year-by-year Sade Sati & Jupiter transit effects') },
+    { kind: 'forecast', nav: 'TransitForecast', title: t('forecast.title', 'Year Forecast'), sub: t('forecast.entrySub', hi ? 'साल-दर-साल साढ़े साती और गुरु गोचर का फल' : 'Year-by-year Sade Sati & Jupiter transit effects') },
   ]), [t, hi]);
 
   const askAboutChart = useCallback((chart: VargaChart) => {
@@ -1162,7 +1162,7 @@ export function KundliScreen({ navigation }: any) {
     hTap();
     navigation.navigate('AiAstrologer', {
       question: lang === 'hi'
-        ? 'मेरी जन्म कुंडली का पूरा, सरल भाषा में विश्लेषण दें। अलग-अलग शीर्षकों में बताएँ — स्वभाव व व्यक्तित्व, करियर व धन, रिश्ते व विवाह, स्वास्थ्य, मुख्य शक्तियाँ, और सावधानियाँ — साथ में 1-2 आसान उपाय। मेरा लग्न, राशि, ग्रह-स्थिति और योग के आधार पर।'
+        ? 'मेरी जन्म कुंडली का पूरा, सरल भाषा में विश्लेषण दें। अलग-अलग शीर्षकों में बताएँ — स्वभाव और व्यक्तित्व, करियर और धन, रिश्ते और विवाह, स्वास्थ्य, मुख्य शक्तियाँ, और सावधानियाँ — साथ में 1-2 आसान उपाय। मेरा लग्न, राशि, ग्रह-स्थिति और योग के आधार पर।'
         : 'Give a complete, easy-to-understand reading of my birth chart. Use separate sections — personality & nature, career & money, relationships & marriage, health, key strengths, and cautions — plus 1-2 simple remedies. Base it on my ascendant, moon sign, planet placements and yogas.',
     });
   };
@@ -1328,7 +1328,7 @@ export function KundliScreen({ navigation }: any) {
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.milanTitle, hi && styles.hindiBold, { color: palette.ink }]}>{t('brihat.title', lang === 'hi' ? 'बृहत कुंडली रिपोर्ट' : 'Brihat Kundli Report')}</Text>
           <Text style={[styles.milanSub, { color: palette.muted }]}>
-            {t('brihat.entrySub', lang === 'hi' ? 'कुंडली, वर्ग, दशा, दोष, गोचर और जीवन-क्षेत्र आधारित विस्तृत रिपोर्ट' : 'Charts, varga, dasha, dosha, transits and domain-wise advanced report')}
+            {t('brihat.entrySub', lang === 'hi' ? 'कुंडली, दशा और ग्रहों की चाल का आपके जीवन पर क्या असर है, जानें' : 'Charts, varga, dasha, dosha, transits and domain-wise advanced report')}
           </Text>
         </View>
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={theme.gold2} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18l6-6-6-6" /></Svg>

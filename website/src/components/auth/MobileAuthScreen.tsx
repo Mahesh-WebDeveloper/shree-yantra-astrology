@@ -81,7 +81,7 @@ export function MobileAuthScreen({
       onVerified(r)
     } catch (e: unknown) {
       setCode('')
-      setError(e instanceof Error ? e.message : hi ? 'गलत OTP — पुनः प्रयास करें।' : 'Incorrect OTP — try again.')
+      setError(e instanceof Error ? e.message : hi ? 'गलत OTP — फिर कोशिश करें।' : 'Incorrect OTP — try again.')
     } finally {
       verifyingRef.current = false
       setBusy(false)
@@ -121,7 +121,7 @@ export function MobileAuthScreen({
             <ShreeYantraLogo size={56} pulse={false} />
           </div>
           <GradientText className="auth-screen-title">
-            {step === 'phone' ? (hi ? 'मोबाइल दर्ज करें' : 'ENTER MOBILE') : hi ? 'OTP सत्यापित करें' : 'VERIFY OTP'}
+            {step === 'phone' ? (hi ? 'मोबाइल दर्ज करें' : 'ENTER MOBILE') : hi ? 'OTP जांचें' : 'VERIFY OTP'}
           </GradientText>
           <p className="auth-screen-lead">
             {step === 'phone'
@@ -169,7 +169,7 @@ export function MobileAuthScreen({
             {busy ? (hi ? 'भेजा जा रहा है…' : 'Sending…') : hi ? 'OTP भेजें' : 'Send OTP'}
           </GoldButton>
           <p className="auth-screen-terms">
-            {hi ? 'जारी रखकर आप नियम व गोपनीयता से सहमत हैं।' : 'By continuing you agree to our Terms & Privacy Policy.'}
+            {hi ? 'जारी रखकर आप नियम और गोपनीयता से सहमत हैं।' : 'By continuing you agree to our Terms & Privacy Policy.'}
           </p>
         </div>
       ) : (
@@ -210,7 +210,7 @@ export function MobileAuthScreen({
           />
 
           <GoldButton type="button" className="w-full" disabled={busy || code.length < OTP_LEN} onClick={() => void verify(code)}>
-            {busy ? (hi ? 'सत्यापित…' : 'Verifying…') : hi ? 'सत्यापित करें और आगे बढ़ें' : 'Verify & continue'}
+            {busy ? (hi ? 'सत्यापित…' : 'Verifying…') : hi ? 'जांचें और आगे बढ़ें' : 'Verify & continue'}
           </GoldButton>
 
           <button

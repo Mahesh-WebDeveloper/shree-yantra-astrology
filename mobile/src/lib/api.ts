@@ -58,10 +58,10 @@ function activityForPath(path: string): NetworkActivityMeta | null {
   // ask-astrologer / insights etc. = background (the screen shows its own inline loader)
   if (clean.includes('/ai') || clean.includes('/name-suggestions') || clean.includes('/horoscope/personalized')) return { key: 'ai', titleEn: 'Preparing AI Guidance', titleHi: 'AI मार्गदर्शन तैयार हो रहा है', detailEn: 'Your chart context is being converted into a clear answer.', detailHi: 'कुंडली संदर्भ को सरल उत्तर में बदला जा रहा है।' };
   if (clean.includes('/match')) return { key: 'match', primary: true, titleEn: 'Matching Kundlis', titleHi: 'कुंडली मिलान हो रहा है', detailEn: 'Compatibility factors are being checked.', detailHi: 'अनुकूलता के कारक जांचे जा रहे हैं।' };
-  if (clean.includes('/auth')) return { key: 'auth', titleEn: 'Securing Session', titleHi: 'सत्र सुरक्षित हो रहा है', detailEn: 'Your login request is being verified.', detailHi: 'आपका लॉगिन अनुरोध सत्यापित हो रहा है।' };
+  if (clean.includes('/auth')) return { key: 'auth', titleEn: 'Securing Session', titleHi: 'साइन इन हो रहा है', detailEn: 'Your login request is being verified.', detailHi: 'आपके साइन इन की पुष्टि हो रही है।' };
   if (clean.includes('/profile')) return { key: 'profile', titleEn: 'Updating Profile', titleHi: 'प्रोफ़ाइल अपडेट हो रही है', detailEn: 'Your saved details are being synced.', detailHi: 'आपके सहेजे हुए विवरण सिंक हो रहे हैं।' };
-  if (clean.includes('/content') || clean.includes('/library') || clean.includes('/audio') || clean.includes('/veda') || clean.includes('/gita') || clean.includes('/ramayan')) return { key: 'content', titleEn: 'Loading Sacred Content', titleHi: 'धार्मिक सामग्री लोड हो रही है', detailEn: 'Chapters and reading data are being prepared.', detailHi: 'अध्याय और पठन डेटा तैयार हो रहा है।' };
-  return { key: 'generic', titleEn: 'Loading Data', titleHi: 'डेटा लोड हो रहा है', detailEn: 'Please wait while the app prepares this screen.', detailHi: 'स्क्रीन तैयार हो रही है, कृपया प्रतीक्षा करें।' };
+  if (clean.includes('/content') || clean.includes('/library') || clean.includes('/audio') || clean.includes('/veda') || clean.includes('/gita') || clean.includes('/ramayan')) return { key: 'content', titleEn: 'Loading Sacred Content', titleHi: 'धार्मिक सामग्री लोड हो रही है', detailEn: 'Chapters and reading data are being prepared.', detailHi: 'अध्याय और पठन जानकारी तैयार हो रहा है।' };
+  return { key: 'generic', titleEn: 'Loading Data', titleHi: 'जानकारी आ रही है', detailEn: 'Please wait while the app prepares this screen.', detailHi: 'स्क्रीन बस खुलने वाली है।' };
 }
 
 function createApiError(message: string, retryable = false, status?: number, code?: string): Error {
@@ -75,21 +75,21 @@ function createApiError(message: string, retryable = false, status?: number, cod
 function normalizeFetchError(e: any): Error {
   if (e?.name === 'AbortError') {
     return createApiError(apiLang === 'hi'
-      ? 'अनुरोध समय सीमा से बाहर हो गया। नेटवर्क स्थिर है या नहीं जांचें और फिर प्रयास करें।'
+      ? 'जवाब आने में देर हो रही है। अपना इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें।'
       : 'Request timed out. Please check your connection and try again.', true);
   }
   const msg = String(e?.message || e || '');
   if (/Network request failed|Failed to fetch|NetworkError/i.test(msg)) {
     if (apiLang === 'hi') {
       return createApiError(__DEV__
-        ? 'नेटवर्क अनुरोध विफल रहा। ऐप backend ' + (API_BASE || 'API server') + ' तक नहीं पहुंच पा रहा है। Backend running, same WiFi, firewall और EXPO_PUBLIC_API_URL जांचें।'
-        : 'नेटवर्क अनुरोध विफल रहा। इंटरनेट कनेक्शन जांचें और फिर प्रयास करें।', true);
+        ? 'ऐप कनेक्ट नहीं हो पाया। ऐप backend ' + (API_BASE || 'API server') + ' तक नहीं पहुंच पा रहा है। Backend running, same WiFi, firewall और EXPO_PUBLIC_API_URL जांचें।'
+        : 'ऐप कनेक्ट नहीं हो पाया। इंटरनेट जाँचकर फिर कोशिश करें।', true);
     }
     return createApiError(__DEV__
       ? 'Network request failed. The app cannot reach backend ' + (API_BASE || 'API server') + '. Check that the backend is running, the device is on the same WiFi, firewall allows the port, and EXPO_PUBLIC_API_URL is correct.'
       : 'Network request failed. Please check your internet connection and try again.', true);
   }
-  return e instanceof Error ? e : createApiError(msg || (apiLang === 'hi' ? 'नेटवर्क अनुरोध विफल रहा।' : 'Network request failed'));
+  return e instanceof Error ? e : createApiError(msg || (apiLang === 'hi' ? 'ऐप कनेक्ट नहीं हो पाया।' : 'Network request failed'));
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -164,7 +164,7 @@ async function requestJson<T>(path: string, makeRequest: (signal: AbortSignal) =
       clearTimeout(timer);
     }
   }
-  throw lastError instanceof Error ? lastError : createApiError(apiLang === 'hi' ? 'अनुरोध पूरा नहीं हो पाया।' : 'Request could not be completed.');
+  throw lastError instanceof Error ? lastError : createApiError(apiLang === 'hi' ? 'अभी यह काम पूरा नहीं हो पाया।' : 'Request could not be completed.');
 }
 
 // ── auth token (memory) — lib/auth.ts isse storage se sync karta hai ──

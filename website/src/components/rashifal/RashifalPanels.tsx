@@ -102,7 +102,7 @@ export function DailyPredictionPanel({
       <ErrorState
         message={
           hi ?
-            'AI राशिफल अभी तैयार नहीं हुआ। कनेक्शन जांचकर पुनः प्रयास करें।'
+            'AI राशिफल अभी तैयार नहीं हुआ। कनेक्शन जांचकर फिर कोशिश करें।'
           : 'AI rashifal could not be generated yet. Check connection and retry.'
         }
         onRetry={onRetry}
@@ -483,7 +483,7 @@ export function PeriodPredictionPanel({
       {data.advice ? <div className="rashifal-advice-box rounded-2xl border p-4 text-sm">{data.advice}</div> : null}
       {data.saralVivaran ? <SaralVivaranCard text={data.saralVivaran} scale={readingScale} weight={readingWeight} /> : null}
       <p className="text-center text-xs text-[var(--sy-text-muted)]">
-        {hi ? 'आपकी जन्म कुंडली, दशा व गोचर पर आधारित।' : 'Based on your birth chart, dasha & transits.'}
+        {hi ? 'आपकी जन्म कुंडली, दशा और गोचर पर आधारित।' : 'Based on your birth chart, dasha & transits.'}
       </p>
       {data.sourceNote ? <p className="text-center text-xs text-[var(--sy-text-muted)]">{data.sourceNote}</p> : null}
     </div>

@@ -16,7 +16,7 @@ const FEATURES = [
     darkAccent: '#c2d7f7', lightAccent: '#335884',
   },
   {
-    key: 'palm', route: 'PalmReading', titleKey: 'nav.palmReading', descKey: 'home.feat.palm.desc', layout: 'tile',
+    key: 'palm', route: 'PalmReading', titleKey: 'home.feat.palm.title', descKey: 'home.feat.palm.desc', layout: 'tile',
     image: require('../../assets/images/palm-reading-art.webp'),
     dark: ['#4a2834', '#351b28', '#24141e'], light: ['#fbe6eb', '#fdf0f3', '#fff9fa'],
     darkAccent: '#f1b7be', lightAccent: '#883d55',

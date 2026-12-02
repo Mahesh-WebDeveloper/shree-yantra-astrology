@@ -193,7 +193,7 @@ export function MatchScreen({ navigation }: any) {
       scrollToResults();
     } catch (e: any) {
       hError();
-      dialog(lang === 'hi' ? 'मिलान विफल' : 'Match failed', e?.message || (lang === 'hi' ? 'कृपया दोबारा प्रयास करें।' : 'Please try again.'));
+      dialog(lang === 'hi' ? 'कुंडलियाँ नहीं मिलाई जा सकीं' : 'Match failed', e?.message || (lang === 'hi' ? 'फिर से कोशिश करें।' : 'Please try again.'));
     } finally {
       setBusy(false);
     }
@@ -216,7 +216,7 @@ export function MatchScreen({ navigation }: any) {
             </View>
             <GradientText style={styles.introTitle}>{t('match.heading', lang === 'hi' ? 'गुण मिलान' : 'Gun Milan')}</GradientText>
             <Text style={[styles.introSub, { color: theme.textMuted }]}>
-              {t('match.sub', lang === 'hi' ? '36 गुण अष्टकूट विधि से शादी की अनुकूलता जानें — असली कुंडली गणना के साथ सरल व्याख्या।' : 'Marriage compatibility by the 36-guna Ashtakoot method — real chart calculation with simple explanation.')}
+              {t('match.sub', lang === 'hi' ? 'दोनों की कुंडलियाँ मिलाकर देखें कि 36 में से कितने गुण मिलते हैं और उनका क्या मतलब है।' : 'Marriage compatibility by the 36-guna Ashtakoot method — real chart calculation with simple explanation.')}
             </Text>
           </LinearGradient>
 

@@ -90,7 +90,7 @@ export function ContentBookScreen({ navigation, route }: any) {
           <Pressable onPress={() => { hTap(); navigation.goBack(); }} hitSlop={8} style={[styles.iconBtn, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={theme.gold1} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Polyline points="15 18 9 12 15 6" /></Svg>
           </Pressable>
-          <Text style={[styles.topEyebrow, { color: dim }]}>{hi ? 'पुस्तकालय' : 'LIBRARY'}</Text>
+          <Text style={[styles.topEyebrow, { color: dim }]}>{hi ? 'भक्ति' : 'LIBRARY'}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

@@ -197,7 +197,7 @@ function AvakhadaCard({ a }: { a: BrihatAvakhada }) {
     <ShellCard>
       <Text style={[styles.blockTitle, { color: theme.text }]}>{L('Avakhada Chakra', 'अवकहड़ा चक्र')}</Text>
       <Text style={[styles.sourceNote, { color: theme.textMuted, marginTop: 1, marginBottom: 4 }]}>
-        {L('Classical birth attributes derived from Moon & Lagna.', 'चंद्र व लग्न से शास्त्रीय जन्म-विशेषताएँ।')}
+        {L('Classical birth attributes derived from Moon & Lagna.', 'चंद्र और लग्न से शास्त्रीय जन्म-विशेषताएँ।')}
       </Text>
       <View style={styles.metrics}>
         {rows.map(([k, v]) => <Metric key={k} label={k} value={v} />)}
@@ -307,7 +307,7 @@ function NumerologyCard({ nu }: { nu: BrihatNumerology }) {
     <ShellCard>
       <Text style={[styles.blockTitle, { color: theme.text }]}>{L('Numerology', 'अंक ज्योतिष')}</Text>
       <Text style={[styles.sourceNote, { color: theme.textMuted, marginTop: 1, marginBottom: 10 }]}>
-        {L('Moolank (from birth day) & Bhagyank (from full date) — Chaldean.', 'मूलांक (जन्म-दिन से) व भाग्यांक (पूर्ण तिथि से) — कैल्डियन।')}
+        {L('Moolank (from birth day) & Bhagyank (from full date) — Chaldean.', 'मूलांक (जन्म-दिन से) और भाग्यांक (पूर्ण तिथि से) — कैल्डियन।')}
       </Text>
       <NumCard label={L('Moolank (Psychic)', 'मूलांक')} c={nu.psychic} />
       <View style={{ height: 10 }} />
@@ -354,7 +354,7 @@ function YogaDoshaCard({ yogas, doshas }: { yogas?: YogaItem[]; doshas?: ApiDosh
   if (!yg.length && !ds.length) return null;
   return (
     <ShellCard>
-      <Text style={[styles.blockTitle, { color: theme.text }]}>{L('Yogas & Doshas', 'योग व दोष')}</Text>
+      <Text style={[styles.blockTitle, { color: theme.text }]}>{L('Yogas & Doshas', 'योग और दोष')}</Text>
       {!!ds.length && (
         <View style={styles.doshaChips}>
           {ds.map((d, i) => (
@@ -384,7 +384,7 @@ function RemediesCard({ rem }: { rem: RemediesResponse }) {
   const sade = rem.sadeSati;
   return (
     <ShellCard>
-      <Text style={[styles.blockTitle, { color: theme.text }]}>{L('Gemstone & Remedies', 'रत्न व उपाय')}</Text>
+      <Text style={[styles.blockTitle, { color: theme.text }]}>{L('Gemstone & Remedies', 'रत्न और उपाय')}</Text>
       {!!sade && (sade.active || sade.dhaiya) && (
         <View style={[styles.doshaChip, { alignSelf: 'flex-start', marginTop: 4, marginBottom: 4, borderColor: '#e0865a88', backgroundColor: '#e0865a14' }]}>
           <Text style={[styles.doshaChipTxt, { color: '#e0865a' }]}>{sade.active ? L('Sade Sati active', 'साढ़े साती सक्रिय') : L('Dhaiya active', 'ढैय्या सक्रिय')}{sade.phase ? ` — ${lang === 'hi' ? (sade.phaseHi || sade.phase) : sade.phase}` : ''}</Text>
@@ -613,7 +613,7 @@ export function BrihatKundliScreen({ navigation }: any) {
       scrollToResults();
     } catch (e: any) {
       hError();
-      dialog(hi ? 'बृहत कुंडली' : 'Brihat Kundli', e?.message || (lang === 'hi' ? 'रिपोर्ट नहीं बन पाई — कृपया पुनः प्रयास करें।' : 'Could not generate the report — please try again.'));
+      dialog(hi ? 'बृहत कुंडली' : 'Brihat Kundli', e?.message || (lang === 'hi' ? 'रिपोर्ट नहीं बन पाई — एक बार फिर कोशिश करें।' : 'Could not generate the report — please try again.'));
     } finally {
       setBusy(false);
     }
@@ -687,9 +687,9 @@ export function BrihatKundliScreen({ navigation }: any) {
         <View style={styles.accuracyHead}>
           <ShieldIcon color={theme.gold1} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.formTitle, { color: theme.text }]}>{hi ? 'विश्वसनीयता व सटीकता स्तर' : 'Trust & accuracy layer'}</Text>
+            <Text style={[styles.formTitle, { color: theme.text }]}>{hi ? 'विश्वसनीयता और सटीकता स्तर' : 'Trust & accuracy layer'}</Text>
             <Text style={[styles.formHint, { color: theme.textMuted }]}>
-              {report?.accuracy.engine || (hi ? 'वास्तविक ग्रह स्थितियाँ + Lahiri अयनांश + सटीक निर्देशांक। व्याख्या केवल गणना किए गए डेटा पर आधारित है।' : 'Real planetary positions + Lahiri ayanamsa + exact coordinates. Explanations are based only on the calculated data.')}
+              {report?.accuracy.engine || (hi ? 'यह फलादेश जन्म स्थान, ग्रहों की स्थिति और लाहिड़ी अयनांश से की गई गणना पर आधारित है।' : 'Real planetary positions + Lahiri ayanamsa + exact coordinates. Explanations are based only on the calculated data.')}
             </Text>
           </View>
         </View>

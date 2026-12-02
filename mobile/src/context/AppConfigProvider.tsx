@@ -7,6 +7,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAppConfig, getScreens, AppConfigData, ScreensMap } from '../lib/api';
 import { useLang } from '../i18n/LanguageProvider';
+import { homeHindiCopy } from '../i18n/homeCopy';
 
 const CFG_KEY = 'sy.appConfig';
 const SCR_KEY = 'sy.screens';
@@ -64,10 +65,15 @@ export const useAppConfig = () => useContext(Ctx);
 /** Ek page ka admin-managed content. `t('key', 'fallback')` helper deta hai. */
 export function useScreen(page: string) {
   const { screens } = useContext(Ctx);
+  const { lang } = useLang();
   const fields = screens[page] || {};
   return {
     fields,
-    t: (key: string, fallback = '') => (fields[key] != null && fields[key] !== '' ? fields[key] : fallback),
+    t: (key: string, fallback = '') => {
+      const value = fields[key] ?? '';
+      if (!value) return fallback;
+      return page === 'home' && lang === 'hi' ? homeHindiCopy(key, value, fallback) : value;
+    },
     img: (key: string) => (fields[key] ? fields[key] : ''),
   };
 }

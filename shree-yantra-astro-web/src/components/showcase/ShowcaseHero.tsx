@@ -94,7 +94,7 @@ export function ShowcaseHero() {
             className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--sy-text-soft)] sm:text-[17px] lg:mx-0"
           >
             {hi
-              ? 'कुंडली, राशिफल, पंचांग, मुहूर्त, AI ज्योतिषी, वास्तु, उपाय और दिव्य पुस्तकालय — सब आपके फोन में।'
+              ? 'कुंडली, राशिफल, पंचांग, मुहूर्त, AI ज्योतिषी, वास्तु, उपाय और भक्ति संग्रह — सब आपके फोन में।'
               : 'Kundli, Rashifal, Panchang, Muhurat, AI Astrologer, Vastu, Remedies and the Divine Library — all on mobile.'}
           </motion.p>
 

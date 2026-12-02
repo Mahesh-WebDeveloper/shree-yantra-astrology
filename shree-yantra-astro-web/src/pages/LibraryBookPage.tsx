@@ -14,7 +14,7 @@ export function LibraryBookPage() {
   return (
     <FeaturePageShell route="/library" titleEn={q.data?.book.title} titleHi={q.data?.book.title}>
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        {hi ? '← पुस्तकालय' : '← Library'}
+        {hi ? '← भक्ति' : '← Library'}
       </Link>
       {q.isLoading ? <Skeleton className="h-40 rounded-2xl" /> : null}
       {q.isError ? <ErrorState message={hi ? 'पुस्तक नहीं मिली' : 'Book not found'} onRetry={() => q.refetch()} /> : null}

@@ -52,7 +52,7 @@ function profileBirth(profile) {
   return { dob, tob, tz, place, lat, lng };
 }
 function dateLabel(date, lang) {
-  return new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', {day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(date);
+  return new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN', {day:'numeric',month: lang === 'hi' ? 'long' : 'short',year:'numeric',timeZone:'UTC'}).format(date);
 }
 async function evidence(birth, period, lang, now) {
   if (env.vedastro.ayanamsa.trim().toUpperCase() !== 'LAHIRI') throw unavailable();

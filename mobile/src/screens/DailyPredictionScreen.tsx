@@ -15,7 +15,7 @@ import { fonts, radii } from '../theme/tokens';
 import { useReadingPrefs, readingStyle } from '../hooks/useReadingPrefs';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { getPersonalRashifal, type PersonalRashifal, type RashifalPeriod } from '../lib/api';
-import { aPlanet, aSign } from '../i18n/astro';
+import { aColor, aPlanet, aSign } from '../i18n/astro';
 import { hSelect } from '../lib/haptics';
 
 const tabs = [
@@ -25,10 +25,11 @@ const tabs = [
   ['year','वार्षिक','Yearly','इस साल का राशिफल','Your year at a glance'],
 ] as const;
 const luckySwatches: Record<string,string> = Object.fromEntries([
-  ['सुनहरा','Gold','#D4A638'], ['सफेद','White','#FFFFFF'], ['पीला','Yellow','#F5CE32'],
-  ['धूसर','Grey','#888888'], ['हरा','Green','#348653'], ['गुलाबी','Pink','#E595AF'],
-  ['मटमैला','Earth brown','#927453'], ['गहरा नीला','Navy blue','#213762'], ['लाल','Red','#C94440'],
-].flatMap(([hi,en,color])=>[[hi,color],[en,color]]));
+  ['सुनहरा','Gold','#D4A638'], ['सफ़ेद','White','#FFFFFF'], ['पीला','Yellow','#F5CE32'],
+  ['क्रीम','Cream','#FFF1D0'], ['हरा','Green','#348653'], ['गुलाबी','Pink','#E595AF'],
+  ['केसरिया','Saffron','#E98A2B'], ['हल्का नीला','Light blue','#8BC5EC'], ['लाल','Red','#C94440'],
+  ['','Grey','#888888'], ['','Earth brown','#927453'], ['','Navy blue','#213762'],
+].flatMap(([hi,en,color])=>hi ? [[hi,color],[en,color]] : [[en,color]]));
 const actionPaths = {
   ask:'M4 4h16v12H9l-5 4z M8 9h8 M8 12h5',
   save:'M6 3h12v18l-6-4-6 4z', share:'M12 15V3m-4 4 4-4 4 4 M5 12v8h14v-8',
@@ -88,7 +89,7 @@ export function DailyPredictionScreen({navigation}:any) {
       {status ? <View style={panel}><Text style={body}>{status===422?label('राशिफल के लिए जन्म की तारीख, समय और स्थान जोड़ें।','Add your birth date, time and place to see your reading.'):label('अभी आपकी रिपोर्ट तैयार नहीं हो पाई।','Your reading could not be prepared.')}</Text>
         {button(status===422?label('जन्म विवरण भरें','Edit birth details'):label('फिर कोशिश करें','Retry'),()=>status===422?navigation.navigate('EditProfile'):setRetry(n=>n+1))}</View>
         : !r ? <Chakra hi={hi}/> : <>
-        {(tab==='daily'||tab==='week')&&<View style={s.row}>{[[label('शुभ रंग','Colour'),r.lucky_strip.color],[label('शुभ अंक','Number'),r.lucky_strip.number],[label('शुभ समय','Time'),r.lucky_strip.best_time]].filter(([,value])=>!!value).map(([name,value])=><View key={name} style={[panel,s.metric,{flexBasis:name===label('शुभ समय','Time')?'100%':'42%',borderColor:palette.accent+'44',backgroundColor:palette.accent+'0D'}]}>
+        {(tab==='daily'||tab==='week')&&<View style={s.row}>{[[label('शुभ रंग','Colour'),aColor(r.lucky_strip.color,lang)],[label('शुभ अंक','Number'),r.lucky_strip.number],[label('शुभ समय','Time'),r.lucky_strip.best_time]].filter(([,value])=>!!value).map(([name,value])=><View key={name} style={[panel,s.metric,{flexBasis:name===label('शुभ समय','Time')?'100%':'42%',borderColor:palette.accent+'44',backgroundColor:palette.accent+'0D'}]}>
           <Text style={[s.center,{color:theme.textSoft}]}>{name}</Text><View style={s.metricValue}>{name===label('शुभ रंग','Colour')&&luckySwatches[value]&&<View style={{width:15,height:15,borderRadius:8,borderWidth:1,borderColor:theme.textSoft,backgroundColor:luckySwatches[value]}}/>}<Text style={[body,s.center,{flexShrink:1}]}>{value}</Text></View></View>)}</View>}
         <LinearGradient colors={palette.gradient} style={[s.panel,{borderColor:palette.accent+'61',alignItems:'center'}]}>
           <View style={s.heroMeta}><ServiceIcon name="zodiac" color={palette.accent} size={20}/>

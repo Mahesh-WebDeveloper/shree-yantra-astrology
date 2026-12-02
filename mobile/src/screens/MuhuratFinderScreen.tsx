@@ -29,7 +29,7 @@ const ease = () => LayoutAnimation.configureNext(LayoutAnimation.create(220, Lay
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MON_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON_HI = ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
-const MON_HI_SH = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस'];
+const MON_HI_SH = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
 const WD_HI: Record<string, string> = { Sunday: 'रविवार', Monday: 'सोमवार', Tuesday: 'मंगलवार', Wednesday: 'बुधवार', Thursday: 'गुरुवार', Friday: 'शुक्रवार', Saturday: 'शनिवार' };
 const dmyParts = (dmy: string) => { const [d, m, y] = String(dmy).split('/').map(Number); return { d, m, y }; };
 const nStars = (score: number) => Math.max(1, Math.min(5, Math.round(score / 20)));
@@ -436,16 +436,16 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
           <View style={[styles.advBox, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.05)' : 'rgba(255,250,240,0.7)' }]}>
             {/* always-open headline */}
             <Text style={[styles.advTitle, { color: theme.gold1 }]}>{req.name !== 'none' ? (lang === 'hi' ? '🙏 नाम से मुहूर्त देखें' : '🙏 See Muhurat by Name') : (lang === 'hi' ? '🙏 जन्म विवरण से मुहूर्त देखें' : '🙏 See Muhurat by Birth Details')}</Text>
-            <Text style={[styles.advSub, { color: theme.textMuted }]}>{req.birth === 'required' ? (lang === 'hi' ? 'सटीक मुहूर्त हेतु जन्म विवरण भरें' : 'Fill birth details for an accurate muhurat') : (lang === 'hi' ? 'वैकल्पिक — अधिक सटीकता के लिए' : 'Optional — for higher accuracy')}</Text>
+            <Text style={[styles.advSub, { color: theme.textMuted }]}>{req.birth === 'required' ? (lang === 'hi' ? 'सटीक मुहूर्त के लिए जन्म विवरण भरें' : 'Fill birth details for an accurate muhurat') : (lang === 'hi' ? 'वैकल्पिक — अधिक सटीकता के लिए' : 'Optional — for higher accuracy')}</Text>
             {/* always visible — no collapse */}
             <View style={{ gap: 14, marginTop: 12 }}>
               {req.name !== 'none' && (
                 <View>
-                  <TextField icon={<UserLine color={theme.gold2} size={20} />} label={lang === 'hi' ? 'नाम (चंद्रबल हेतु)' : 'Name (for Chandrabal)'} value={name} onChangeText={setName} placeholder={lang === 'hi' ? 'मुखिया / सदस्य का नाम' : 'Head / member name'} autoCapitalize="words" />
+                  <TextField icon={<UserLine color={theme.gold2} size={20} />} label={lang === 'hi' ? 'नाम (चंद्रबल के लिए)' : 'Name (for Chandrabal)'} value={name} onChangeText={setName} placeholder={lang === 'hi' ? 'मुखिया / सदस्य का नाम' : 'Head / member name'} autoCapitalize="words" />
                   {!!name.trim() && <Text style={[styles.hint, { color: rashi ? theme.gold1 : theme.textMuted }]}>{rashi ? `${lang === 'hi' ? 'नाम राशि' : 'Naam Rashi'}: ${aSign(rashi, lang)} 🌙` : (lang === 'hi' ? 'इस अक्षर की राशि नहीं मिली' : 'Could not map this letter')}</Text>}
                 </View>
               )}
-              {req.birth !== 'none' && <BirthInputs titleEn={req.couple ? 'Groom birth' : (req.birth === 'required' ? 'Birth details (needed for best accuracy)' : 'Birth details (optional)')} titleHi={req.couple ? 'वर का जन्म' : (req.birth === 'required' ? 'जन्म विवरण (सटीकता हेतु)' : 'जन्म विवरण (वैकल्पिक)')} val={birth1} onChange={setBirth1} theme={theme} lang={lang} />}
+              {req.birth !== 'none' && <BirthInputs titleEn={req.couple ? 'Groom birth' : (req.birth === 'required' ? 'Birth details (needed for best accuracy)' : 'Birth details (optional)')} titleHi={req.couple ? 'वर का जन्म' : (req.birth === 'required' ? 'जन्म विवरण (सटीकता के लिए)' : 'जन्म विवरण (वैकल्पिक)')} val={birth1} onChange={setBirth1} theme={theme} lang={lang} />}
               {req.couple && <BirthInputs titleEn="Bride birth" titleHi="वधू का जन्म" val={birth2} onChange={setBirth2} theme={theme} lang={lang} />}
             </View>
           </View>
@@ -544,7 +544,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
             <Text style={[styles.askArrow, { color: theme.gold1 }]}>›</Text>
           </Pressable>
 
-          <Text style={[styles.disclaimer, { color: theme.textMuted }]}>{lang === 'hi' ? '🔒 स्कोर शास्त्रीय नियमों पर आधारित है। बड़े कार्य हेतु विद्वान से लग्न-शुद्धि भी करा लें।' : '🔒 The score follows classical rules. For major events, also confirm the lagna with a pandit.'}</Text>
+          <Text style={[styles.disclaimer, { color: theme.textMuted }]}>{lang === 'hi' ? '🔒 स्कोर शास्त्रीय नियमों पर आधारित है। बड़े कार्य के लिए विद्वान से लग्न-शुद्धि भी करा लें।' : '🔒 The score follows classical rules. For major events, also confirm the lagna with a pandit.'}</Text>
         </View>
       )}
       <View style={{ height: 18 }} />

@@ -29,7 +29,7 @@ export function StotraSangrahPage() {
   return (
     <FeaturePageShell route="/library" titleEn="Stotra Sangrah" titleHi="स्तोत्र संग्रह">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <div className="sy-stat-tile mb-4 text-center">
         <p className="text-2xl">📿</p>

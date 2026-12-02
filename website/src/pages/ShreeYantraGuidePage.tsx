@@ -98,7 +98,7 @@ export function ShreeYantraGuidePage() {
             </p>
             <p className="mt-3 text-sm text-[var(--sy-text-muted)]">
               {hi
-                ? '[स्कriptural citation placeholder — विशिष्ट शास्त्रीय उद्धरण जोड़ने से पहले स्रोत सत्यापित करें]'
+                ? '[स्कriptural citation placeholder — विशिष्ट शास्त्रीय उद्धरण जोड़ने से पहले स्रोत जांचें]'
                 : '[Scriptural citation placeholder — verify primary sources before adding specific textual quotations]'}
             </p>
           </section>
@@ -173,7 +173,7 @@ export function ShreeYantraGuidePage() {
               <li><Link to="/app" className="text-[var(--sy-accent)] hover:underline">{hi ? 'ऐप' : 'App'}</Link></li>
               <li><Link to="/kundli" className="text-[var(--sy-accent)] hover:underline">{hi ? 'कुंडली' : 'Kundli'}</Link></li>
               <li><Link to="/panchang" className="text-[var(--sy-accent)] hover:underline">{hi ? 'पंचांग' : 'Panchang'}</Link></li>
-              <li><Link to="/library" className="text-[var(--sy-accent)] hover:underline">{hi ? 'पुस्तकालय' : 'Library'}</Link></li>
+              <li><Link to="/library" className="text-[var(--sy-accent)] hover:underline">{hi ? 'भक्ति' : 'Library'}</Link></li>
               <li><Link to="/disclaimer" className="text-[var(--sy-accent)] hover:underline">{hi ? 'अस्वीकरण' : 'Disclaimer'}</Link></li>
             </ul>
           </section>

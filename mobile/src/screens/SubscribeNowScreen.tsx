@@ -297,7 +297,7 @@ export function SubscribeNowScreen({ navigation, route }: any) {
             </Pressable>
             <View style={styles.note}>
               <Sparkle />
-              <Text style={styles.noteText}>{sub.t('subtitle', hi ? 'प्रीमियम भविष्यवाणियाँ व उपाय अनलॉक करें' : 'Unlock Premium Predictions & Remedies')}</Text>
+              <Text style={styles.noteText}>{sub.t('subtitle', hi ? 'प्रीमियम भविष्यवाणियाँ और उपाय अनलॉक करें' : 'Unlock Premium Predictions & Remedies')}</Text>
               <Sparkle />
             </View>
           </View>

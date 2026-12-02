@@ -381,7 +381,7 @@ export function OccasionScreen({ route, navigation }: any) {
             {!!answer && <View style={[styles.answer, { borderColor: theme.gold3, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.6)' }]}><Text style={[styles.answerTxt, { color: theme.text, fontFamily: hi ? fonts.devanagari : fonts.inter }]}>{answer}</Text></View>}
           </View>
         )}
-        <Text style={[styles.disclaimer, { color: theme.textMuted }]}>{hi ? '✦ पारंपरिक हिंदू परंपरा पर आधारित; रीति क्षेत्र व परिवार अनुसार भिन्न हो सकती है।' : '✦ Based on traditional Hindu practice; customs vary by region and family.'}</Text>
+        <Text style={[styles.disclaimer, { color: theme.textMuted }]}>{hi ? '✦ पारंपरिक हिंदू परंपरा पर आधारित; रीति क्षेत्र और परिवार अनुसार भिन्न हो सकती है।' : '✦ Based on traditional Hindu practice; customs vary by region and family.'}</Text>
       </Page>
 
       {/* ── STICKY BOTTOM CTA ── */}

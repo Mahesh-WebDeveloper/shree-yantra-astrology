@@ -54,21 +54,21 @@ export function BillingOptionsScreen({ navigation }: any) {
       if (!response.subscription.entitlementActive) {
         dialog(
           hi ? 'सदस्यता रद्द हो गई' : 'Subscription cancelled',
-          hi ? 'भविष्य के स्वतः भुगतान रोक दिए गए हैं। Premium पहुँच अब बंद है।' : 'Future automatic payments have been stopped. Premium access has ended.',
+          hi ? 'अब पैसे अपने आप नहीं कटेंगे। प्रीमियम सुविधाएँ भी बंद हो गई हैं।' : 'Future automatic payments have been stopped. Premium access has ended.',
           [{ text: hi ? 'ठीक है' : 'OK', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Subscribe' }] }) }],
         );
       } else {
         dialog(
           hi ? 'रद्द करने का अनुरोध दर्ज हो गया' : 'Cancellation scheduled',
           hi
-            ? `${dateText(response.subscription.accessUntil, true)} के बाद स्वतः भुगतान और Premium पहुँच बंद हो जाएगी।`
+            ? `${dateText(response.subscription.accessUntil, true)} के बाद पैसे अपने आप कटना बंद हो जाएँगे और प्रीमियम सुविधाएँ भी बंद हो जाएँगी।`
             : `Automatic payments and Premium access will end after ${dateText(response.subscription.accessUntil, false)}.`,
           [{ text: hi ? 'ठीक है' : 'OK', onPress: () => navigation.goBack() }],
         );
       }
     } catch (e: any) {
       hError();
-      setError(e?.message || (hi ? 'सदस्यता रद्द नहीं हो सकी। कृपया दोबारा प्रयास करें।' : 'The subscription could not be cancelled. Please try again.'));
+      setError(e?.message || (hi ? 'सदस्यता रद्द नहीं हो सकी। फिर से कोशिश करें।' : 'The subscription could not be cancelled. Please try again.'));
     } finally {
       setCancelling(false);
     }
@@ -80,8 +80,8 @@ export function BillingOptionsScreen({ navigation }: any) {
     dialog(
       hi ? 'सदस्यता रद्द करें?' : 'Cancel subscription?',
       trial
-        ? (hi ? `ट्रायल अभी तुरंत बंद हो जाएगा और आगे ${monthlyPrice} का स्वतः भुगतान नहीं होगा।` : `Your trial will end immediately and the future ${monthlyPrice} automatic payment will be stopped.`)
-        : (hi ? `आपकी Premium पहुँच ${dateText(subscription?.accessUntil || subscription?.currentPeriodEnd, true)} तक रहेगी। इसके बाद कोई स्वतः भुगतान नहीं होगा।` : `Premium access will remain available until ${dateText(subscription?.accessUntil || subscription?.currentPeriodEnd, false)}. No automatic payment will be made after that.`),
+        ? (hi ? `ट्रायल अभी बंद हो जाएगा और आगे ${monthlyPrice} अपने आप नहीं कटेंगे।` : `Your trial will end immediately and the future ${monthlyPrice} automatic payment will be stopped.`)
+        : (hi ? `आपकी प्रीमियम सुविधाएँ ${dateText(subscription?.accessUntil || subscription?.currentPeriodEnd, true)} तक मिलेंगी। उसके बाद पैसे अपने आप नहीं कटेंगे।` : `Premium access will remain available until ${dateText(subscription?.accessUntil || subscription?.currentPeriodEnd, false)}. No automatic payment will be made after that.`),
       [
         { text: hi ? 'सदस्यता जारी रखें' : 'Keep subscription', style: 'cancel' },
         { text: hi ? 'हाँ, रद्द करें' : 'Yes, cancel', style: 'destructive', onPress: () => { void performCancel(); } },
@@ -91,10 +91,10 @@ export function BillingOptionsScreen({ navigation }: any) {
 
   const monthlyPrice = `₹${(monthlyAmountPaise / 100).toLocaleString('en-IN')}`;
   const rows = [
-    [hi ? 'नवीनीकरण' : 'Renewal', hi ? `${monthlyPrice} प्रति माह स्वतः भुगतान` : `${monthlyPrice} automatic payment every month`],
-    [hi ? 'अगली भुगतान तिथि' : 'Next payment date', dateText(subscription?.nextChargeAt || subscription?.trialEndsAt, hi)],
-    [hi ? 'भुगतान सुरक्षा' : 'Payment security', hi ? 'Razorpay mandate द्वारा सुरक्षित' : 'Secured through a Razorpay mandate'],
-    [hi ? 'रसीद' : 'Receipt', hi ? 'हर सफल भुगतान के बाद Razorpay द्वारा भेजी जाती है' : 'Sent by Razorpay after each successful payment'],
+    [hi ? 'नवीनीकरण' : 'Renewal', hi ? `${monthlyPrice} हर महीने अपने आप कटेंगे` : `${monthlyPrice} automatic payment every month`],
+    [hi ? 'अगले भुगतान की तारीख' : 'Next payment date', dateText(subscription?.nextChargeAt || subscription?.trialEndsAt, hi)],
+    [hi ? 'भुगतान सुरक्षा' : 'Payment security', hi ? 'Razorpay पर आपकी मंज़ूरी से' : 'Secured through a Razorpay mandate'],
+    [hi ? 'रसीद' : 'Receipt', hi ? 'हर सफल भुगतान के बाद Razorpay रसीद भेजता है' : 'Sent by Razorpay after each successful payment'],
   ];
 
   return (
@@ -112,7 +112,7 @@ export function BillingOptionsScreen({ navigation }: any) {
       <View style={[styles.notice, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.08)' : '#fff8e8' }]}>
         <Text style={[styles.noticeTitle, { color: theme.text }]}>{hi ? 'आपके नियंत्रण में' : 'You stay in control'}</Text>
         <Text style={[styles.noticeText, { color: theme.textSoft }]}>
-          {hi ? 'रद्द करने के बाद नया मासिक भुगतान नहीं होगा। सक्रिय मासिक अवधि का भुगतान वापस नहीं होता, लेकिन उसकी अंतिम तारीख तक Premium पहुँच जारी रहती है।' : 'After cancellation, no new monthly payment will be made. The current paid period is not refunded, but Premium access continues until its end date.'}
+          {hi ? 'रद्द करने के बाद नया मासिक भुगतान नहीं होगा। सक्रिय मासिक अवधि का भुगतान वापस नहीं होता, लेकिन उसकी अंतिम तारीख तक प्रीमियम सुविधाएँ मिलती रहेंगी।' : 'After cancellation, no new monthly payment will be made. The current paid period is not refunded, but Premium access continues until its end date.'}
         </Text>
       </View>
 

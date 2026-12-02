@@ -27,7 +27,7 @@ export function HanumanChalisaPage() {
   const intro = hi
     ? [
         { k: 'क्या है', v: 'हनुमान चालीसा 40 चौपाइयों का भजन है — गोस्वामी तुलसीदास द्वारा रचित।' },
-        { k: 'क्यों पढ़ें', v: 'साहस, भय-निवारण व हनुमान कृपा हेतु।' },
+        { k: 'क्यों पढ़ें', v: 'साहस, भय-निवारण और हनुमान कृपा के लिए।' },
       ]
     : [
         { k: 'What it is', v: 'A 40-verse hymn by Goswami Tulsidas praising Lord Hanuman.' },
@@ -37,7 +37,7 @@ export function HanumanChalisaPage() {
   return (
     <FeaturePageShell route="/library" titleEn="Hanuman Chalisa" titleHi="हनुमान चालीसा">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <div className="sy-stat-tile mb-4 text-center">
         <p className="text-3xl">🚩</p>

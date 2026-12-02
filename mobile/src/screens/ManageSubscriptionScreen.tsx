@@ -14,7 +14,7 @@ import { hTap } from '../lib/haptics';
 
 const PERKS = {
   en: ['Personal Kundli and reports', 'Daily and period predictions', 'Panchang, Muhurat and Choghadiya', 'Remedies, Vastu and spiritual library'],
-  hi: ['व्यक्तिगत कुंडली और रिपोर्ट', 'दैनिक और अवधि आधारित राशिफल', 'पंचांग, मुहूर्त और चौघड़िया', 'उपाय, वास्तु और धार्मिक पुस्तकालय'],
+  hi: ['व्यक्तिगत कुंडली और रिपोर्ट', 'दैनिक और अवधि आधारित राशिफल', 'पंचांग, मुहूर्त और चौघड़िया', 'उपाय, वास्तु और भक्ति संग्रह'],
 };
 
 function formatDate(value: string | null | undefined, hi: boolean) {

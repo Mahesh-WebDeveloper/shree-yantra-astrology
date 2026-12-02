@@ -60,7 +60,7 @@ export function KundliPage() {
 
       {kundliQ.isError && !kundli ? (
         <ErrorState
-          message={hi ? 'कुंडली API से नहीं मिली — डेमो डेटा दिखाया जा सकता है।' : 'Could not load kundli from API.'}
+          message={hi ? 'कुंडली API से नहीं मिली — नमूने की जानकारी दिखाया जा सकता है।' : 'Could not load kundli from API.'}
           onRetry={() => kundliQ.refetch()}
         />
       ) : null}

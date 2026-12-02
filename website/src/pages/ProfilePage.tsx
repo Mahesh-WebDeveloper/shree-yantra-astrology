@@ -82,7 +82,7 @@ export function ProfilePage() {
           👑 {hi ? 'सदस्यता / प्लान' : 'Subscription / plans'}
         </Link>
         <Link to="/legal" className="sy-stat-tile text-sm font-semibold text-[var(--sy-accent)] hover:underline">
-          📜 {hi ? 'गोपनीयता व शर्तें' : 'Privacy & Terms'}
+          📜 {hi ? 'गोपनीयता और शर्तें' : 'Privacy & Terms'}
         </Link>
         <Link to="/help" className="sy-stat-tile text-sm font-semibold text-[var(--sy-accent)] hover:underline">
           ❓ {hi ? 'सहायता' : 'Help'}

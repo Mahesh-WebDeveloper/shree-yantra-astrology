@@ -6,7 +6,7 @@ const APP_TABS = [
   { en: 'Home', hi: 'होम', active: false },
   { en: 'Choghadiya', hi: 'चौघड़िया', active: false },
   { en: 'Kundli', hi: 'कुंडली', active: true },
-  { en: 'Library', hi: 'पुस्तकालय', active: false },
+  { en: 'Library', hi: 'भक्ति', active: false },
   { en: 'Profile', hi: 'प्रोफ़ाइल', active: false },
 ]
 
@@ -26,7 +26,7 @@ export function ShowcasePremium() {
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-[15px] leading-relaxed text-[var(--sy-text-soft)]">
             {hi
-              ? 'होम, चौघड़िया, कुंडली, पुस्तकालय और प्रोफ़ाइल — ऐप की मुख्य टैब संरचना वेबसाइट पर भी दिखाई गई है, ताकि उपयोगकर्ता को पूरा अनुभाव समझ आए।'
+              ? 'होम, चौघड़िया, कुंडली, भक्ति और प्रोफ़ाइल — ऐप की मुख्य टैब संरचना वेबसाइट पर भी दिखाई गई है, ताकि उपयोगकर्ता को पूरा अनुभाव समझ आए।'
               : 'Home, Choghadiya, Kundli, Library and Profile — the app’s core tab structure is reflected here so visitors understand the full journey.'}
           </p>
           <div className="showcase-tabs mx-auto mt-6 max-w-2xl justify-center">

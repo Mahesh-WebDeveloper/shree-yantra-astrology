@@ -137,7 +137,7 @@ export function DownloadCta() {
         </h2>
         <p className="syj-sub" style={{ marginInline: 'auto' }} data-sy-reveal="120">
           {hi
-            ? 'जन्म विवरण एक बार जोड़ें और व्यक्तिगत कुंडली, शहर के अनुसार पंचांग, राशिफल, शुभ मुहूर्त, ज्योतिषीय जानकारी तथा धार्मिक पुस्तकालय का उपयोग हिंदी और English में करें।'
+            ? 'जन्म विवरण एक बार जोड़ें और व्यक्तिगत कुंडली, शहर के अनुसार पंचांग, राशिफल, शुभ मुहूर्त, ज्योतिषीय जानकारी तथा भक्ति संग्रह का उपयोग हिंदी और English में करें।'
             : 'Add your birth details once to access personalised Kundli, location-based Panchang, Rashifal, Muhurat, astrological guidance and a spiritual library in Hindi and English.'}
         </p>
 

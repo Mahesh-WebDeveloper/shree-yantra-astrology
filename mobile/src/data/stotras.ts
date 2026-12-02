@@ -12,7 +12,7 @@ export const STOTRA_CATEGORIES: { key: string; hi: string; en: string }[] = [
 export const STOTRAS: Record<string, Stotra> = {
   'sankatnashan-ganesh': {
     id: 'sankatnashan-ganesh', titleHi: 'संकटनाशन गणेश स्तोत्र', titleEn: 'Sankatnashan Ganesha Stotra', deity: 'श्री गणेश', category: 'ganesh',
-    introHi: 'नारद पुराण का यह स्तोत्र गणेश जी के बारह नामों का है; तीनों संध्या पढ़ने से विघ्न व संकट दूर होते हैं।',
+    introHi: 'नारद पुराण का यह स्तोत्र गणेश जी के बारह नामों का है; तीनों संध्या पढ़ने से विघ्न और संकट दूर होते हैं।',
     introEn: 'From the Narada Purana, this stotra of Ganesha’s twelve names removes obstacles and troubles when recited at the three sandhyas.',
     lines: `॥ संकटनाशन गणेश स्तोत्र ॥
 

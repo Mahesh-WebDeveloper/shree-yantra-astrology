@@ -8,8 +8,8 @@ export interface FullAarti { id: string; titleHi: string; titleEn: string; deity
 export const AARTI_CATEGORIES: { key: string; hi: string; en: string }[] = [
   { key: 'dev', hi: 'प्रमुख देव', en: 'Major Gods' },
   { key: 'devi', hi: 'देवी माँ', en: 'Goddesses' },
-  { key: 'graha', hi: 'नवग्रह व साप्ताहिक', en: 'Planetary & Weekly' },
-  { key: 'regional', hi: 'लोकप्रिय व क्षेत्रीय', en: 'Popular & Regional' },
+  { key: 'graha', hi: 'नवग्रह और साप्ताहिक', en: 'Planetary & Weekly' },
+  { key: 'regional', hi: 'लोकप्रिय और क्षेत्रीय', en: 'Popular & Regional' },
 ];
 
 export const AARTIS: Record<string, FullAarti> = {
@@ -275,7 +275,7 @@ export const AARTIS: Record<string, FullAarti> = {
 पैठी मंथरा दासी, रावण संहार किया॥ ॐ जय…
 
 विद्या ज्ञान प्रदायिनि, ज्ञान प्रकाश भरो।
-मोह अज्ञान व तिमिर का, जग से नाश करो॥ ॐ जय…
+मोह अज्ञान और तिमिर का, जग से नाश करो॥ ॐ जय…
 
 धूप दीप फल मेवा, माँ स्वीकार करो।
 ज्ञानचक्षु दे माता, जग निस्तार करो॥ ॐ जय…
@@ -339,7 +339,7 @@ export const AARTIS: Record<string, FullAarti> = {
 अमृतमयी मातृ सुख शीतल, कर दो भव पारी॥ ॐ जय…`,
   },
 
-  // ───────────────────────── नवग्रह व साप्ताहिक ─────────────────────────
+  // ───────────────────────── नवग्रह और साप्ताहिक ─────────────────────────
   surya: {
     id: 'surya', titleHi: 'श्री सूर्य देव आरती — जय कश्यप नंदन', titleEn: 'Surya Dev Aarti', deity: 'सूर्य देव', category: 'graha',
     lines: `ॐ जय सूर्य भगवान, जय हे सूर्य भगवान।
@@ -402,7 +402,7 @@ export const AARTIS: Record<string, FullAarti> = {
 भैरव जी की आरती, मनवांछित पावे॥ जय भैरव…`,
   },
 
-  // ───────────────────────── लोकप्रिय व क्षेत्रीय ─────────────────────────
+  // ───────────────────────── लोकप्रिय और क्षेत्रीय ─────────────────────────
   ganga: {
     id: 'ganga', titleHi: 'श्री गंगा माता आरती — ॐ जय गंगे माता', titleEn: 'Om Jai Gange Mata', deity: 'गंगा माता', category: 'regional',
     lines: `ॐ जय गंगे माता, मैया जय गंगे माता।

@@ -1,3 +1,4 @@
+const hindiCopyPrompt = require('./hindiCopyPrompt');
 // AI layer — VedAstro ke REAL data ko padhke rashifal / insights LIKHta hai.
 // IMPORTANT: AI khud astrology calculate NAHI karta — numbers VedAstro (Swiss Eph)
 // se aate hain, AI sirf un par insaani bhasha me prediction likhta hai.
@@ -110,7 +111,7 @@ async function callGemini(prompt, { json = false, systemInstruction, temperature
     'gemini-2.0-flash-lite',
   ].filter((v, i, a) => v && a.indexOf(v) === i);
   const body = {
-    ...(systemInstruction && { systemInstruction: { parts: [{ text: systemInstruction }] } }),
+    systemInstruction: { parts: [{ text: [systemInstruction, hindiCopyPrompt].filter(Boolean).join('\n') }] },
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
       temperature,
@@ -169,6 +170,7 @@ async function callClaude(prompt, { json = false } = {}) {
     },
     body: JSON.stringify({
       model: 'claude-3-5-haiku-latest',
+      system: hindiCopyPrompt,
       max_tokens: 2600,
       temperature: 0.85,
       messages: [{ role: 'user', content: prompt }],
@@ -200,6 +202,13 @@ const OPENROUTER_FREE_MODELS = [
   'nvidia/nemotron-3-super-120b-a12b:free',
 ];
 
+function replyInstructions(json) {
+  const instruction = json
+    ? 'Respond with ONLY valid JSON — no markdown, no code fences, no analysis, no commentary.'
+    : "You are the Vedic astrologer (jyotishi) of Shree Yantra, writing from real ephemeris calculations. Reply with ONLY the final answer in the user's language. Do not include any analysis, reasoning, or meta commentary. NEVER refer to yourself as an AI, a model, a bot, an assistant or software, and never mention being generated -- always speak simply as the app's astrologer.";
+  return instruction + '\n' + hindiCopyPrompt;
+}
+
 async function callOpenRouter(prompt, { json = false } = {}) {
   // MULTI-KEY: free tier rate-limit is PER-KEY (~20/min, 50/day). So we try every
   // (key × free-model) pair — when one key's models are rate-limited (429) we skip
@@ -225,9 +234,7 @@ async function callOpenRouter(prompt, { json = false } = {}) {
         temperature: 0.85,
         max_tokens: 2600,
         messages: [
-          json
-            ? { role: 'system', content: 'Respond with ONLY valid JSON — no markdown, no code fences, no analysis, no commentary.' }
-            : { role: 'system', content: "You are the Vedic astrologer (jyotishi) of Shree Yantra, writing from real ephemeris calculations. Reply with ONLY the final answer in the user's language. Do not include any analysis, reasoning, or meta commentary. NEVER refer to yourself as an AI, a model, a bot, an assistant or software, and never mention being generated -- always speak simply as the app's astrologer." },
+          { role: 'system', content: replyInstructions(json) },
           { role: 'user', content: prompt },
         ],
         ...(json ? { response_format: { type: 'json_object' } } : {}),
@@ -284,9 +291,7 @@ async function callGroq(prompt, { json = false } = {}) {
         temperature: 0.85,
         max_tokens: 2600,
         messages: [
-          json
-            ? { role: 'system', content: 'Respond with ONLY valid JSON — no markdown, no code fences, no analysis, no commentary.' }
-            : { role: 'system', content: "You are the Vedic astrologer (jyotishi) of Shree Yantra, writing from real ephemeris calculations. Reply with ONLY the final answer in the user's language. Do not include any analysis, reasoning, or meta commentary. NEVER refer to yourself as an AI, a model, a bot, an assistant or software, and never mention being generated -- always speak simply as the app's astrologer." },
+          { role: 'system', content: replyInstructions(json) },
           { role: 'user', content: prompt },
         ],
         ...(json ? { response_format: { type: 'json_object' } } : {}),
@@ -322,9 +327,7 @@ async function callOfox(prompt, { json = false } = {}) {
         temperature: 0.85,
         max_tokens: 2600,
         messages: [
-          json
-            ? { role: 'system', content: 'Respond with ONLY valid JSON — no markdown, no code fences, no analysis, no commentary.' }
-            : { role: 'system', content: "You are the Vedic astrologer (jyotishi) of Shree Yantra, writing from real ephemeris calculations. Reply with ONLY the final answer in the user's language. Do not include any analysis, reasoning, or meta commentary. NEVER refer to yourself as an AI, a model, a bot, an assistant or software, and never mention being generated -- always speak simply as the app's astrologer." },
+          { role: 'system', content: replyInstructions(json) },
           { role: 'user', content: prompt },
         ],
         ...(json ? { response_format: { type: 'json_object' } } : {}),
@@ -624,7 +627,7 @@ const SIMPLIFY_SCRIPTURE_HI =
   'महत्वपूर्ण — आम पाठक के लिए: यदि कोई कठिन संस्कृत/शास्त्रीय/आध्यात्मिक शब्द आए (जैसे आत्मा, कर्म, धर्म, मोक्ष, गुण, प्रकृति, यज्ञ, माया, इन्द्रिय, स्थितप्रज्ञ आदि), तो उसे बिना समझाए मत छोड़ो — वहीं बहुत आसान रोज़मर्रा की भाषा में उसका मतलब और एक छोटा-सा जीवन का उदाहरण भी दो, ताकि जिस व्यक्ति को शास्त्रों की कोई जानकारी नहीं है, वह भी आसानी से गहराई तक समझ जाए।';
 // A dedicated "saralVivaran" output field every reading should include — a full,
 // stand-alone plain-language explanation section for non-technical / non-educated users.
-const SARAL_FIELD_HI = '"saralVivaran":"इस पूरे विश्लेषण का सार बहुत ही आसान, रोज़मर्रा की हिंदी में लिखो — जैसे किसी ऐसे अपने को समझा रहे हो जिसे ज्योतिष का बिल्कुल ज्ञान नहीं है। 5-8 वाक्य, कोई कठिन शब्द नहीं; हर मुख्य बात को एक छोटे, असल-ज़िंदगी के उदाहरण के साथ समझाओ, और अंत में हौसला बढ़ाने वाली एक पंक्ति।"';
+const SARAL_FIELD_HI = '"saralVivaran":"इस पूरे विश्लेषण का सार बहुत ही आसान, बोलचाल की हिंदी में लिखो — जैसे किसी ऐसे अपने को समझा रहे हो जिसे ज्योतिष का बिल्कुल ज्ञान नहीं है। 5-8 वाक्य, कोई कठिन शब्द नहीं; हर मुख्य बात को एक छोटे, असल-ज़िंदगी के उदाहरण के साथ समझाओ, और अंत में हौसला बढ़ाने वाली एक पंक्ति।"';
 const SARAL_FIELD_EN = '"saralVivaran":"a complete, stand-alone summary of this whole reading in very simple everyday language — as if explaining to a close one who has ZERO astrology knowledge. 5-8 sentences, no hard words; explain each main point with a small real-life example, and end with one encouraging line."';
 const saralField = (lang) => (lang === 'hi' ? SARAL_FIELD_HI : SARAL_FIELD_EN);
 const writeIn = (lang) =>
@@ -642,13 +645,13 @@ const firstText = (...values) => values.map(asText).find(Boolean) || '';
 function dailyDefaults(lang) {
   if (lang === 'hi') {
     return {
-      headline: 'आज संतुलित और सजग दिन',
-      overall: 'आज अपने मन, समय और वाणी को संतुलित रखकर चलें। छोटे निर्णय भी स्पष्टता से लिए जाएं तो दिन उपयोगी और शांत रह सकता है।',
-      detailedSummary: 'आपके जन्म विवरण, चंद्र राशि और आज के पंचांग संकेतों के आधार पर दिन में धैर्य, नियमितता और सही समय-चयन अधिक सहायक रहेगा।',
+      headline: 'आज थोड़ा ठहरकर फ़ैसला लें',
+      overall: 'आज जवाब देने से पहले सामने वाले की बात पूरी सुनें। छोटी बातों पर सोचकर फ़ैसला लेंगे तो दिन सुकून से बीत सकता है।',
+      detailedSummary: 'आपकी चंद्र राशि और आज का पंचांग धैर्य से काम लेने का संकेत देते हैं। ज़रूरी काम के लिए ऐसा समय चुनें जब आप उस पर पूरा ध्यान दे सकें।',
       advice: 'जल्दबाजी में प्रतिक्रिया देने से बचें और जरूरी काम शांत मन से करें।',
-      panchangSummary: 'आज के पंचांग को ध्यान में रखकर शुभ कामों में समय और शांति दोनों का ध्यान रखें।',
-      transitSummary: 'चंद्र गोचर मन और निर्णयों को प्रभावित कर सकता है, इसलिए भावनात्मक संतुलन रखें।',
-      sourceNote: 'यह मार्गदर्शन आपकी सटीक जन्म-कुंडली और पंचांग डेटा पर आधारित है।',
+      panchangSummary: 'किसी शुभ काम की शुरुआत से पहले आज के पंचांग में उसका समय देख लें।',
+      transitSummary: 'आज मन बदल रहा हो तो किसी बड़े फ़ैसले से पहले खुद को थोड़ा समय दें।',
+      sourceNote: 'यह मार्गदर्शन आपकी जन्म कुंडली और आज के पंचांग पर आधारित है।',
     };
   }
   return {
@@ -690,6 +693,23 @@ function fallbackRemedies(lang) {
         { title: 'Simple donation', body: 'Offer food, fruit, or water to someone in need.', timing: 'Daytime', priority: 'medium' },
         { title: 'Mindful speech', body: 'Avoid arguments and choose calm words throughout the day.', timing: 'All day', priority: 'medium' },
       ];
+}
+
+const luckyColourAliases = new Map([
+  ['सुनहरा', ['सुनहरा', 'सुनहरी', 'सोना', 'स्वर्ण', 'gold', 'golden']],
+  ['पीला', ['पीला', 'पीला रंग', 'yellow']],
+  ['लाल', ['लाल', 'सिंदूरी', 'red', 'crimson']],
+  ['केसरिया', ['केसरिया', 'नारंगी', 'गेरुआ', 'मटमैला', 'saffron', 'orange', 'earth brown']],
+  ['हरा', ['हरा', 'हल्का हरा', 'green']],
+  ['हल्का नीला', ['हल्का नीला', 'नीला', 'गहरा नीला', 'blue', 'light blue', 'navy blue']],
+  ['सफ़ेद', ['सफ़ेद', 'सफेद', 'श्वेत', 'white']],
+  ['क्रीम', ['क्रीम', 'धूसर', 'cream', 'grey', 'gray']],
+  ['गुलाबी', ['गुलाबी', 'pink']],
+].flatMap(([label, aliases]) => aliases.map(alias => [alias.normalize('NFC'), label])));
+
+function hindiLuckyColour(value) {
+  const key = typeof value === 'string' ? value.trim().toLowerCase().normalize('NFC') : '';
+  return luckyColourAliases.get(key) || 'सुनहरा';
 }
 
 function ensureDailyShape(out, ctx, lang) {
@@ -771,7 +791,7 @@ function ensureDailyShape(out, ctx, lang) {
     aiQuestions: aiQuestions.length ? aiQuestions : (lang === 'hi'
       ? ['आज मेरे करियर के लिए सबसे अच्छा कदम क्या है?', 'मेरे रिश्तों में आज किस बात का ध्यान रखूं?']
       : ['What is the best career step for me today?', 'What should I be careful about in relationships today?']),
-    luckyColour: firstText(src.luckyColour, lang === 'hi' ? 'सुनहरा' : 'Gold'),
+    luckyColour: lang === 'hi' ? hindiLuckyColour(src.luckyColour) : firstText(src.luckyColour, 'Gold'),
     luckyNumber: firstText(src.luckyNumber, '7'),
     luckyTime: firstText(src.luckyTime, timeWindows[0] && timeWindows[0].time),
     advice: firstText(src.advice, defaults.advice),
@@ -1084,7 +1104,7 @@ Return STRICT JSON: {"anuvad":"...","katha":"...","seekh":"..."}`
 """
 ${sourceText}
 """
-${hint ? `\nसंदर्भ हेतु (केवल तुम्हारी सहायता के लिए, इसे दोहराना नहीं) अंग्रेज़ी भावार्थ: ${hint}\n` : ''}
+${hint ? `\nसंदर्भ के लिए (केवल तुम्हारी सहायता के लिए, इसे दोहराना नहीं) अंग्रेज़ी भावार्थ: ${hint}\n` : ''}
 इस पाठ का सरल, शुद्ध हिंदी (केवल देवनागरी) में वर्णन करो। कुछ मत बनाओ — केवल इसी पाठ के आधार पर लिखो।
 - "anuvad": इस पाठ का सरल हिंदी अनुवाद/अर्थ (2-4 वाक्य), जैसे आम पाठक को आसानी से समझ आए।
 - "katha": इस प्रसंग को एक छोटी, रोचक कहानी/कथा की तरह सरल भाषा में समझाओ — संदर्भ, भाव और दृश्य ऐसे कि पाठक को लगे जैसे कोई कथावाचक प्रेम से समझा रहा हो (3-5 वाक्य)।
@@ -1172,7 +1192,7 @@ async function generateDailyShlokaExplain({ id, book, refLabel, sanskrit, englis
 नीचे ${book} का श्लोक (${refLabel}) दिया गया है:
 
 संस्कृत: """${sanskrit}"""
-${english ? `English (संदर्भ हेतु): ${english}` : ''}
+${english ? `English (संदर्भ के लिए): ${english}` : ''}
 
 इस श्लोक को इस तरह समझाओ कि एक आम व्यक्ति को भी गहराई से समझ आए और वह आज अपने जीवन में कुछ नया सीखे। केवल इसी श्लोक के आधार पर, कुछ मत बनाओ।
 - "anuvad": श्लोक का सरल, स्पष्ट हिंदी अर्थ (2-3 वाक्य)।
@@ -1688,7 +1708,7 @@ VERY IMPORTANT STRUCTURE — for EVERY section give TWO things:
 Return STRICT JSON only:
 {
  "headline": "a short ${meta.span} headline for ${sign}",
- "sections": [ ${meta.secs} items, each {"heading":"section title (e.g. Career & Money / करियर व धन)","text":"2-5 sentence main reading","saral":"simple explanation + a tiny real-life example"} ],
+ "sections": [ ${meta.secs} items, each {"heading":"section title (e.g. Career & Money / करियर और धन)","text":"2-5 sentence main reading","saral":"simple explanation + a tiny real-life example"} ],
  "conclusion": {"text":"overall ${P} conclusion / निष्कर्ष (3-4 sentences drawing it all together)","saral":"the WHOLE rashifal summed up in very simple words, ending with one encouraging line"}
 }`;
     const out = await callAI(prompt, { json: true });
@@ -1806,7 +1826,7 @@ STRICT JSON लौटाओ इन keys के साथ (सारा पाठ
  "donts":["4-6 न करने योग्य बातें"],
  "faqs":[{"q":"आम प्रश्न","a":"स्पष्ट उत्तर"}],
  "regionalNote":"1-2 वाक्य क्षेत्रीय भिन्नता, या खाली",
- "disclaimer":"एक पंक्ति: सटीक पारिवारिक परंपरा हेतु स्थानीय पुरोहित से पुष्टि कर लें"
+ "disclaimer":"एक पंक्ति: सटीक पारिवारिक परंपरा के लिए स्थानीय पुरोहित से पुष्टि कर लें"
 }
 2-4 प्रामाणिक, सर्वमान्य मंत्र और 3-5 FAQ दो।`;
     const out = await callAI(prompt, { json: true });
@@ -1850,7 +1870,7 @@ async function answerOccasionQuestion({ occasion, question, lang }) {
     ? `You are a humble, knowledgeable Hindu family priest helping with: ${name}. Answer the user's question authentically and simply, based only on well-established Hindu tradition. If customs vary by region, say so. If you are genuinely not sure, say so honestly instead of inventing. Keep it short and practical (2-5 sentences), in simple English.
 User's question: "${q}"
 Return STRICT JSON: {"answer":"..."}`
-    : `तुम एक विनम्र, ज्ञानी हिंदू परिवार-पुरोहित हो और "${name}" में सहायता कर रहे हो। उपयोगकर्ता के प्रश्न का प्रामाणिक व सरल उत्तर दो, केवल सुस्थापित हिंदू परंपरा के आधार पर। यदि क्षेत्र अनुसार भिन्नता हो तो बताओ। यदि सचमुच निश्चित न हो तो ईमानदारी से कहो, कुछ मत गढ़ो। उत्तर छोटा व व्यावहारिक रखो (2-5 वाक्य), सरल हिंदी देवनागरी में।
+    : `तुम एक विनम्र, ज्ञानी हिंदू परिवार-पुरोहित हो और "${name}" में सहायता कर रहे हो। उपयोगकर्ता के प्रश्न का प्रामाणिक और सरल उत्तर दो, केवल सुस्थापित हिंदू परंपरा के आधार पर। यदि क्षेत्र अनुसार भिन्नता हो तो बताओ। यदि सचमुच निश्चित न हो तो ईमानदारी से कहो, कुछ मत गढ़ो। उत्तर छोटा और व्यावहारिक रखो (2-5 वाक्य), सरल हिंदी देवनागरी में।
 प्रश्न: "${q}"
 STRICT JSON लौटाओ: {"answer":"..."}`;
   const out = await callAI(prompt, { json: true });

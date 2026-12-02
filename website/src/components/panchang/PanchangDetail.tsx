@@ -1,5 +1,5 @@
 import type { PanchangResponse } from '@/lib/api'
-import { angaEndLabel } from '@/lib/location'
+import { angaEndLabel, panchangCityInHindi } from '@/lib/location'
 
 export function PanchangDetail({
   data,
@@ -20,7 +20,7 @@ export function PanchangDetail({
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <Tile label={hi ? 'स्थान' : 'Location'} value={data.location} />
+      <Tile label={hi ? 'स्थान' : 'Location'} value={hi && data.location ? panchangCityInHindi(data.location) : data.location} />
       <Tile
         label={hi ? 'वार' : 'Weekday'}
         value={hi ? data.weekdayHi || data.weekday : data.weekday}

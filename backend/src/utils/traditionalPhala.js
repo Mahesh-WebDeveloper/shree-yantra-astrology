@@ -399,7 +399,7 @@ function computeTraditionalPhala(chart) {
       text: tainted
         ? pair(
           'Sun and Mercury together give intelligence and analytical skill, but with Rahu/Ketu in the same house the mind can become restless or scattered — channel it through structured study and focus.',
-          'सूर्य-बुध की युति बुद्धि और विश्लेषण-क्षमता देती है, किन्तु उसी भाव में राहु/केतु होने से मन चंचल या बिखरा हो सकता है — संरचित अध्ययन और एकाग्रता से इसे साधें।')
+          'सूर्य-बुध की युति बुद्धि और विश्लेषण-क्षमता देती है, किन्तु उसी भाव में राहु/केतु होने से मन चंचल या बिखरा हो सकता है — योजना बनाकर पढ़ाई और एकाग्रता से इसे साधें।')
         : pair(
           'Budhaditya Yoga: Sun with Mercury gives a sharp, articulate intellect, good education and success in fields needing analysis, communication or administration.',
           'बुधादित्य योग: सूर्य के साथ बुध तीक्ष्ण, वाक्पटु बुद्धि, अच्छी शिक्षा और विश्लेषण, संवाद या प्रशासन वाले क्षेत्रों में सफलता देता है।'),
@@ -457,7 +457,7 @@ function computeTraditionalPhala(chart) {
         title: pair('Kemadruma Yoga', 'केमद्रुम योग'),
         text: pair(
           'The Moon stands without supporting planets nearby (Kemadruma). Emotional ups and downs and a sense of going it alone are possible — build a steady support network and routine; the effect eases greatly once career and relationships stabilise.',
-          'चन्द्रमा के निकट सहायक ग्रह नहीं हैं (केमद्रुम)। भावनात्मक उतार-चढ़ाव और अकेले संघर्ष का भाव संभव है — स्थिर सहयोग-तंत्र और दिनचर्या बनाएँ; करियर व संबंध स्थिर होते ही प्रभाव बहुत घट जाता है।'),
+          'चन्द्रमा के निकट सहायक ग्रह नहीं हैं (केमद्रुम)। भावनात्मक उतार-चढ़ाव और अकेले संघर्ष का भाव संभव है — स्थिर सहयोग-तंत्र और दिनचर्या बनाएँ; करियर और संबंध स्थिर होते ही प्रभाव बहुत घट जाता है।'),
         source: 'classical',
         strength: 'caution',
       });

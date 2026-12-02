@@ -24,7 +24,7 @@ export type ShowcaseFeature = {
 export const SHOWCASE_METRICS: { value: LocalizedCopy; label: LocalizedCopy }[] = [
   { value: { en: '20+', hi: '20+' }, label: { en: 'app features', hi: 'ऐप सुविधाएँ' } },
   { value: { en: '2', hi: '2' }, label: { en: 'languages', hi: 'भाषाएँ' } },
-  { value: { en: 'Live', hi: 'लाइव' }, label: { en: 'panchang by place', hi: 'स्थान अनुसार पंचांग' } },
+  { value: { en: 'Live', hi: 'लाइव' }, label: { en: 'panchang by place', hi: 'आपके शहर का पंचांग' } },
 ]
 
 export const SHOWCASE_PROMISES: LocalizedCopy[] = [
@@ -100,7 +100,7 @@ export const SHOWCASE_SPOTLIGHTS: ShowcaseSpotlight[] = [
   {
     id: 'library',
     accent: '#bb8f42',
-    eyebrow: { en: 'Sacred library', hi: 'दिव्य पुस्तकालय' },
+    eyebrow: { en: 'Sacred library', hi: 'भक्ति संग्रह' },
     title: {
       en: 'Scripture, aarti, mantra and audio in one place.',
       hi: 'ग्रंथ, आरती, मंत्र और ऑडियो - सब एक जगह।',
@@ -125,10 +125,10 @@ export const SHOWCASE_SPOTLIGHTS: ShowcaseSpotlight[] = [
     },
     blurb: {
       en: 'Beyond astrology charts, the mobile app supports home Vastu audits, numerology insight, baby name suggestions and simple remedy guidance.',
-      hi: 'ज्योतिष चार्ट के साथ ऐप घर का वास्तु ऑडिट, अंकशास्त्र, बच्चे के नाम सुझाव और सरल उपाय मार्गदर्शन भी देता है।',
+      hi: 'ज्योतिष चार्ट के साथ ऐप घर की वास्तु जांच, अंकशास्त्र, बच्चे के नाम सुझाव और सरल उपाय मार्गदर्शन भी देता है।',
     },
     bullets: [
-      { en: 'Home and office Vastu audit', hi: 'घर और ऑफिस वास्तु ऑडिट' },
+      { en: 'Home and office Vastu audit', hi: 'घर और ऑफिस की वास्तु जांच' },
       { en: 'Numerology and name guidance', hi: 'अंकशास्त्र और नाम मार्गदर्शन' },
       { en: 'Simple remedy explanations', hi: 'आसान उपाय व्याख्या' },
     ],
@@ -187,7 +187,7 @@ export const SHOWCASE_STEPS = [
     title: { en: 'Explore every reading', hi: 'हर रीडिंग आसानी से देखें' },
     body: {
       en: 'Move from daily guidance to deep reports, Vastu, remedies and spiritual library without confusion.',
-      hi: 'दैनिक मार्गदर्शन से गहरी रिपोर्ट, वास्तु, उपाय और दिव्य पुस्तकालय तक बिना उलझन के जाएँ।',
+      hi: 'दैनिक मार्गदर्शन से गहरी रिपोर्ट, वास्तु, उपाय और भक्ति संग्रह तक बिना उलझन के जाएँ।',
     },
   },
 ] as const
@@ -212,7 +212,7 @@ export const SHOWCASE_TRUST: { icon: string; title: LocalizedCopy; body: Localiz
   },
   {
     icon: '⊞',
-    title: { en: 'North, South & East charts', hi: 'उत्तर, दक्षिण व पूर्व शैली' },
+    title: { en: 'North, South & East charts', hi: 'उत्तर, दक्षिण और पूर्व शैली' },
     body: {
       en: 'View your kundli in North Indian, South Indian or East Indian style — whichever your family follows.',
       hi: 'अपनी कुंडली उत्तर भारतीय, दक्षिण भारतीय या पूर्व भारतीय शैली में देखें — जो भी आपके परिवार की परंपरा हो।',
@@ -272,10 +272,10 @@ export const SHOWCASE_SCRIPTURES: { title: LocalizedCopy; meta: LocalizedCopy }[
   },
   {
     title: { en: 'Hanuman Chalisa', hi: 'हनुमान चालीसा' },
-    meta: { en: 'Read & recite', hi: 'पढ़ें व जाप करें' },
+    meta: { en: 'Read & recite', hi: 'पढ़ें और जाप करें' },
   },
   {
-    title: { en: 'Mantra & Stotra', hi: 'मंत्र व स्तोत्र' },
+    title: { en: 'Mantra & Stotra', hi: 'मंत्र और स्तोत्र' },
     meta: { en: 'Daily shloka included', hi: 'दैनिक श्लोक सहित' },
   },
 ]
@@ -334,7 +334,7 @@ export const SHOWCASE_FAQ: { q: LocalizedCopy; a: LocalizedCopy }[] = [
     q: { en: 'How do I start?', hi: 'शुरुआत कैसे करूँ?' },
     a: {
       en: 'Install the app, verify your mobile with OTP, and start your 7-day trial at just ₹1. Add your birth details once — every reading becomes personal.',
-      hi: 'ऐप इंस्टॉल करें, OTP से मोबाइल सत्यापित करें और सिर्फ ₹1 में 7 दिन का ट्रायल शुरू करें। जन्म विवरण एक बार जोड़ें — हर रीडिंग व्यक्तिगत बन जाती है।',
+      hi: 'ऐप इंस्टॉल करें, OTP से मोबाइल नंबर की पुष्टि करें और सिर्फ ₹1 में 7 दिन का ट्रायल शुरू करें। जन्म विवरण एक बार जोड़ें — हर रीडिंग व्यक्तिगत बन जाती है।',
     },
   },
   {
@@ -348,7 +348,7 @@ export const SHOWCASE_FAQ: { q: LocalizedCopy; a: LocalizedCopy }[] = [
     q: { en: 'Is my birth data private?', hi: 'क्या मेरा जन्म विवरण निजी है?' },
     a: {
       en: 'Yes. Login is OTP-verified and your birth details are used only to compute your kundli, panchang and predictions. See the privacy policy for details.',
-      hi: 'हाँ। लॉगिन OTP-सत्यापित है और जन्म विवरण केवल आपकी कुंडली, पंचांग व भविष्यवाणी की गणना के लिए उपयोग होता है। विवरण गोपनीयता नीति में देखें।',
+      hi: 'हाँ। लॉगिन OTP-सत्यापित है और जन्म विवरण केवल आपकी कुंडली, पंचांग और भविष्यवाणी की गणना के लिए उपयोग होता है। विवरण गोपनीयता नीति में देखें।',
     },
   },
   {

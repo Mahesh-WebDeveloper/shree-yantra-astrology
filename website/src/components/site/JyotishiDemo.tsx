@@ -86,7 +86,7 @@ const POINTS: { hi: string; en: string; noteHi?: string; noteEn?: string }[] = [
   {
     hi: 'वर्तमान समय में नौ ग्रहों की गोचर स्थिति',
     en: 'Current transit positions of the nine grahas',
-    noteHi: 'वर्तमान गोचर',
+    noteHi: 'ग्रहों की मौजूदा चाल',
     noteEn: 'Current transits',
   },
   {
@@ -228,7 +228,7 @@ export function JyotishiDemo() {
           <div className="syj-demo__aside" data-sy-reveal="160">
             <p className="syj-sub" style={{ marginTop: 0 }}>
               {hi
-                ? 'ज्योतिषी सुविधा आपकी सहेजी हुई जन्म जानकारी, कुंडली, दशा और वर्तमान गोचर के आधार पर उत्तर तैयार करती है। इसका उद्देश्य तकनीकी ज्योतिषीय जानकारी को सामान्य भाषा में समझाना है, न कि किसी परिणाम की गारंटी देना।'
+                ? 'ज्योतिषी सुविधा आपकी सहेजी हुई जन्म जानकारी, कुंडली, दशा और ग्रहों की मौजूदा चाल के आधार पर उत्तर तैयार करती है। इसका उद्देश्य तकनीकी ज्योतिषीय जानकारी को सामान्य भाषा में समझाना है, न कि किसी परिणाम की गारंटी देना।'
                 : 'The Jyotishi feature uses saved birth details, the birth chart, dasha and current transits to prepare a response. It is designed to explain technical astrology clearly, not to guarantee an outcome.'}
             </p>
             <h3>{hi ? 'उत्तर तैयार करते समय क्या देखा जाता है' : 'What is considered when preparing an answer'}</h3>

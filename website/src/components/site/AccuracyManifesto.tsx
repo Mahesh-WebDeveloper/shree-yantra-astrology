@@ -35,7 +35,7 @@ const ROWS: Row[] = [
   {
     id: 'choghadiya',
     ours: { hi: 'तिथि और मुहूर्त', en: 'Tithi and Muhurat' },
-    theirs: { hi: 'लाहिड़ी अयनांश व उदय तिथि', en: 'Lahiri ayanamsa and Udaya Tithi' },
+    theirs: { hi: 'लाहिड़ी अयनांश और उदय तिथि', en: 'Lahiri ayanamsa and Udaya Tithi' },
     what: {
       hi: 'परिणाम को प्रभावित करने वाली प्रमुख गणना-पद्धतियाँ स्पष्ट बताई जाती हैं',
       en: 'The key conventions that affect a result are stated clearly',
@@ -113,7 +113,7 @@ const PROOFS: Proof[] = [
       en: 'Birth-chart insights are explained in plain language',
     },
     body: {
-      hi: 'व्यक्तिगत व्याख्या तैयार करते समय जन्म कुंडली, दशा और वर्तमान गोचर को ध्यान में रखा जाता है। इससे तकनीकी ज्योतिषीय संकेतों को सामान्य भाषा में समझना आसान होता है।',
+      hi: 'व्यक्तिगत व्याख्या तैयार करते समय जन्म कुंडली, दशा और ग्रहों की मौजूदा चाल को ध्यान में रखा जाता है। इससे तकनीकी ज्योतिषीय संकेतों को सामान्य भाषा में समझना आसान होता है।',
       en: 'Personal explanations consider the birth chart, dasha and current transits, making technical astrological indications easier to understand.',
     },
     stat: { hi: 'सरल व्याख्या', en: 'Clear explanation' },

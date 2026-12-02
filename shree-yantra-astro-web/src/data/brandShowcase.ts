@@ -97,7 +97,7 @@ export const PRODUCT_SCREENS: ProductScreen[] = [
     eyebrow: { en: 'Sacred reading and listening', hi: 'दिव्य पाठ और श्रवण' },
     title: {
       en: 'A spiritual library designed for daily use.',
-      hi: 'दैनिक उपयोग के लिए बना आध्यात्मिक पुस्तकालय।',
+      hi: 'दैनिक उपयोग के लिए बना भक्ति संग्रह।',
     },
     body: {
       en: 'Read and listen to the Bhagavad Gita, Ramayan, Ramcharitmanas, Vedas, Mahapuranas, Hanuman Chalisa, aartis, mantras, stotras and the daily shloka.',
@@ -182,7 +182,7 @@ export const FEATURE_JOURNEYS: FeatureJourney[] = [
       hi: 'वास्तु समीक्षा, अंकशास्त्र और उपायों के लिए स्पष्ट संदर्भ और दृश्य मार्गदर्शन पाएँ।',
     },
     features: [
-      { en: 'Vastu audit and zoning map', hi: 'वास्तु ऑडिट और ज़ोनिंग मानचित्र' },
+      { en: 'Vastu audit and zoning map', hi: 'वास्तु जांच और दिशाओं का नक्शा' },
       { en: 'Vastu learning guide', hi: 'वास्तु सीखने की मार्गदर्शिका' },
       { en: 'Numerology', hi: 'अंकशास्त्र' },
       { en: 'Chart-based remedies', hi: 'कुंडली आधारित उपाय' },
@@ -197,7 +197,7 @@ export const FEATURE_JOURNEYS: FeatureJourney[] = [
     title: { en: 'Read, listen and return every day.', hi: 'हर दिन पढ़ें, सुनें और जुड़ें।' },
     body: {
       en: 'Sacred texts and devotional collections live in one focused library with reading and audio experiences.',
-      hi: 'पवित्र ग्रंथ और भक्ति संग्रह एक केंद्रित पुस्तकालय में पाठ और ऑडियो अनुभव के साथ उपलब्ध हैं।',
+      hi: 'पवित्र ग्रंथ और भक्ति संग्रह एक जगह पाठ और ऑडियो अनुभव के साथ उपलब्ध हैं।',
     },
     features: [
       { en: 'Bhagavad Gita', hi: 'भगवद्गीता' },
@@ -251,7 +251,7 @@ export const HOW_IT_WORKS: { n: string; title: LocalizedText; body: LocalizedTex
     title: { en: 'Enter your details', hi: 'अपना विवरण दर्ज करें' },
     body: {
       en: 'Download the app and add your birth date, time and place once.',
-      hi: 'ऐप डाउनलोड करें और जन्म तिथि, समय व स्थान एक बार जोड़ें।',
+      hi: 'ऐप डाउनलोड करें और जन्म तिथि, समय और स्थान एक बार जोड़ें।',
     },
     screenId: 'home',
   },
@@ -332,7 +332,7 @@ export const SCROLL_SHOWCASE_COPY: Record<
     body: { en: 'Sanskrit, transliteration and Hindi meaning.', hi: 'संस्कृत, लिप्यंतरण और हिंदी अर्थ।' },
   },
   library: {
-    title: { en: 'Divine library', hi: 'दिव्य पुस्तकालय' },
+    title: { en: 'Divine library', hi: 'भक्ति संग्रह' },
     body: { en: 'Aarti, mantra, stotra and audio playlists.', hi: 'आरती, मंत्र, स्तोत्र और ऑडियो।' },
   },
   vedic_reading: {
@@ -422,7 +422,7 @@ export const HERO_COPY = {
   factAndroid: { en: 'Available on Android', hi: 'Android पर उपलब्ध' },
   factLang: { en: 'Hindi + English', hi: 'हिंदी + English' },
   factTrial: { en: '7-day trial at ₹1', hi: '₹1 में 7 दिन का ट्रायल' },
-  noteKundli: { en: 'Birth-data based Kundli', hi: 'जन्म डेटा आधारित कुंडली' },
+  noteKundli: { en: 'Birth-data based Kundli', hi: 'जन्म की जानकारी से बनी कुंडली' },
   notePanchang: { en: 'Location-aware Panchang', hi: 'स्थान आधारित पंचांग' },
 }
 
@@ -450,7 +450,7 @@ export const SACRED_LIBRARY_BOOKS = [
 ]
 
 export const SACRED_LIBRARY_COPY = {
-  eyebrow: { en: 'Sacred library', hi: 'दिव्य पुस्तकालय' },
+  eyebrow: { en: 'Sacred library', hi: 'भक्ति संग्रह' },
   headline1: { en: 'Wisdom you can ', hi: 'ज्ञान जिसे आप ' },
   headline2: { en: 'carry with you.', hi: 'साथ ले जा सकें।' },
   body: {

@@ -48,7 +48,7 @@ export function NotificationsPage() {
           </button>
           {q.data?.unreadCount ? (
             <span className="self-center text-xs text-[var(--sy-accent)]">
-              {q.data.unreadCount} {hi ? 'अपठित' : 'unread'}
+              {q.data.unreadCount} {hi ? 'अनपढ़ी' : 'unread'}
             </span>
           ) : null}
         </div>

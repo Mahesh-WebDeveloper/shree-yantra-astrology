@@ -23,7 +23,7 @@ const HINGLISH = /(chahiye|nahi|nhi|karein|kar(o| )|ho paya|thodi|dobara|phir|ba
 const FRIENDLY = {
   busy: {
     en: 'Our astrology service is busy right now. Please try again in a moment.',
-    hi: 'ज्योतिष सेवा अभी व्यस्त है। कृपया थोड़ी देर बाद पुनः प्रयास करें।',
+    hi: 'ज्योतिष सेवा अभी व्यस्त है। कृपया थोड़ी देर बाद फिर कोशिश करें।',
   },
   place: {
     en: 'We could not find that birth place. Please re-select it from the place search.',
@@ -43,11 +43,11 @@ const FRIENDLY = {
   },
   rateLimit: {
     en: 'Too many attempts. Please try again after a few minutes.',
-    hi: 'बहुत अधिक प्रयास। कृपया कुछ मिनट बाद पुनः प्रयास करें।',
+    hi: 'बहुत अधिक प्रयास। कृपया कुछ मिनट बाद फिर कोशिश करें।',
   },
   generic: {
     en: 'Something went wrong. Please try again shortly.',
-    hi: 'कुछ गड़बड़ हो गई। कृपया थोड़ी देर बाद पुनः प्रयास करें।',
+    hi: 'कुछ गड़बड़ हो गई। कृपया थोड़ी देर बाद फिर कोशिश करें।',
   },
 };
 
@@ -58,7 +58,7 @@ const OTP_FRIENDLY = {
   },
   OTP_RATE_LIMIT: {
     en: 'Too many OTP requests. Please try again later.',
-    hi: 'बहुत अधिक ओटीपी अनुरोध किए गए हैं। कृपया कुछ समय बाद पुनः प्रयास करें।',
+    hi: 'बहुत अधिक ओटीपी अनुरोध किए गए हैं। कृपया कुछ समय बाद फिर कोशिश करें।',
   },
   OTP_COOLDOWN: {
     en: 'Please wait before requesting another OTP.',
@@ -78,7 +78,7 @@ const OTP_FRIENDLY = {
   },
   OTP_INVALID: {
     en: 'The OTP is incorrect. Please check it and try again.',
-    hi: 'ओटीपी सही नहीं है। कृपया जाँचकर पुनः प्रयास करें।',
+    hi: 'ओटीपी सही नहीं है। कृपया जाँचकर फिर कोशिश करें।',
   },
   OTP_ATTEMPTS_EXCEEDED: {
     en: 'Too many incorrect attempts. Request a new OTP.',
@@ -90,7 +90,7 @@ const OTP_FRIENDLY = {
   },
   OTP_PROVIDER_TIMEOUT: {
     en: 'OTP delivery timed out. Please try again.',
-    hi: 'ओटीपी सेवा ने समय पर उत्तर नहीं दिया। कृपया पुनः प्रयास करें।',
+    hi: 'ओटीपी सेवा ने समय पर उत्तर नहीं दिया। एक बार फिर कोशिश करें।',
   },
   OTP_PROVIDER_UNAVAILABLE: {
     en: 'OTP service is temporarily unavailable. Please try again shortly.',
@@ -98,7 +98,7 @@ const OTP_FRIENDLY = {
   },
   OTP_PROVIDER_REJECTED: {
     en: 'OTP could not be sent or verified. Please try again.',
-    hi: 'ओटीपी भेजा या सत्यापित नहीं हो सका। कृपया पुनः प्रयास करें।',
+    hi: 'ओटीपी भेजा या सत्यापित नहीं हो सका। एक बार फिर कोशिश करें।',
   },
   OTP_PROVIDER_CONFIG: {
     en: 'Mobile verification is temporarily unavailable.',
@@ -181,7 +181,7 @@ const PAYMENT_FRIENDLY = {
   },
   PAYMENT_PROVIDER_ERROR: {
     en: 'Payment gateway could not process this request. Please try again.',
-    hi: 'भुगतान सेवा इस अनुरोध को पूरा नहीं कर सकी। कृपया पुनः प्रयास करें।',
+    hi: 'भुगतान सेवा इस अनुरोध को पूरा नहीं कर सकी। एक बार फिर कोशिश करें।',
   },
 };
 

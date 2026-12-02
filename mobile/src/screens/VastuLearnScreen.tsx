@@ -219,7 +219,7 @@ export function VastuLearnScreen({ navigation }: any) {
             <Text style={[styles.doneTitle, { color: theme.gold1 }]}>{l === 'hi' ? '🎉 आपने पूरा वास्तु कोर्स पढ़ लिया!' : '🎉 You finished the whole Vastu course!'}</Text>
             <Text style={[styles.doneBody, { color: theme.text }]}>
               {l === 'hi'
-                ? 'अब वास्तु ऑडिट खोलें और जो सीखा उसे अपने घर पर आज़माएँ — दिशा, मुख्य द्वार, रसोई और शयनकक्ष से शुरू करें।'
+                ? 'अब वास्तु जांच खोलें और जो सीखा उसे अपने घर पर आज़माएँ — दिशा, मुख्य द्वार, रसोई और शयनकक्ष से शुरू करें।'
                 : 'Now open the Vastu Audit and try what you learned on your own home — start with direction, main door, kitchen and bedroom.'}
             </Text>
             <Pressable onPress={() => { hTap(); setSelected(null); }} style={({ pressed }) => [styles.doneBtn, { borderColor: theme.cardBorder, opacity: pressed ? 0.85 : 1 }]}>

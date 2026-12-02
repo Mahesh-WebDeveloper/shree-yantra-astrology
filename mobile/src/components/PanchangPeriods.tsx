@@ -8,7 +8,7 @@ import { fonts, radii } from '../theme/tokens';
 import { PanchangGlyph } from './PanchangFestivals';
 
 const GUIDE = {
-  'Brahma Muhurat': { hi: 'ब्रह्म मुहूर्त', en: 'Brahma Muhurat', hintHi: 'ध्यान, पूजा और अध्ययन के लिए अच्छा समय माना जाता है।', hintEn: 'Traditionally favoured for meditation, prayer and study.' },
+  'Brahma Muhurat': { hi: 'ब्रह्म मुहूर्त', en: 'Brahma Muhurat', hintHi: 'ध्यान, पूजा और पढ़ाई के लिए अच्छा समय माना जाता है।', hintEn: 'Traditionally favoured for meditation, prayer and study.' },
   'Abhijit Muhurat': { hi: 'अभिजीत मुहूर्त', en: 'Abhijit Muhurat', hintHi: 'सामान्य शुभ काम शुरू करने का पारंपरिक समय।', hintEn: 'Traditionally used to begin everyday auspicious work.' },
   'Rahu Kaal': { hi: 'राहुकाल', en: 'Rahu Kaal', hintHi: 'नया शुभ काम शुरू करना हो तो दूसरा समय चुनें।', hintEn: 'Traditionally avoided for starting important new work.' },
   Yamaganda: { hi: 'यमगंड काल', en: 'Yamaganda', hintHi: 'परंपरा के अनुसार नए शुभ काम कुछ देर टालें।', hintEn: 'Traditionally avoided for auspicious beginnings.' },

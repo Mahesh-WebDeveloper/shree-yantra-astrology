@@ -28,7 +28,7 @@ export function ErrorState({
           onClick={onRetry}
           className="rounded-lg border border-[var(--sy-glass-border)] px-4 py-2 text-[13px] font-semibold text-[var(--sy-text)] transition hover:border-[var(--sy-accent)]"
         >
-          {hi ? 'पुनः प्रयास करें' : 'Try again'}
+          {hi ? 'फिर कोशिश करें' : 'Try again'}
         </button>
       ) : null}
     </div>

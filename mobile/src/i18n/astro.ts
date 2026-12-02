@@ -135,18 +135,22 @@ const MOOD: Record<string, string> = {
   Energy: 'ऊर्जा', Love: 'प्रेम', Career: 'करियर', Finance: 'धन', Health: 'स्वास्थ्य',
 };
 const COLOR: Record<string, string> = {
-  Gold: 'सुनहरा', Golden: 'सुनहरा', Yellow: 'पीला', White: 'सफेद', Red: 'लाल',
-  Green: 'हरा', Blue: 'नीला', Black: 'काला', Orange: 'नारंगी', Pink: 'गुलाबी',
-  Purple: 'बैंगनी', Silver: 'चांदी जैसा', Cream: 'क्रीम', Brown: 'भूरा',
-  Grey: 'धूसर', Gray: 'धूसर',
+  Gold: 'सुनहरा', Golden: 'सुनहरा', Yellow: 'पीला', White: 'सफ़ेद', Red: 'लाल',
+  Saffron: 'केसरिया', Orange: 'केसरिया', Green: 'हरा', Blue: 'हल्का नीला',
+  'Light blue': 'हल्का नीला', Pink: 'गुलाबी', Cream: 'क्रीम',
+  // Values returned by older releases of the personal Rashifal endpoint.
+  Grey: 'क्रीम', Gray: 'क्रीम', धूसर: 'क्रीम', सफेद: 'सफ़ेद',
+  'Earth brown': 'केसरिया', मटमैला: 'केसरिया',
+  'Navy blue': 'हल्का नीला', 'गहरा नीला': 'हल्का नीला',
 };
+const HINDI_LUCKY_COLOURS = new Set(Object.values(COLOR));
 const PANCHANG_LABEL: Record<string, string> = {
   Tithi: 'तिथि', Paksha: 'पक्ष', Nakshatra: 'नक्षत्र', Yoga: 'योग', Karana: 'करण',
   Moon: 'चंद्र', Sun: 'सूर्य', Sunrise: 'सूर्योदय', Sunset: 'सूर्यास्त',
   Moonrise: 'चंद्रोदय', Moonset: 'चंद्रास्त', 'Rahu Kaal': 'राहु काल', RahuKaal: 'राहु काल',
   Rahu: 'राहु काल', Yamaganda: 'यमगण्ड', Gulika: 'गुलिक काल', 'Dur Muhurat': 'दुर मुहूर्त',
   Durmuhurtham: 'दुर मुहूर्त', Abhijit: 'अभिजित मुहूर्त', 'Lucky Time': 'शुभ समय',
-  'Best Focus': 'सर्वोत्तम ध्यान समय',
+  'Best Focus': 'ध्यान लगाने का अच्छा समय',
 };
 // Choghadiya period descriptions
 const PERIOD_DESC: Record<string, string> = {
@@ -263,8 +267,8 @@ const TEXT_TERM: Record<string, string> = {
   'Today nakshatra': 'आज का नक्षत्र',
   'Today Nakshatra': 'आज का नक्षत्र',
   Today: 'आज',
-  'LIVE DATA': 'वास्तविक डेटा',
-  'Live Data': 'वास्तविक डेटा',
+  'LIVE DATA': 'ताज़ा जानकारी',
+  'Live Data': 'ताज़ा जानकारी',
   'Chart Data + AI': 'कुंडली आधारित',
   'Astro Basis': 'ज्योतिष आधार',
   'Jyotish Aadhar': 'ज्योतिष आधार',
@@ -280,7 +284,7 @@ const TEXT_TERM: Record<string, string> = {
   'Calculation basis': 'गणना आधार',
   'Ask the Astrologer': 'ज्योतिषी से पूछें',
   'Source |': 'स्रोत |',
-  'Precise Vedic chart & Panchang data': 'सटीक वैदिक कुंडली और पंचांग डेटा',
+  'Precise Vedic chart & Panchang data': 'सटीक वैदिक कुंडली और पंचांग की जानकारी',
   'Planetary positions': 'ग्रह स्थिति',
   'running now': 'अभी चल रही है',
   Running: 'चल रही है',
@@ -312,7 +316,11 @@ export const aPanchangLabel = (n: string | undefined, lang: Lang) => pick(PANCHA
 export const aPanchangTerm = (n: string | undefined, lang: Lang) => pick(PANCHANG_TERM, n, lang);
 export const aArea = (n: string | undefined, lang: Lang) => pick(AREA, n, lang);
 export const aMood = (n: string | undefined, lang: Lang) => pick(MOOD, n, lang);
-export const aColor = (n: string | undefined, lang: Lang) => pick(COLOR, n, lang);
+export const aColor = (n: string | undefined, lang: Lang) => {
+  if (lang !== 'hi') return n || '';
+  const colour = pick(COLOR, n?.trim().normalize('NFC'), lang);
+  return HINDI_LUCKY_COLOURS.has(colour) ? colour : '';
+};
 export const sanitizeBranding = (text: string | undefined, lang: Lang) => {
   const raw = String(text || '');
   const generic = lang === 'hi' ? 'गणना प्रणाली' : 'calculation engine';
@@ -346,6 +354,6 @@ const KANDA: Record<string, string> = {
 export const aKanda = (n: string | undefined, lang: Lang) => pick(KANDA, n, lang);
 
 // Hindi date format: "18 जून 2026, गुरुवार"
-const MON_HI = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्तू', 'नव', 'दिस'];
+const MON_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
 const WDAY_HI = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
 export const aDateHi = (d: Date) => `${d.getDate()} ${MON_HI[d.getMonth()]} ${d.getFullYear()}, ${WDAY_HI[d.getDay()]}`;

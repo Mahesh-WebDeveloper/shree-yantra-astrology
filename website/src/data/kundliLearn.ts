@@ -71,11 +71,11 @@ export const KUNDLI_CHAPTERS: LearnChapter[] = [
       },
       {
         heading: b('Jyotish uses "Navagraha" = 9', 'ज्योतिष "नवग्रह" = 9 लेता है'),
-        text: b('Vedic astrology does NOT use Earth (you are standing on it) or Uranus/Neptune. Instead it uses the Sun and Moon (as seen from Earth) plus Mars, Mercury, Jupiter, Venus, Saturn — and two special points, Rahu and Ketu. That makes NINE "grahas". A graha is not exactly a "planet"; it means an influencing factor used to read life.', 'वैदिक ज्योतिष पृथ्वी (आप उसी पर खड़े हैं) या अरुण/वरुण को नहीं लेता। इसके बदले सूर्य और चंद्र (धरती से दिखने वाले) तथा मंगल, बुध, गुरु, शुक्र, शनि — और दो विशेष बिंदु, राहु व केतु लेता है। इस तरह नौ "ग्रह" बनते हैं। "ग्रह" का मतलब बिल्कुल "planet" नहीं; यह जीवन पढ़ने में प्रयोग होने वाला प्रभावकारी कारक है।'),
+        text: b('Vedic astrology does NOT use Earth (you are standing on it) or Uranus/Neptune. Instead it uses the Sun and Moon (as seen from Earth) plus Mars, Mercury, Jupiter, Venus, Saturn — and two special points, Rahu and Ketu. That makes NINE "grahas". A graha is not exactly a "planet"; it means an influencing factor used to read life.', 'वैदिक ज्योतिष पृथ्वी (आप उसी पर खड़े हैं) या अरुण/वरुण को नहीं लेता। इसके बदले सूर्य और चंद्र (धरती से दिखने वाले) तथा मंगल, बुध, गुरु, शुक्र, शनि — और दो विशेष बिंदु, राहु और केतु लेता है। इस तरह नौ "ग्रह" बनते हैं। "ग्रह" का मतलब बिल्कुल "planet" नहीं; यह जीवन पढ़ने में प्रयोग होने वाला प्रभावकारी कारक है।'),
         bullets: [
-          b('Sun & Moon — the two "lights".', 'सूर्य व चंद्र — दो "प्रकाश"।'),
+          b('Sun & Moon — the two "lights".', 'सूर्य और चंद्र — दो "प्रकाश"।'),
           b('Mars, Mercury, Jupiter, Venus, Saturn — the five visible planets.', 'मंगल, बुध, गुरु, शुक्र, शनि — पाँच दृश्य ग्रह।'),
-          b('Rahu & Ketu — not real bodies; they are calculated points.', 'राहु व केतु — असली पिंड नहीं; गणना से निकले बिंदु।'),
+          b('Rahu & Ketu — not real bodies; they are calculated points.', 'राहु और केतु — असली पिंड नहीं; गणना से निकले बिंदु।'),
         ],
       },
       {
@@ -165,7 +165,7 @@ export const KUNDLI_CHAPTERS: LearnChapter[] = [
       {
         heading: b('Why Lagna matters most', 'लग्न सबसे ज़्यादा क्यों मायने रखता है'),
         text: b('Lagna decides the whole "frame" of your chart — which sign sits in which house, and therefore how every planet is read. It reflects your body, basic nature, how you start things, and the overall direction of life. This is why exact birth TIME is so important — a wrong time can change the Lagna.', 'लग्न आपकी पूरी कुंडली का "ढाँचा" तय करता है — कौन-सी राशि किस भाव में बैठेगी, और इसी से हर ग्रह का फल पढ़ा जाता है। यह आपके शरीर, मूल स्वभाव, चीज़ें शुरू करने के तरीके और जीवन की समग्र दिशा को दर्शाता है। इसीलिए सही जन्म-समय इतना ज़रूरी है — गलत समय लग्न बदल सकता है।'),
-        example: b('If your Lagna is Leo, you may come across as confident and visible; if Cancer, more caring and emotional — that is the "first colour" of your personality.', 'अगर लग्न सिंह है तो आप आत्मविश्वासी व प्रभावशाली दिख सकते हैं; अगर कर्क है तो अधिक भावुक व देखभाल करने वाले — यही आपके व्यक्तित्व का "पहला रंग" है।'),
+        example: b('If your Lagna is Leo, you may come across as confident and visible; if Cancer, more caring and emotional — that is the "first colour" of your personality.', 'अगर लग्न सिंह है तो आप आत्मविश्वासी और प्रभावशाली दिख सकते हैं; अगर कर्क है तो अधिक भावुक और देखभाल करने वाले — यही आपके व्यक्तित्व का "पहला रंग" है।'),
       },
     ],
   },
@@ -230,11 +230,11 @@ export const KUNDLI_CHAPTERS: LearnChapter[] = [
     readMin: 4,
     blocks: [
       {
-        text: b('A Kundli is drawn in different layouts, but it is the SAME data:', 'कुंडली अलग-अलग शैलियों में बनाई जाती है, पर डेटा एक ही होता है:'),
+        text: b('A Kundli is drawn in different layouts, but it is the SAME data:', 'कुंडली बनाने के तरीके अलग हैं, लेकिन ग्रहों की स्थिति एक ही रहती है:'),
         bullets: [
           b('North Indian — a diamond shape. The HOUSES stay fixed; the sign NUMBER changes in each box.', 'उत्तर भारतीय — हीरे (diamond) जैसा। भाव स्थिर रहते हैं; हर खाने में राशि का नंबर बदलता है।'),
           b('South Indian — a square grid. The SIGNS stay fixed; the Lagna is marked, and houses are counted from it.', 'दक्षिण भारतीय — चौकोर ग्रिड। राशियाँ स्थिर रहती हैं; लग्न पर निशान होता है और भाव उससे गिने जाते हैं।'),
-          b('The layout only changes the drawing — never your birth data.', 'शैली सिर्फ़ चित्र बदलती है — आपका जन्म-डेटा कभी नहीं।'),
+          b('The layout only changes the drawing — never your birth data.', 'सिर्फ़ कुंडली बनाने का तरीका बदलता है। आपके जन्म की जानकारी वही रहती है।'),
         ],
       },
       {
@@ -272,7 +272,7 @@ export const KUNDLI_CHAPTERS: LearnChapter[] = [
           b('D10 (Dashamsha) — career and profession.', 'D10 (दशमांश) — करियर और व्यवसाय।'),
           b('Others (D2, D3, D7, D12…) — wealth, siblings, children, parents…', 'अन्य (D2, D3, D7, D12…) — धन, भाई-बहन, संतान, माता-पिता…'),
         ],
-        example: b('D1 says you marry; D9 describes the quality and depth of that marriage — like a microscope on one slide.', 'D1 कहता है विवाह होगा; D9 उस विवाह की गुणवत्ता व गहराई बताता है — जैसे एक स्लाइड पर माइक्रोस्कोप।'),
+        example: b('D1 says you marry; D9 describes the quality and depth of that marriage — like a microscope on one slide.', 'D1 कहता है विवाह होगा; D9 उस विवाह की गुणवत्ता और गहराई बताता है — जैसे एक स्लाइड पर माइक्रोस्कोप।'),
       },
     ],
   },

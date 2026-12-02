@@ -25,7 +25,7 @@ const R = (name: FieldReq, birth: FieldReq, couple = false): MuhuratReq => ({ na
 
 export const MUHURAT_GROUPS: MuhuratGroup[] = [
   {
-    key: 'property', title: b('Property & Home', 'संपत्ति व घर'),
+    key: 'property', title: b('Property & Home', 'संपत्ति और घर'),
     items: [
       { key: 'griha-pravesh', emoji: '🏠', name: b('Griha Pravesh', 'गृह प्रवेश'), blurb: b('Entering a new home', 'नए घर में प्रवेश'), nameBased: true, req: R('optional', 'optional'), colors: ['#eab94f', '#9f6b16'] },
       { key: 'bhoomi-pujan', emoji: '🧱', name: b('Bhoomi Pujan', 'भूमि पूजन'), blurb: b('Foundation / construction', 'नींव / निर्माण'), nameBased: true, req: R('optional', 'optional'), colors: ['#d9a25a', '#8a5a1e'] },
@@ -34,7 +34,7 @@ export const MUHURAT_GROUPS: MuhuratGroup[] = [
     ],
   },
   {
-    key: 'family', title: b('Marriage & Family', 'विवाह व परिवार'),
+    key: 'family', title: b('Marriage & Family', 'विवाह और परिवार'),
     items: [
       { key: 'vivah', emoji: '💍', name: b('Marriage', 'विवाह'), blurb: b('Needs both birth details', 'दोनों के जन्म विवरण'), nameBased: false, req: R('none', 'required', true), colors: ['#e88aa0', '#a83f5c'] },
       { key: 'sagai', emoji: '💐', name: b('Engagement', 'सगाई / रोका'), blurb: b('Fixing the alliance', 'रिश्ता तय करना'), nameBased: false, req: R('optional', 'optional', true), colors: ['#e0a0c0', '#8a4070'] },
@@ -44,7 +44,7 @@ export const MUHURAT_GROUPS: MuhuratGroup[] = [
     ],
   },
   {
-    key: 'career', title: b('Business & Career', 'व्यापार व करियर'),
+    key: 'career', title: b('Business & Career', 'व्यापार और करियर'),
     items: [
       { key: 'vyapar', emoji: '🏪', name: b('Shop Opening', 'दुकान आरंभ'), blurb: b('Open a shop / launch', 'दुकान / आरंभ'), nameBased: true, req: R('optional', 'optional'), colors: ['#eab94f', '#9f6b16'] },
       { key: 'office', emoji: '🏢', name: b('Office Opening', 'ऑफिस आरंभ'), blurb: b('New office inauguration', 'कार्यालय उद्घाटन'), nameBased: true, req: R('optional', 'optional'), colors: ['#cf9f5a', '#7a531c'] },
@@ -53,9 +53,9 @@ export const MUHURAT_GROUPS: MuhuratGroup[] = [
     ],
   },
   {
-    key: 'finance', title: b('Finance', 'धन व निवेश'),
+    key: 'finance', title: b('Finance', 'धन और निवेश'),
     items: [
-      { key: 'dhan-nivesh', emoji: '💰', name: b('Gold / Investment', 'सोना / निवेश'), blurb: b('Valuables & investing', 'मूल्यवान वस्तु व निवेश'), nameBased: true, req: R('optional', 'optional'), colors: ['#e7c44a', '#9a7410'] },
+      { key: 'dhan-nivesh', emoji: '💰', name: b('Gold / Investment', 'सोना / निवेश'), blurb: b('Valuables & investing', 'मूल्यवान वस्तु और निवेश'), nameBased: true, req: R('optional', 'optional'), colors: ['#e7c44a', '#9a7410'] },
       { key: 'electronics', emoji: '📱', name: b('Electronics / Gadget', 'इलेक्ट्रॉनिक्स / गैजेट'), blurb: b('Mobile, laptop, TV', 'मोबाइल, लैपटॉप, टीवी'), nameBased: true, req: R('optional', 'optional'), colors: ['#7fb1e0', '#2f5f8f'] },
     ],
   },

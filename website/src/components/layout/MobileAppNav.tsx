@@ -25,7 +25,7 @@ const TABS: {
     to: '/library',
     active: ['/library', '/gita', '/ramayan', '/vedas', '/rigveda', '/aarti-sangrah', '/stotra-sangrah', '/mantra-sangrah'],
     en: 'Library',
-    hi: 'पुस्तकालय',
+    hi: 'भक्ति',
   },
   { key: 'profile', to: '/profile', active: ['/profile', '/plans', '/notifications', '/help', '/legal'], en: 'Profile', hi: 'प्रोफ़ाइल' },
 ]

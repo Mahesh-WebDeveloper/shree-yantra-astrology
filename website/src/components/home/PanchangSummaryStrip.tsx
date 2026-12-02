@@ -1,3 +1,4 @@
+import { panchangCityInHindi } from '@/lib/location'
 ﻿import type { PanchangResponse } from '@/lib/api'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -49,8 +50,8 @@ export function PanchangSummaryStrip({ data, loading, isError, city, onRetry }: 
       <div className="home-panchang-head">
         <span className="home-panchang-dot" aria-hidden />
         <div>
-          <p className="home-panchang-kicker">{hi ? 'स्थान अनुसार पंचांग' : 'Location Panchang'}</p>
-          <h2>{location}</h2>
+          <p className="home-panchang-kicker">{hi ? 'आपके शहर का पंचांग' : 'Location Panchang'}</p>
+          <h2>{hi ? panchangCityInHindi(location) : location}</h2>
         </div>
       </div>
 

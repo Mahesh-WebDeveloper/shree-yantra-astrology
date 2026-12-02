@@ -384,7 +384,7 @@ export function VastuScreen({ navigation }: any) {
     } catch (e: any) {
       if (id !== requestId.current) return;
       hError();
-      dialog(hi ? 'उत्तर नहीं मिला' : 'No answer', e?.message || (hi ? 'कृपया फिर प्रयास करें।' : 'Please try again.'));
+      dialog(hi ? 'उत्तर नहीं मिला' : 'No answer', e?.message || (hi ? 'फिर से कोशिश करें।' : 'Please try again.'));
     } finally {
       if (id === requestId.current) setAsking(false);
     }

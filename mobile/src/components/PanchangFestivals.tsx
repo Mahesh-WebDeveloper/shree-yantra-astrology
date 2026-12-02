@@ -50,8 +50,8 @@ export function PanchangGlyph({ kind, color, size = 22 }: { kind: Glyph; color: 
 }
 
 const MONTHS = [
-  ['Jan', 'जन'], ['Feb', 'फ़र'], ['Mar', 'मार्च'], ['Apr', 'अप्रैल'], ['May', 'मई'], ['Jun', 'जून'],
-  ['Jul', 'जुल'], ['Aug', 'अग'], ['Sep', 'सित'], ['Oct', 'अक्टू'], ['Nov', 'नव'], ['Dec', 'दिस'],
+  ['Jan', 'जनवरी'], ['Feb', 'फ़रवरी'], ['Mar', 'मार्च'], ['Apr', 'अप्रैल'], ['May', 'मई'], ['Jun', 'जून'],
+  ['Jul', 'जुलाई'], ['Aug', 'अगस्त'], ['Sep', 'सितंबर'], ['Oct', 'अक्टूबर'], ['Nov', 'नवंबर'], ['Dec', 'दिसंबर'],
 ];
 const DETAILS_REVEAL = FadeIn.duration(170).reduceMotion(ReduceMotion.System);
 

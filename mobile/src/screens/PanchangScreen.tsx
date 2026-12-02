@@ -1,3 +1,4 @@
+import { panchangCityInHindi } from '../i18n/homeCopy';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -428,7 +429,7 @@ export function PanchangScreen({ navigation }: any) {
         } catch {}
       }
       setDetailError(lang === 'hi'
-        ? 'त्योहार विवरण लोड नहीं हो पाया — कृपया इंटरनेट जाँचकर पुनः प्रयास करें।'
+        ? 'त्योहार विवरण लोड नहीं हो पाया — कृपया इंटरनेट जाँचकर फिर कोशिश करें।'
         : 'Festival details could not load — please check your internet and try again.');
     } finally {
       if (detailRequestRef.current === requestId) setDetailLoading(false);
@@ -453,7 +454,7 @@ export function PanchangScreen({ navigation }: any) {
           <PanchangGlyph kind="orbit" color={theme.gold2} size={24} />
           <GradientText style={styles.navDate}>{dLabel}</GradientText>
           <Text style={[styles.navWd, { color: theme.gold2 }]}>{[weekday, isToday ? (lang === 'hi' ? 'आज' : 'Today') : (lang === 'hi' ? 'आज पर जाएँ' : 'Go to today')].filter(Boolean).join(' · ')}</Text>
-          {locReady && <Text style={[styles.navLocation, { color: theme.textSoft }]} numberOfLines={2}>{place || (lang === 'hi' ? 'मौजूदा लोकेशन' : 'Current location')}</Text>}
+          {locReady && <Text style={[styles.navLocation, { color: theme.textSoft }]} numberOfLines={2}>{(lang === 'hi' && place ? panchangCityInHindi(place) : place) || (lang === 'hi' ? 'आपकी मौजूदा जगह' : 'Current location')}</Text>}
         </Pressable>
         <Pressable onPress={() => shift(1)} accessibilityRole="button" accessibilityLabel={lang === 'hi' ? 'अगला दिन' : 'Next day'}
           android_ripple={{ color: theme.ripple, foreground: true }} style={[styles.navBtn, { borderColor: theme.cardBorder }]}><Arrow dir="r" c={theme.gold1} /></Pressable>
@@ -481,7 +482,7 @@ export function PanchangScreen({ navigation }: any) {
         <View style={{ gap: 14 }}>
           {data.bhadra && (
             <View style={[styles.bhadra, { borderColor: '#e0a92e88', backgroundColor: 'rgba(224,169,46,0.12)' }]}>
-              <Text style={[styles.bhadraTxt, { color: '#e0a92e' }]}>⚠ {lang === 'hi' ? 'भद्रा (विष्टि करण) सक्रिय — शुभ कार्य व यात्रा से बचें।' : 'Bhadra (Vishti Karana) active — avoid auspicious work & travel.'}</Text>
+              <Text style={[styles.bhadraTxt, { color: '#e0a92e' }]}>⚠ {lang === 'hi' ? 'भद्रा (विष्टि करण) सक्रिय — शुभ कार्य और यात्रा से बचें।' : 'Bhadra (Vishti Karana) active — avoid auspicious work & travel.'}</Text>
             </View>
           )}
 

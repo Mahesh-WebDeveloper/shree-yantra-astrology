@@ -52,7 +52,7 @@ const FEATURES = [
     titleEn: 'Gochar · Transits',
     titleHi: 'गोचर',
     subEn: 'Where planets are now — Sade Sati & key transits',
-    subHi: 'अभी ग्रह कहाँ — साढ़े साती व मुख्य गोचर',
+    subHi: 'ग्रह अभी कहाँ हैं? उनकी चाल और साढ़े साती के बारे में जानें',
   },
   {
     kind: 'remedies',
@@ -61,7 +61,7 @@ const FEATURES = [
     titleEn: 'Remedies · Upaay',
     titleHi: 'उपाय',
     subEn: 'Lucky gemstone, dosha remedies & graha mantras',
-    subHi: 'भाग्य रत्न, दोष उपाय व नवग्रह मंत्र',
+    subHi: 'भाग्य रत्न, दोष उपाय और नवग्रह मंत्र',
   },
   {
     kind: 'reading',
@@ -70,7 +70,7 @@ const FEATURES = [
     titleEn: 'Vedic Reading',
     titleHi: 'वैदिक पठन',
     subEn: 'Gana-Yoni-Nadi, Gandmool, Rajyogas & classical readings',
-    subHi: 'गण-योनि-नाड़ी, गण्डमूल, राजयोग व शास्त्रीय फलादेश',
+    subHi: 'गण-योनि-नाड़ी, गण्डमूल, राजयोग और शास्त्रीय फलादेश',
   },
   {
     kind: 'timeline',
@@ -88,7 +88,7 @@ const FEATURES = [
     titleEn: 'Year Forecast',
     titleHi: 'वार्षिक गोचर',
     subEn: 'Year-by-year Sade Sati & Jupiter transit effects',
-    subHi: 'साल-दर-साल साढ़े साती व गुरु गोचर का फल',
+    subHi: 'साल-दर-साल साढ़े साती और गुरु गोचर का फल',
   },
 ] as const
 
@@ -184,7 +184,7 @@ export function KundliAppView({
 
   const mainAskHref = `/ai-astrologer?q=${encodeURIComponent(
     hi
-      ? 'मेरी जन्म कुंडली का पूरा, सरल भाषा में विश्लेषण दें। अलग-अलग शीर्षकों में बताएँ — स्वभाव व व्यक्तित्व, करियर व धन, रिश्ते व विवाह, स्वास्थ्य, मुख्य शक्तियाँ, और सावधानियाँ — साथ में 1-2 आसान उपाय।'
+      ? 'मेरी जन्म कुंडली का पूरा, सरल भाषा में विश्लेषण दें। अलग-अलग शीर्षकों में बताएँ — स्वभाव और व्यक्तित्व, करियर और धन, रिश्ते और विवाह, स्वास्थ्य, मुख्य शक्तियाँ, और सावधानियाँ — साथ में 1-2 आसान उपाय।'
       : 'Give a complete, easy-to-understand reading of my birth chart. Use separate sections — personality & nature, career & money, relationships & marriage, health, key strengths, and cautions — plus 1-2 simple remedies.',
   )}`
 
@@ -196,10 +196,10 @@ export function KundliAppView({
       : '⟳ Loading live chart…'
     : err
       ? hi
-        ? '● ऑफलाइन — डेमो डेटा'
+        ? '● ऑफलाइन — नमूने की जानकारी'
         : '● Offline — showing demo data'
       : hi
-        ? '● लाइव · वास्तविक ग्रह डेटा'
+        ? '● लाइव · ग्रहों की सही स्थिति'
         : '● LIVE · real planetary data'
 
   return (
@@ -311,7 +311,7 @@ export function KundliAppView({
         <span className="min-w-0 flex-1">
           <span className="kundli-entry-title">{hi ? 'बृहत कुंडली रिपोर्ट' : 'Brihat Kundli Report'}</span>
           <span className="kundli-entry-sub">
-            {hi ? 'कुंडली, वर्ग, दशा, दोष, गोचर और जीवन-क्षेत्र आधारित विस्तृत रिपोर्ट' : 'Charts, varga, dasha, dosha, transits and domain-wise advanced report'}
+            {hi ? 'कुंडली, दशा और ग्रहों की चाल का आपके जीवन पर क्या असर है, जानें' : 'Charts, varga, dasha, dosha, transits and domain-wise advanced report'}
           </span>
         </span>
         <span aria-hidden>›</span>

@@ -307,7 +307,7 @@ export function ChoghadiyaAppView({
           </GradientText>
           <OrnamentLine />
         </div>
-        <p className="cg-subtitle">{hi ? 'आज के शुभ व अशुभ समय जानें' : "Know today's auspicious & inauspicious timings"}</p>
+        <p className="cg-subtitle">{hi ? 'आज के शुभ और अशुभ समय जानें' : "Know today's auspicious & inauspicious timings"}</p>
         {placeLabel ?
           <p className="cg-place">📍 {placeLabel}</p>
         : null}

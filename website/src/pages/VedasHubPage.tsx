@@ -11,16 +11,16 @@ export function VedasHubPage() {
   const puranas = Object.values(VEDA_CONFIG).filter((v) => v.key.startsWith('puran-'))
 
   return (
-    <FeaturePageShell route="/library" titleEn="Vedas & Puranas" titleHi="वेद व पुराण">
+    <FeaturePageShell route="/library" titleEn="Vedas & Puranas" titleHi="वेद और पुराण">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <p className="mb-6 text-center text-sm text-[var(--sy-text-soft)]">
         {hi ? 'ऐप जैसी लाइव पाठशाला — सर्वर से पूरा ग्रंथ' : 'App-like live scripture reader — full texts from API'}
       </p>
 
       <h3 className="mb-3 text-xs font-bold uppercase tracking-widest text-[var(--sy-accent)]">
-        {hi ? 'वेद व उपनिषद' : 'Vedas & Upanishads'}
+        {hi ? 'वेद और उपनिषद' : 'Vedas & Upanishads'}
       </h3>
       <ul className="mb-8 grid gap-2 sm:grid-cols-2">
         <li>

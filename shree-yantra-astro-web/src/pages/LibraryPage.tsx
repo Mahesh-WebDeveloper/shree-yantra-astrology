@@ -16,7 +16,7 @@ export function LibraryPage() {
   const q = useQuery({ queryKey: ['library'], queryFn: getLibrary })
 
   return (
-    <FeaturePageShell route="/library" titleEn="Divine Library" titleHi="दिव्य पुस्तकालय">
+    <FeaturePageShell route="/library" titleEn="Divine Library" titleHi="भक्ति संग्रह">
       <div className="mb-6 grid gap-2 sm:grid-cols-2">
         <Link to="/vedas" className="sy-stat-tile font-semibold text-[var(--sy-accent)] hover:underline">
           📚 {hi ? 'वेद · पुराण · उपनिषद' : 'Vedas · Puranas · Upanishads'}

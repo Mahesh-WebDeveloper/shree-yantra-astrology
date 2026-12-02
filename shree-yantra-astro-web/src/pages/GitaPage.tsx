@@ -11,7 +11,7 @@ export function GitaPage() {
   return (
     <FeaturePageShell route="/gita" titleEn="Bhagavad Gita" titleHi="श्रीमद् भगवद् गीता">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <ul className="grid gap-2 sm:grid-cols-2">
         {q.data?.chapters.map((ch) => (

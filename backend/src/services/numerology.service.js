@@ -141,15 +141,15 @@ function checkNumber(userMulank, sequence) {
 
 // ── 7. LUCKY + PLANET REMEDIES (traditional, editable config) ──────────────
 const LUCKY = {
-  1: { numbers: [1, 3, 9], colors: { en: ['Gold', 'Orange', 'Red'], hi: ['सुनहरा', 'नारंगी', 'लाल'] }, days: { en: ['Sunday'], hi: ['रविवार'] }, gem: { en: 'Ruby', hi: 'माणिक्य' } },
-  2: { numbers: [2, 7, 1], colors: { en: ['White', 'Cream', 'Silver'], hi: ['सफेद', 'क्रीम', 'चाँदी'] }, days: { en: ['Monday'], hi: ['सोमवार'] }, gem: { en: 'Pearl', hi: 'मोती' } },
+  1: { numbers: [1, 3, 9], colors: { en: ['Gold', 'Orange', 'Red'], hi: ['सुनहरा', 'केसरिया', 'लाल'] }, days: { en: ['Sunday'], hi: ['रविवार'] }, gem: { en: 'Ruby', hi: 'माणिक्य' } },
+  2: { numbers: [2, 7, 1], colors: { en: ['White', 'Cream', 'Silver'], hi: ['सफ़ेद', 'क्रीम'] }, days: { en: ['Monday'], hi: ['सोमवार'] }, gem: { en: 'Pearl', hi: 'मोती' } },
   3: { numbers: [3, 6, 9], colors: { en: ['Yellow', 'Saffron'], hi: ['पीला', 'केसरिया'] }, days: { en: ['Thursday'], hi: ['गुरुवार'] }, gem: { en: 'Yellow Sapphire', hi: 'पुखराज' } },
-  4: { numbers: [4, 1, 7], colors: { en: ['Grey', 'Blue'], hi: ['धूसर', 'नीला'] }, days: { en: ['Saturday'], hi: ['शनिवार'] }, gem: { en: 'Gomed (Hessonite)', hi: 'गोमेद' } },
-  5: { numbers: [5, 6, 1], colors: { en: ['Green', 'Turquoise'], hi: ['हरा', 'फ़िरोज़ी'] }, days: { en: ['Wednesday'], hi: ['बुधवार'] }, gem: { en: 'Emerald', hi: 'पन्ना' } },
-  6: { numbers: [6, 5, 3], colors: { en: ['White', 'Pink', 'Blue'], hi: ['सफेद', 'गुलाबी', 'नीला'] }, days: { en: ['Friday'], hi: ['शुक्रवार'] }, gem: { en: 'Diamond / Opal', hi: 'हीरा / ओपल' } },
-  7: { numbers: [7, 2, 1], colors: { en: ['Light Green', 'Grey'], hi: ['हल्का हरा', 'धूसर'] }, days: { en: ['Monday'], hi: ['सोमवार'] }, gem: { en: "Cat's Eye", hi: 'लहसुनिया' } },
-  8: { numbers: [8, 3, 5], colors: { en: ['Dark Blue', 'Black'], hi: ['गहरा नीला', 'काला'] }, days: { en: ['Saturday'], hi: ['शनिवार'] }, gem: { en: 'Blue Sapphire', hi: 'नीलम' } },
-  9: { numbers: [9, 3, 1], colors: { en: ['Red', 'Crimson'], hi: ['लाल', 'सिंदूरी'] }, days: { en: ['Tuesday'], hi: ['मंगलवार'] }, gem: { en: 'Red Coral', hi: 'मूंगा' } },
+  4: { numbers: [4, 1, 7], colors: { en: ['Grey', 'Blue'], hi: ['क्रीम', 'हल्का नीला'] }, days: { en: ['Saturday'], hi: ['शनिवार'] }, gem: { en: 'Gomed (Hessonite)', hi: 'गोमेद' } },
+  5: { numbers: [5, 6, 1], colors: { en: ['Green', 'Turquoise'], hi: ['हरा', 'हल्का नीला'] }, days: { en: ['Wednesday'], hi: ['बुधवार'] }, gem: { en: 'Emerald', hi: 'पन्ना' } },
+  6: { numbers: [6, 5, 3], colors: { en: ['White', 'Pink', 'Blue'], hi: ['सफ़ेद', 'गुलाबी', 'हल्का नीला'] }, days: { en: ['Friday'], hi: ['शुक्रवार'] }, gem: { en: 'Diamond / Opal', hi: 'हीरा / ओपल' } },
+  7: { numbers: [7, 2, 1], colors: { en: ['Light Green', 'Grey'], hi: ['हरा', 'क्रीम'] }, days: { en: ['Monday'], hi: ['सोमवार'] }, gem: { en: "Cat's Eye", hi: 'लहसुनिया' } },
+  8: { numbers: [8, 3, 5], colors: { en: ['Dark Blue', 'Black'], hi: ['हल्का नीला'] }, days: { en: ['Saturday'], hi: ['शनिवार'] }, gem: { en: 'Blue Sapphire', hi: 'नीलम' } },
+  9: { numbers: [9, 3, 1], colors: { en: ['Red', 'Crimson'], hi: ['लाल'] }, days: { en: ['Tuesday'], hi: ['मंगलवार'] }, gem: { en: 'Red Coral', hi: 'मूंगा' } },
 };
 const PLANET_REMEDY = {
   1: { en: 'Offer water to the Sun at sunrise; respect father/elders; Sunday.', hi: 'सूर्योदय पर सूर्य को जल दें; पिता/बड़ों का सम्मान; रविवार का महत्व।' },
@@ -178,11 +178,11 @@ const NUMBER_MEANINGS = {
   },
   2: {
     keywords: { en: ['Sensitivity', 'Cooperation', 'Intuition', 'Diplomacy', 'Imagination'], hi: ['संवेदनशीलता', 'सहयोग', 'अंतर्ज्ञान', 'कूटनीति', 'कल्पनाशीलता'] },
-    nature: { en: 'Gentle, emotional and cooperative — you seek depth and peace in relationships and have sharp intuition.', hi: 'आप कोमल, भावुक और सहयोगी हैं — रिश्तों में गहराई व शांति चाहते हैं, अंतर्दृष्टि तेज़ है।' },
-    lifePath: { en: 'Partnership, support and creativity — a path of connecting and nurturing.', hi: 'साझेदारी, सहयोग और सृजन आपकी राह — जोड़ने व सँवारने का काम।' },
+    nature: { en: 'Gentle, emotional and cooperative — you seek depth and peace in relationships and have sharp intuition.', hi: 'आप कोमल, भावुक और सहयोगी हैं — रिश्तों में गहराई और शांति चाहते हैं, अंतर्दृष्टि तेज़ है।' },
+    lifePath: { en: 'Partnership, support and creativity — a path of connecting and nurturing.', hi: 'साझेदारी, सहयोग और सृजन आपकी राह — जोड़ने और सँवारने का काम।' },
     career: { en: ['Counselling', 'Art / Music', 'Teaching', 'Teamwork', 'Public relations'], hi: ['परामर्श', 'कला/संगीत', 'शिक्षण', 'टीम-वर्क', 'जनसंपर्क'] },
     strength: { en: 'Empathy and the gift of harmony.', hi: 'सहानुभूति और तालमेल की शक्ति।' },
-    caution: { en: 'Control over-sensitivity and mood swings.', hi: 'अति-भावुकता व मन के उतार-चढ़ाव पर नियंत्रण रखें।' },
+    caution: { en: 'Control over-sensitivity and mood swings.', hi: 'अति-भावुकता और मन के उतार-चढ़ाव पर नियंत्रण रखें।' },
   },
   3: {
     keywords: { en: ['Wisdom', 'Optimism', 'Creativity', 'Expression', 'Discipline'], hi: ['ज्ञान', 'आशावाद', 'रचनात्मकता', 'अभिव्यक्ति', 'अनुशासन'] },
@@ -190,39 +190,39 @@ const NUMBER_MEANINGS = {
     lifePath: { en: 'Education, guidance and expansion — sharing knowledge and growing.', hi: 'शिक्षा, मार्गदर्शन और विस्तार आपकी राह — ज्ञान बाँटें और बढ़ें।' },
     career: { en: ['Teaching', 'Law', 'Finance / Banking', 'Advisory', 'Writing', 'Spirituality'], hi: ['शिक्षण', 'कानून', 'वित्त/बैंकिंग', 'सलाहकार', 'लेखन', 'अध्यात्म'] },
     strength: { en: 'Knowledge, discipline and optimism.', hi: 'ज्ञान, अनुशासन और आशावाद।' },
-    caution: { en: 'Avoid over-confidence and scattering energy.', hi: 'अति-आत्मविश्वास व बिखराव से बचें।' },
+    caution: { en: 'Avoid over-confidence and scattering energy.', hi: 'अति-आत्मविश्वास और बिखराव से बचें।' },
   },
   4: {
     keywords: { en: ['Practicality', 'Hard work', 'System', 'Reformer', 'Persistence'], hi: ['व्यावहारिकता', 'परिश्रम', 'व्यवस्था', 'सुधारवादी', 'दृढ़ता'] },
     nature: { en: 'Hard-working, systematic and practical — you think differently, but can be stubborn.', hi: 'आप मेहनती, व्यवस्थित और व्यावहारिक हैं — लीक से हटकर सोचते हैं, पर जिद्दी हो सकते हैं।' },
-    lifePath: { en: 'Solid building and reform — creating structure and driving change.', hi: 'ठोस निर्माण और सुधार आपकी राह — व्यवस्था बनाएँ व बदलाव लाएँ।' },
+    lifePath: { en: 'Solid building and reform — creating structure and driving change.', hi: 'ठोस निर्माण और सुधार आपकी राह — व्यवस्था बनाएँ और बदलाव लाएँ।' },
     career: { en: ['Technology / Engineering', 'Real estate', 'Administration', 'Social reform'], hi: ['तकनीक/इंजीनियरिंग', 'रियल एस्टेट', 'प्रशासनिक कार्य', 'समाज-सुधार'] },
     strength: { en: 'Diligence and dependability.', hi: 'परिश्रम और भरोसेमंदी।' },
     caution: { en: 'Be ready for sudden change; stay patient, ease the stubbornness.', hi: 'अचानक बदलाव के लिए तैयार रहें; धैर्य रखें, ज़िद कम करें।' },
   },
   5: {
     keywords: { en: ['Intelligence', 'Versatile', 'Communication', 'Business', 'Adaptable'], hi: ['बुद्धि', 'बहुमुखी', 'संवाद', 'व्यापार', 'अनुकूलनशीलता'] },
-    nature: { en: 'Quick-witted, talkative and friendly — you love novelty and freedom, but stay restless.', hi: 'आप तेज़ बुद्धि, बातूनी और मिलनसार हैं — नयापन व स्वतंत्रता पसंद, पर बेचैन रहते हैं।' },
+    nature: { en: 'Quick-witted, talkative and friendly — you love novelty and freedom, but stay restless.', hi: 'आप तेज़ बुद्धि, बातूनी और मिलनसार हैं — नयापन और स्वतंत्रता पसंद, पर बेचैन रहते हैं।' },
     lifePath: { en: 'Communication, trade and movement — connecting, selling and travelling.', hi: 'संवाद, व्यापार और गति आपकी राह — जुड़ें, बेचें और घूमें।' },
     career: { en: ['Business', 'Media / Communication', 'Marketing', 'Travel / Tourism', 'Broking'], hi: ['व्यापार', 'मीडिया/संचार', 'मार्केटिंग', 'यात्रा/पर्यटन', 'दलाली'] },
     strength: { en: 'Sharp mind and adaptability.', hi: 'तेज़ दिमाग और अनुकूलन।' },
-    caution: { en: 'Avoid restlessness; commit to one direction.', hi: 'बेचैनी व बिखराव से बचें; एक दिशा पर टिकें।' },
+    caution: { en: 'Avoid restlessness; commit to one direction.', hi: 'बेचैनी और बिखराव से बचें; एक दिशा पर टिकें।' },
   },
   6: {
     keywords: { en: ['Love', 'Art', 'Beauty', 'Responsibility', 'Family'], hi: ['प्रेम', 'कला', 'सौंदर्य', 'ज़िम्मेदारी', 'परिवार'] },
-    nature: { en: 'Loving, artistic and charming — drawn to beauty, comfort and family bonds.', hi: 'आप प्रेममयी, कलात्मक और आकर्षक हैं — सुंदरता, सुख-सुविधा व परिवार से जुड़ाव।' },
+    nature: { en: 'Loving, artistic and charming — drawn to beauty, comfort and family bonds.', hi: 'आप प्रेममयी, कलात्मक और आकर्षक हैं — सुंदरता, सुख-सुविधा और परिवार से जुड़ाव।' },
     lifePath: { en: 'Beauty, service and harmony — a path of caring and creating.', hi: 'सौंदर्य, सेवा और सामंजस्य आपकी राह — सँवारें और सँभालें।' },
     career: { en: ['Art / Design', 'Hospitality', 'Beauty / Fashion', 'Healthcare / Service', 'Family business'], hi: ['कला/डिज़ाइन', 'आतिथ्य', 'सौंदर्य/फैशन', 'चिकित्सा/सेवा', 'पारिवारिक व्यवसाय'] },
     strength: { en: 'Love, art and responsibility.', hi: 'प्रेम, कला और उत्तरदायित्व।' },
-    caution: { en: 'Avoid over-indulgence and over-dependence on others.', hi: 'अति-भोग व दूसरों पर निर्भरता से बचें।' },
+    caution: { en: 'Avoid over-indulgence and over-dependence on others.', hi: 'अति-भोग और दूसरों पर निर्भरता से बचें।' },
   },
   7: {
     keywords: { en: ['Spirituality', 'Analysis', 'Introspection', 'Research', 'Detachment'], hi: ['अध्यात्म', 'विश्लेषण', 'अंतर्मुखता', 'शोध', 'वैराग्य'] },
-    nature: { en: 'Thoughtful, spiritual and introverted — drawn to depth, mystery and research.', hi: 'आप विचारशील, आध्यात्मिक और अंतर्मुखी हैं — गहराई, रहस्य व शोध में रुचि।' },
+    nature: { en: 'Thoughtful, spiritual and introverted — drawn to depth, mystery and research.', hi: 'आप विचारशील, आध्यात्मिक और अंतर्मुखी हैं — गहराई, रहस्य और शोध में रुचि।' },
     lifePath: { en: 'Research, spirituality and self-discovery — going deep within.', hi: 'शोध, अध्यात्म और आत्म-खोज आपकी राह — गहराई तक जाएँ।' },
     career: { en: ['Research / Science', 'Spirituality', 'Psychology', 'Healthcare', 'Philosophy'], hi: ['शोध/विज्ञान', 'अध्यात्म', 'मनोविज्ञान', 'चिकित्सा', 'दर्शन'] },
     strength: { en: 'Deep thinking and intuition.', hi: 'गहन सोच और अंतर्ज्ञान।' },
-    caution: { en: 'Avoid isolation and doubt; keep faith.', hi: 'अकेलेपन व संशय से बचें; श्रद्धा रखें।' },
+    caution: { en: 'Avoid isolation and doubt; keep faith.', hi: 'अकेलेपन और संशय से बचें; श्रद्धा रखें।' },
   },
   8: {
     keywords: { en: ['Ambition', 'Discipline', 'Justice', 'Karma', 'Patience'], hi: ['महत्वाकांक्षा', 'अनुशासन', 'न्याय', 'कर्म', 'धैर्य'] },
@@ -230,7 +230,7 @@ const NUMBER_MEANINGS = {
     lifePath: { en: 'Justice, organisation and lasting success — building big through patience.', hi: 'न्याय, संगठन और स्थायी सफलता आपकी राह — धैर्य से बड़ा निर्माण।' },
     career: { en: ['Business', 'Law', 'Administration', 'Real estate', 'Service'], hi: ['व्यापार', 'कानून', 'प्रशासन', 'रियल एस्टेट', 'सेवा-कार्य'] },
     strength: { en: 'Patience, discipline and persistence.', hi: 'धैर्य, अनुशासन और दृढ़ता।' },
-    caution: { en: 'Avoid despair and haste; stay honest.', hi: 'निराशा व जल्दबाज़ी से बचें; ईमानदारी रखें।' },
+    caution: { en: 'Avoid despair and haste; stay honest.', hi: 'निराशा और जल्दबाज़ी से बचें; ईमानदारी रखें।' },
   },
   9: {
     keywords: { en: ['Energy', 'Courage', 'Determination', 'Humanity', 'Leadership'], hi: ['ऊर्जा', 'साहस', 'दृढ़ता', 'मानवता', 'नेतृत्व'] },
@@ -238,12 +238,12 @@ const NUMBER_MEANINGS = {
     lifePath: { en: 'Courage, service and leadership — a path of fighting for and protecting others.', hi: 'साहस, सेवा और नेतृत्व आपकी राह — लड़ें और रक्षा करें।' },
     career: { en: ['Defence / Police', 'Sports', 'Surgery', 'Engineering', 'Social service'], hi: ['रक्षा/पुलिस', 'खेल', 'सर्जरी', 'इंजीनियरिंग', 'समाज-सेवा'] },
     strength: { en: 'Courage and energy.', hi: 'साहस और ऊर्जा।' },
-    caution: { en: 'Control anger and impulsiveness.', hi: 'क्रोध व आवेग पर नियंत्रण रखें।' },
+    caution: { en: 'Control anger and impulsiveness.', hi: 'क्रोध और आवेग पर नियंत्रण रखें।' },
   },
   11: {
     keywords: { en: ['Intuition', 'Idealism', 'Inspiration', 'Vision'], hi: ['अंतर्ज्ञान', 'आदर्शवाद', 'प्रेरणा', 'दूरदृष्टि'] },
-    nature: { en: 'A master number — highly intuitive and idealistic, meant to inspire others.', hi: 'मास्टर अंक — अत्यंत अंतर्ज्ञानी व आदर्शवादी, दूसरों को प्रेरित करने के लिए।' },
-    lifePath: { en: 'Spiritual inspiration and guidance on a large scale.', hi: 'बड़े स्तर पर आध्यात्मिक प्रेरणा व मार्गदर्शन।' },
+    nature: { en: 'A master number — highly intuitive and idealistic, meant to inspire others.', hi: 'मास्टर अंक — अत्यंत अंतर्ज्ञानी और आदर्शवादी, दूसरों को प्रेरित करने के लिए।' },
+    lifePath: { en: 'Spiritual inspiration and guidance on a large scale.', hi: 'बड़े स्तर पर आध्यात्मिक प्रेरणा और मार्गदर्शन।' },
     career: { en: ['Spiritual guide', 'Counselling', 'Arts', 'Innovation'], hi: ['आध्यात्मिक गुरु', 'परामर्श', 'कला', 'नवाचार'] },
     strength: { en: 'Vision and inspiration.', hi: 'दूरदृष्टि और प्रेरणा।' },
     caution: { en: 'Ground your ideals in practical action.', hi: 'आदर्शों को व्यावहारिक कर्म में उतारें।' },
@@ -258,8 +258,8 @@ const NUMBER_MEANINGS = {
   },
   33: {
     keywords: { en: ['Master Teacher', 'Compassion', 'Healing', 'Guidance'], hi: ['मास्टर शिक्षक', 'करुणा', 'उपचार', 'मार्गदर्शन'] },
-    nature: { en: 'A master number — the "master teacher": compassion and selfless service to uplift others.', hi: 'मास्टर अंक — "मास्टर शिक्षक": करुणा व निःस्वार्थ सेवा से दूसरों का उत्थान।' },
-    lifePath: { en: 'Healing, teaching and guiding humanity.', hi: 'मानवता का उपचार, शिक्षण व मार्गदर्शन।' },
+    nature: { en: 'A master number — the "master teacher": compassion and selfless service to uplift others.', hi: 'मास्टर अंक — "मास्टर शिक्षक": करुणा और निःस्वार्थ सेवा से दूसरों का उत्थान।' },
+    lifePath: { en: 'Healing, teaching and guiding humanity.', hi: 'मानवता का उपचार, शिक्षण और मार्गदर्शन।' },
     career: { en: ['Teaching', 'Healing', 'Social leadership', 'Spirituality'], hi: ['शिक्षण', 'उपचार', 'सामाजिक नेतृत्व', 'अध्यात्म'] },
     strength: { en: 'Compassion and wisdom.', hi: 'करुणा और ज्ञान।' },
     caution: { en: 'Care for self while serving others.', hi: 'दूसरों की सेवा में स्वयं का भी ध्यान रखें।' },
@@ -270,14 +270,14 @@ const meaningOf = (n) => NUMBER_MEANINGS[n] || NUMBER_MEANINGS[reduceNumber(n, f
 // Personal-year theme (deterministic, editable).
 const PERSONAL_YEAR_MEANINGS = {
   1: { en: 'New beginnings — plant seeds, take initiative, start fresh.', hi: 'नई शुरुआत — बीज बोएँ, पहल करें, नए सिरे से आरंभ।' },
-  2: { en: 'Patience & partnerships — nurture relationships and cooperation.', hi: 'धैर्य व साझेदारी — रिश्ते और सहयोग सँवारें।' },
-  3: { en: 'Creativity & expansion — express yourself, socialise, grow.', hi: 'रचनात्मकता व विस्तार — आत्म-अभिव्यक्ति, मेल-जोल, विकास।' },
-  4: { en: 'Hard work & foundations — build structure and stability.', hi: 'मेहनत व नींव — व्यवस्था और स्थिरता बनाएँ।' },
-  5: { en: 'Change & freedom — opportunities, travel and new directions.', hi: 'बदलाव व स्वतंत्रता — अवसर, यात्रा व नई दिशाएँ।' },
-  6: { en: 'Family & responsibility — love, service and home matters.', hi: 'परिवार व ज़िम्मेदारी — प्रेम, सेवा व घर के मामले।' },
-  7: { en: 'Reflection & study — inner growth and spirituality.', hi: 'आत्म-चिंतन व अध्ययन — आंतरिक विकास व अध्यात्म।' },
-  8: { en: 'Achievement & reward — success, money and recognition.', hi: 'सफलता व फल — उपलब्धि, धन व मान-सम्मान।' },
-  9: { en: 'Completion & release — let go of the old, make space for the new.', hi: 'समापन व त्याग — पुराना छोड़ें, नए के लिए जगह बनाएँ।' },
+  2: { en: 'Patience & partnerships — nurture relationships and cooperation.', hi: 'धैर्य और साझेदारी — रिश्ते और सहयोग सँवारें।' },
+  3: { en: 'Creativity & expansion — express yourself, socialise, grow.', hi: 'रचनात्मकता और विस्तार — आत्म-अभिव्यक्ति, मेल-जोल, विकास।' },
+  4: { en: 'Hard work & foundations — build structure and stability.', hi: 'मेहनत और नींव — व्यवस्था और स्थिरता बनाएँ।' },
+  5: { en: 'Change & freedom — opportunities, travel and new directions.', hi: 'बदलाव और स्वतंत्रता — अवसर, यात्रा और नई दिशाएँ।' },
+  6: { en: 'Family & responsibility — love, service and home matters.', hi: 'परिवार और ज़िम्मेदारी — प्रेम, सेवा और घर के मामले।' },
+  7: { en: 'Reflection & study — inner growth and spirituality.', hi: 'आत्म-चिंतन और पढ़ाई — आंतरिक विकास और अध्यात्म।' },
+  8: { en: 'Achievement & reward — success, money and recognition.', hi: 'सफलता और फल — उपलब्धि, धन और मान-सम्मान।' },
+  9: { en: 'Completion & release — let go of the old, make space for the new.', hi: 'समापन और त्याग — पुराना छोड़ें, नए के लिए जगह बनाएँ।' },
 };
 
 // ── 8. NAME-CORRECTION HINT (premium) ──────────────────────────────────────
@@ -313,7 +313,7 @@ function nameCorrectionHint(name, driverMulank, destinyBhagyank) {
 // ── 9. FULL PROFILE ────────────────────────────────────────────────────────
 const DISCLAIMER = {
   en: 'The calculations are exact; the interpretations are traditional guidance for reflection only, not scientific fact.',
-  hi: 'गणनाएँ सटीक हैं; व्याख्या केवल परंपरागत मार्गदर्शन है (चिंतन हेतु), वैज्ञानिक तथ्य नहीं।',
+  hi: 'गणनाएँ सटीक हैं; व्याख्या केवल परंपरागत मार्गदर्शन है (चिंतन के लिए), वैज्ञानिक तथ्य नहीं।',
 };
 
 function withPlanet(r) { return { ...r, planet: planetOf(r.final), remedy: PLANET_REMEDY[r.final] || null, meaning: meaningOf(r.final) }; }

@@ -39,7 +39,7 @@ export const APP_FEATURES: AppFeature[] = [
 
   { route: '/ai-astrologer', en: 'Vedic Astrologer', hi: 'वैदिक ज्योतिषी', group: 'ai', parity: 'app' },
 
-  { route: '/library', en: 'Divine Library', hi: 'दिव्य पुस्तकालय', group: 'content', parity: 'app' },
+  { route: '/library', en: 'Divine Library', hi: 'भक्ति संग्रह', group: 'content', parity: 'app' },
   { route: '/daily-shloka', en: 'Daily Shloka', hi: 'दैनिक श्लोक', group: 'content', parity: 'app' },
   { route: '/gita', en: 'Bhagavad Gita', hi: 'श्रीमद्भगवद्गीता', group: 'content', parity: 'app' },
   { route: '/ramayan', en: 'Ramayana', hi: 'रामायण', group: 'content', parity: 'app' },
@@ -48,7 +48,7 @@ export const APP_FEATURES: AppFeature[] = [
   { route: '/stotra-sangrah', en: 'Stotra Sangrah', hi: 'स्तोत्र संग्रह', group: 'content', parity: 'app' },
   { route: '/mantra-sangrah', en: 'Mantra Sangrah', hi: 'मंत्र संग्रह', group: 'content', parity: 'app' },
   { route: '/occasions', en: 'Shubh Avsar', hi: 'शुभ अवसर', group: 'content', parity: 'app' },
-  { route: '/vedas', en: 'Vedas & Puranas', hi: 'वेद व पुराण', group: 'content', parity: 'app' },
+  { route: '/vedas', en: 'Vedas & Puranas', hi: 'वेद और पुराण', group: 'content', parity: 'app' },
   { route: '/rigveda', en: 'Rigveda', hi: 'ऋग्वेद', group: 'content', parity: 'app' },
   { route: '/hanuman-chalisa', en: 'Hanuman Chalisa', hi: 'हनुमान चालीसा', group: 'content', parity: 'app' },
   { route: '/audio/ramayan_audio', en: 'Ramayan Audio Katha', hi: 'रामायण ऑडियो कथा', group: 'content', parity: 'live' },
@@ -57,7 +57,7 @@ export const APP_FEATURES: AppFeature[] = [
   { route: '/profile', en: 'My Profile', hi: 'मेरी प्रोफ़ाइल', group: 'account', parity: 'app' },
   { route: '/notifications', en: 'Notifications', hi: 'सूचनाएँ', group: 'account', parity: 'app' },
   { route: '/plans', en: 'Plans & Premium', hi: 'प्लान और प्रीमियम', group: 'account', parity: 'app' },
-  { route: '/manage-subscription', en: 'Manage Subscription alias', hi: 'सदस्यता प्रबंधन alias', group: 'account', parity: 'alias' },
+  { route: '/manage-subscription', en: 'Manage Subscription alias', hi: 'अपनी सदस्यता देखें alias', group: 'account', parity: 'alias' },
   { route: '/subscribe', en: 'Subscribe alias', hi: 'सब्सक्राइब alias', group: 'account', parity: 'alias' },
   { route: '/payment', en: 'Payment alias', hi: 'भुगतान alias', group: 'account', parity: 'alias' },
   { route: '/billing-options', en: 'Billing Options alias', hi: 'बिलिंग विकल्प alias', group: 'account', parity: 'alias' },

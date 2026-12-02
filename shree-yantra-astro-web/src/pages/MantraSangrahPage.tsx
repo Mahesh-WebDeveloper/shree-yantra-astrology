@@ -31,7 +31,7 @@ export function MantraSangrahPage() {
   return (
     <FeaturePageShell route="/library" titleEn="Mantra Sangrah" titleHi="मंत्र संग्रह">
       <Link to="/library" className="mb-4 inline-block text-sm text-[var(--sy-accent)] hover:underline">
-        ← {hi ? 'पुस्तकालय' : 'Library'}
+        ← {hi ? 'भक्ति' : 'Library'}
       </Link>
       <div className="sy-stat-tile mb-4 text-center">
         <p className="text-2xl">📿</p>
@@ -40,7 +40,7 @@ export function MantraSangrahPage() {
         </h2>
         <p className="mt-2 text-sm text-[var(--sy-text-muted)]">
           {hi
-            ? `${MANTRAS_COLL.length} मुख्य मंत्र · अर्थ · कब व कितनी बार`
+            ? `${MANTRAS_COLL.length} मुख्य मंत्र · अर्थ · कब और कितनी बार`
             : `${MANTRAS_COLL.length} key mantras · meaning · when & count`}
         </p>
       </div>
