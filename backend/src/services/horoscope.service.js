@@ -149,17 +149,26 @@ function periodPack(period, lang) {
   return (lang === 'hi' ? HI : EN)[key];
 }
 
-function buildSign(sign, panchang, period, lang) {
+function buildSign(sign, panchang, period, lang, sampleSkies) {
   const pk = periodPack(period, lang);
   const moonHouse = houseFrom(panchang.moon && panchang.moon.sign, sign.name);
   const sunHouse = houseFrom(panchang.sun && panchang.sun.sign, sign.name);
   const mi = moonImpact(moonHouse);
-  const base = 66 + mi.score + sunImpact(sunHouse);
-  const score = clamp(base);
-  const love = clamp(score + ([2, 5, 7, 11].includes(moonHouse) ? 6 : -2));
-  const career = clamp(score + ([3, 6, 10, 11].includes(moonHouse) ? 8 : 0));
-  const finance = clamp(score + ([2, 6, 10, 11].includes(sunHouse) ? 6 : -1));
-  const health = clamp(score + ([4, 8, 12].includes(moonHouse) ? -8 : 3));
+  // Keep the daily scoring rules, then average their values over the period's sampled skies.
+  const scores = sampleSkies.map(sky => {
+    const moon = houseFrom(sky.Moon.sign, sign.name);
+    const sun = houseFrom(sky.Sun.sign, sign.name);
+    const overall = clamp(66 + moonImpact(moon).score + sunImpact(sun));
+    return {
+      score: overall,
+      love: clamp(overall + ([2, 5, 7, 11].includes(moon) ? 6 : -2)),
+      career: clamp(overall + ([3, 6, 10, 11].includes(moon) ? 8 : 0)),
+      finance: clamp(overall + ([2, 6, 10, 11].includes(sun) ? 6 : -1)),
+      health: clamp(overall + ([4, 8, 12].includes(moon) ? -8 : 3)),
+    };
+  });
+  const average = key => Math.round(scores.reduce((sum, row) => sum + row[key], 0) / scores.length);
+  const [score, love, career, finance, health] = ['score', 'love', 'career', 'finance', 'health'].map(average);
   const lead = periodLead(period, lang);
   const displayName = lang === 'hi' ? sign.hi : sign.name;
   const tithi = panchang.tithi && `${panchang.tithi.paksha || ''} ${panchang.tithi.name || ''}`.trim();
@@ -233,7 +242,7 @@ async function publicHoroscope(input = {}) {
   const lng = input.lng != null ? Number(input.lng) : DEFAULT_PLACE.lng;
   const place = input.place || DEFAULT_PLACE.place;
   const tz = input.tz || DEFAULT_PLACE.tz;
-  const cacheKey = `horoscope|v4|${period}|${date}|${lat},${lng}|${lang}`;
+  const cacheKey = `horoscope|v5|${period}|${date}|${lat},${lng}|${lang}`;
 
   return cached(cacheKey, async () => {
     const panchang = await getPanchang({ lat, lng, place, date, tz });
@@ -241,8 +250,13 @@ async function publicHoroscope(input = {}) {
       throw Object.assign(new Error('Planetary positions unavailable'), {status: 503});
     }
     const window = require('./personalRashifal').safeWindow(panchang);
+    const [day, month, year] = date.split('/').map(Number);
+    const offset = require('../utils/localEphemeris').parseTzMin(tz);
+    const noon = new Date(Date.UTC(year, month - 1, day, 12) - offset * 60000);
+    const sampleSkies = period === 'daily' ? [{Moon:panchang.moon, Sun:panchang.sun}]
+      : require('./signTransit').signTransit(period, noon, 'Aries').map(sample => sample.planets);
     const signs = SIGNS.map(sign => ({
-      ...buildSign(sign, panchang, period, lang),
+      ...buildSign(sign, panchang, period, lang, sampleSkies),
       syllables: require('../utils/naamakshar').rashiSyllables(sign.name),
       luckyTime: window ? window.start + ' – ' + window.end : null,
     }));
