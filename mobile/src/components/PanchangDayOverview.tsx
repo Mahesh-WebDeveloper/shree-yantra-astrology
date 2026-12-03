@@ -123,7 +123,6 @@ export function PanchangDayOverview({ data, tithi }: { data: PanchangResponse; t
 
   return (
     <View style={styles.overview}>
-      <CalendarSummary data={data} stacked={stacked} />
       <View style={[styles.shell, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#19141d' : '#fffbf4' }]}>
         <View style={styles.sectionHeading}>
           <View style={[styles.sectionMark, { backgroundColor: theme.gold2 + '24' }]}><PanchangGlyph kind="orbit" color={theme.goldText} size={28} /></View>
@@ -154,6 +153,7 @@ export function PanchangDayOverview({ data, tithi }: { data: PanchangResponse; t
           <Text style={[styles.label, { color: theme.text, fontFamily: strong }]}>{moonSign}</Text>
         </View>}
       </View>
+      <CalendarSummary data={data} stacked={stacked} />
     </View>
   );
 }
