@@ -636,8 +636,7 @@ export function PredictionsScreen({ navigation }: any) {
         {!!personal && (
           <Card style={{ marginTop: 14 }} contentStyle={styles.personalCard}>
             <Text style={[styles.kicker, { color: theme.gold1 }]}>{hi ? 'आपकी व्यक्तिगत कुंडली' : 'Your Personalized Horoscope'}</Text>
-            <Text style={[styles.personalTitle, { color: theme.text }]}>{personal.headline || (hi ? 'आज का मार्गदर्शन' : 'Today’s guidance')}</Text>
-            <Text style={[rd(16, 28), { color: theme.textSoft, marginTop: 6 }]} numberOfLines={4}>{personal.overall}</Text>
+            <Text style={[rd(16, 28), { color: theme.textSoft, marginTop: 6 }]}>{hi ? 'अपने जन्म विवरण के अनुसार काम, परिवार और सेहत का हाल पढ़ें।' : 'Read about work, family and wellbeing using your birth details.'}</Text>
             <GoldButton label={hi ? 'पूरा व्यक्तिगत राशिफल देखें' : 'Open Full Personal Reading'} compact onPress={() => { hTap(); navigation.navigate('DailyPrediction'); }} style={{ marginTop: 12 }} />
           </Card>
         )}
