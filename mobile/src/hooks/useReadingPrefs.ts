@@ -3,8 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fonts } from '../theme/tokens';
 
 const KEY = 'sy.rashifal.reading';
-export type ReadingScale = 0.9 | 1 | 1.15 | 1.35;
-export const READING_SCALES: readonly ReadingScale[] = [0.9, 1, 1.15, 1.35];
+export type ReadingScale = 0.9 | 0.95 | 1 | 1.05 | 1.1 | 1.15 | 1.2 | 1.25 | 1.3 | 1.35;
+export const READING_SCALES: readonly ReadingScale[] = [0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35];
 let savedScale: ReadingScale | undefined;
 
 const listeners = new Set<(scale: ReadingScale) => void>();

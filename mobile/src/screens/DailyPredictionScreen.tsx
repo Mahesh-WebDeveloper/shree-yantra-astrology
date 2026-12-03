@@ -107,7 +107,7 @@ export function DailyPredictionScreen({navigation}:any) {
             {label('कुंडली का आधार','Chart basis')} · {aPlanet(c.anchor.planet,lang)} · {label('जन्म के समय','at birth')} {aSign(c.anchor.natalSign,lang)} · {label('अभी','now')} {aSign(c.anchor.transitSign,lang)}
           </Text>}
         </View>)}
-        <View style={s.row}>{(['dos','donts'] as const).map(id=><View key={id} style={[panel,{flexGrow:1,flexBasis:width/fontScale<350?'100%':'46%',borderColor:(id==='dos'?theme.green:theme.red)+'55'}]}>
+        <View style={s.stack}>{(['dos','donts'] as const).map(id=><View key={id} style={[panel,{alignSelf:'stretch',borderColor:(id==='dos'?theme.green:theme.red)+'55'}]}>
           <Text style={title}>{id==='dos'?label('क्या करें','Do'):label('क्या न करें','Avoid')}</Text>{r.dos_and_donts[id].map((p,i)=><Text key={i} style={body}>• {p}</Text>)}</View>)}</View>
         <View style={panel}><Text style={title}>{r.remedy.title}</Text><Text style={body}>{r.remedy.steps}</Text><View style={[s.mantra,{backgroundColor:palette.accent+'13'}]}><Text style={[body,s.center,{color:theme.goldText}]}>{r.remedy.mantra}</Text><Text style={[body,s.center]}>{r.remedy.mantra_count}</Text></View></View>
         {tab==='year'&&<View style={panel}><Text style={title}>{label('साल के अलग-अलग चरण','Your year in stages')}</Text>{r.period_breakdown.map(p=><View key={p.period} style={s.stack}><Text style={[body,{color:theme.goldText}]}>{p.period}</Text><Text style={body}>{p.summary}</Text></View>)}</View>}

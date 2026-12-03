@@ -21,7 +21,6 @@ import { CalendarIcon, ClockIcon, UserLine } from '../components/icons/ProfileIc
 import { hTap, hSelect } from '../lib/haptics';
 import { birthFromProfile } from '../lib/birth';
 import { naamRashi } from '../lib/naamRashi';
-import { aSign } from '../i18n/astro';
 import { getHoroscope, getPersonalizedHoroscope, getSignRashifal, SignRashifal, HoroscopePeriod, HoroscopeSign, DailyPrediction, LocationSuggestion, resolveLocation } from '../lib/api';
 import { useLang } from '../i18n/LanguageProvider';
 import { useReadingPrefs, readingStyle } from '../hooks/useReadingPrefs';
@@ -32,7 +31,7 @@ const PERIODS: HoroscopePeriod[] = ['daily', 'weekly', 'monthly', 'yearly'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /* sign-rail geometry — medallion column width + gap = the snap interval */
-const RAIL_ITEM_W = 76;
+const RAIL_ITEM_W = 96;
 const RAIL_GAP = 10;
 const RAIL_SNAP = RAIL_ITEM_W + RAIL_GAP;
 
@@ -158,19 +157,18 @@ const SignMedallion = React.memo(function SignMedallion({
         style={{ alignItems: 'center' }}
         hitSlop={2}
       >
-        {on ? (
-          <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.medRingOn}>
-            <View style={[styles.medInnerOn, { backgroundColor: theme.cardBg }]}>
-              <RashiIcon signKey={sign.key} size={44} />
-            </View>
-          </LinearGradient>
-        ) : (
-          <View style={[styles.medRing, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
-            <RashiIcon signKey={sign.key} size={42} dim />
+        <LinearGradient colors={theme.isDark
+          ? [on ? '#59432B' : '#3C3635', '#251F20', '#211C19']
+          : [on ? '#FFE9AD' : '#FFFDF9', '#F5EDDF', '#F2E4CC']}
+          start={{x:0,y:0}} end={{x:0.85,y:1}}
+          style={[styles.glassTile,{borderColor:on ? theme.gold2 : theme.cardBorder}]}>
+          <View style={[styles.glint,{backgroundColor:theme.isDark ? '#FFFFFF36' : '#FFFFFFCC'}]} />
+          <View style={[styles.medRing,{borderColor:on ? theme.gold2 : theme.cardBorder,backgroundColor:theme.isDark ? '#110F1190' : '#FFFFFF88'}]}>
+            <RashiIcon signKey={sign.key} size={44} dim={!on}/>
           </View>
-        )}
         <Text style={[styles.medName, { color: on ? theme.goldText : theme.textSoft }]} numberOfLines={1}>{sign.displayName}</Text>
         <Text style={[styles.medDates, { color: theme.textMuted, textAlign:'center' }]}>{sign.syllables?.join(', ')}</Text>
+        </LinearGradient>
       </Pressable>
     </Animated.View>
   );
@@ -274,8 +272,6 @@ export function PredictionsScreen({ navigation }: any) {
   const checkVisible = useCallback(() => checks.forEach(check => check()), [checks]);
   const [selectedKey, setSelectedKey] = useState('aries');
   const [signs, setSigns] = useState<HoroscopeSign[]>([]);
-  const [personal, setPersonal] = useState<DailyPrediction | null>(null);
-  const [profileNameSign, setProfileNameSign] = useState<ReturnType<typeof naamRashi>>(null);
   const [familyOpen, setFamilyOpen] = useState(false);
   const [otherName, setOtherName] = useState('');
   const [otherDob, setOtherDob] = useState<Date | null>(null);
@@ -323,12 +319,9 @@ export function PredictionsScreen({ navigation }: any) {
         // default the selected rashi to the user's naam-rashi (by name's first syllable)
         if (on && birth) {
           const r = naamRashi(birth.name);
-          setProfileNameSign(r);
           if (!autoSelectedRef.current && r) { autoSelectedRef.current = true; setSelectedKey(r.toLowerCase()); }
         }
-        return birth ? getPersonalizedHoroscope(birth) : null;
       })
-      .then((r) => { if (on && r?.horoscope) setPersonal(r.horoscope); })
       .catch(() => {});
     return () => { on = false; };
   }, [lang]);
@@ -450,11 +443,6 @@ export function PredictionsScreen({ navigation }: any) {
       {/* ── sign picker — horizontal snap rail of medallions ── */}
       <Card contentStyle={{ paddingHorizontal: 0, paddingVertical: 16 }}>
         <SectionTitle label={hi ? 'अपनी राशि चुनें' : 'Choose Your Sign'} style={{ paddingHorizontal: 20 }} />
-        <Text style={[styles.signBasisNote, { color: theme.textSoft }]}>
-          {hi ? 'यह चुनी हुई राशि का सामान्य राशिफल है। आपका व्यक्तिगत राशिफल जन्म कुंडली के अनुसार बनता है।'
-            : 'This is a general reading for the sign you choose. Your personal reading uses your birth chart.'}
-          {!!(profileNameSign && personal?.basis?.moonSign) && `\n${hi ? 'नाम से' : 'Name sign'}: ${hi ? aSign(profileNameSign, lang) : profileNameSign}  ·  ${hi ? 'जन्म राशि' : 'Janma Rashi'}: ${hi ? aSign(personal.basis.moonSign, lang) : personal.basis.moonSign}`}
-        </Text>
         {signs.length ? (
           <ScrollView
             ref={railRef}
@@ -633,17 +621,16 @@ export function PredictionsScreen({ navigation }: any) {
 
       {/* ── personal cross-link + family/other person (logic unchanged) ── */}
       <Deferred delay={320}>
-        {!!personal && (
-          <Card style={{ marginTop: 14 }} contentStyle={styles.personalCard}>
-            <Text style={[styles.kicker, { color: theme.gold1 }]}>{hi ? 'आपकी व्यक्तिगत कुंडली' : 'Your Personalized Horoscope'}</Text>
-            <Text style={[rd(16, 28), { color: theme.textSoft, marginTop: 6 }]}>{hi ? 'अपने जन्म विवरण के अनुसार काम, परिवार और सेहत का हाल पढ़ें।' : 'Read about work, family and wellbeing using your birth details.'}</Text>
-            <GoldButton label={hi ? 'पूरा व्यक्तिगत राशिफल देखें' : 'Open Full Personal Reading'} compact onPress={() => { hTap(); navigation.navigate('DailyPrediction'); }} style={{ marginTop: 12 }} />
-          </Card>
-        )}
-
         <Card style={{ marginTop: 14 }} contentStyle={styles.familyCard}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: familyOpen }} onPress={() => setFamilyOpen(open => !open)}>
-          <Text style={[styles.familyTitle, { color: theme.text }]}>{hi ? 'किसी और का व्यक्तिगत राशिफल देखें' : 'Check someone else’s personalized horoscope'} {familyOpen ? '⌃' : '⌄'}</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: familyOpen }}
+            onPress={() => { hSelect(); setFamilyOpen(open => !open); }}
+            style={({pressed}) => ({opacity:pressed ? 0.8 : 1})}>
+            <LinearGradient colors={theme.isDark ? ['#382B1C','#221D1B'] : ['#FFEDC7','#FFF9ED']}
+              start={{x:0,y:0}} end={{x:1,y:1}} style={[styles.familyButton,{borderColor:theme.cardBorder}]}>
+              <UserLine color={theme.goldText} size={24}/>
+              <Text style={[styles.familyTitle,{color:theme.text,flex:1}]}>{hi ? 'किसी और का राशिफल देखें' : 'Read someone else’s horoscope'}</Text>
+              <Svg width={18} height={18} viewBox="0 0 24 24"><Path d={familyOpen ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7'} stroke={theme.goldText} strokeWidth={2} fill="none"/></Svg>
+            </LinearGradient>
           </Pressable>
           {familyOpen && <>
           <Text style={[rd(16, 28), { color: theme.textSoft, marginTop: 6 }]}>
@@ -782,6 +769,8 @@ const styles = StyleSheet.create({
   /* sign rail */
   rail: { flexDirection: 'row', gap: RAIL_GAP, paddingHorizontal: 20, paddingBottom: 2 },
   signBasisNote: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18, marginHorizontal: 20, marginBottom: 12 },
+  glassTile:{width:'100%',alignItems:'center',borderWidth:1,borderRadius:20,paddingHorizontal:5,paddingVertical:10,overflow:'hidden'},
+  glint:{position:'absolute',top:0,left:'16%',right:'16%',height:1},
   medRingOn: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
   medInnerOn: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   medRing: { width: 62, height: 62, borderRadius: 31, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
@@ -816,8 +805,8 @@ const styles = StyleSheet.create({
   areaPct: { fontFamily: fonts.interBold, fontSize: 12.5 },
 
   /* do / avoid */
-  doAvoidGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  doAvoidBox: { width: '47.8%', flexGrow: 1, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 },
+  doAvoidGrid: { gap: 12 },
+  doAvoidBox: { alignSelf: 'stretch', borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 },
   doAvoidTitle: { fontFamily: fonts.interBold, fontSize: 13 },
   listRow: { flexDirection: 'row', gap: 7 },
 
@@ -840,6 +829,7 @@ const styles = StyleSheet.create({
   kicker: { fontFamily: fonts.interBold, fontSize: 10.5, letterSpacing: 1.2, textTransform: 'uppercase' },
   personalTitle: { fontFamily: fonts.playfairBold, fontSize: 18, marginTop: 4 },
   familyCard: { padding: 16 },
+  familyButton:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderRadius:15,padding:14},
   familyTitle: { fontFamily: fonts.playfairBold, fontSize: 18, marginTop: 2 },
   familyForm: { gap: 12, marginTop: 14 },
   pickField: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 12 },
