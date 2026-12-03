@@ -8,8 +8,7 @@ import { useT, useLang } from '../i18n/LanguageProvider';
 import { aAstroText } from '../i18n/astro';
 
 /**
- * The astrologer's answer block — answer text, sections, calculation basis,
- * remedies, source note and follow-up chips. Extracted from AiAstrologerScreen
+ * The astrologer's answer block — answer text, sections, remedies and follow-up questions. Extracted from AiAstrologerScreen
  * so the live chat AND the history browser render a stored answer with the
  * exact same treatment (styles are a verbatim move from that screen).
  */
@@ -27,7 +26,6 @@ export function AnswerView({ response, onAsk, disabled, detailsOnly = false }: {
   const tx = (value?: string) => aAstroText(value || '', lang);
   // stored docs are Mixed in Mongo — older turns may miss an array, so guard each
   const sections = response.sections || [];
-  const basis = response.vedastroBasis || [];
   const remedies = response.remedies || [];
   const followUps = response.followUpQuestions || [];
 
@@ -52,15 +50,6 @@ export function AnswerView({ response, onAsk, disabled, detailsOnly = false }: {
         </View>
       ))}
 
-      {!!basis.length && (
-        <View style={styles.basisWrap}>
-          <Text style={[styles.smallHeading, { color: theme.goldText }]}>{tx(t('ai.basis', 'Calculation basis'))}</Text>
-          {basis.map((item) => (
-            <Text key={item} style={[styles.basisText, { color: theme.textSoft }]}>{tx(item)}</Text>
-          ))}
-        </View>
-      )}
-
       {!!remedies.length && (
         <View style={styles.basisWrap}>
           <Text style={[styles.smallHeading, { color: theme.goldText }]}>{tx(t('ai.remedies', 'Suggested remedies'))}</Text>
@@ -75,10 +64,6 @@ export function AnswerView({ response, onAsk, disabled, detailsOnly = false }: {
           ))}
         </View>
       )}
-
-      <Text style={[styles.sourceNote, { color: theme.textMuted }]}>
-        {tx(response.sourceNote || t('ai.defaultSource', 'Based on your precise birth chart and Panchang data.'))}
-      </Text>
 
       {!!onAsk && followUps.length > 0 && (
         <View style={styles.followWrap}>
@@ -111,12 +96,10 @@ const styles = StyleSheet.create({
   sectionText: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, marginTop: 5 },
   basisWrap: { marginTop: 14, gap: 8 },
   smallHeading: { fontFamily: fonts.interBold, fontSize: 11, textTransform: 'uppercase' },
-  basisText: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18 },
   remedyBox: { borderWidth: 1, borderRadius: 12, padding: 10 },
   remedyTitle: { fontFamily: fonts.interBold, fontSize: 12.5 },
   remedyText: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 17, marginTop: 4 },
   remedyMeta: { fontFamily: fonts.interSemi, fontSize: 11, lineHeight: 16, marginTop: 5 },
-  sourceNote: { fontFamily: fonts.inter, fontSize: 11.5, lineHeight: 17, marginTop: 14 },
   followWrap: { gap: 8, marginTop: 14 },
   followChip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
   followText: { fontFamily: fonts.interSemi, fontSize: 12, lineHeight: 17 },

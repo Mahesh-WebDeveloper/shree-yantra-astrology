@@ -141,7 +141,6 @@ export function LifeTimelineScreen({ navigation }: any) {
 
           <SaralVivaran text={data.saralVivaran} />
 
-          <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'गणना वास्तविक ग्रह-स्थितियों (Lahiri) + शास्त्रीय विंशोत्तरी दशा — हर काल का फल ग्रह की वास्तविक स्थिति पर आधारित।' : 'Real planetary positions (Lahiri) + classical Vimshottari — each period reasoned from the planet\'s real placement.'}</Text>
           <View style={{ height: 8 }} />
         </View>
       )}
@@ -183,5 +182,4 @@ const styles = StyleSheet.create({
   antRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 6 },
   antLord: { fontFamily: fonts.interSemi, fontSize: 12.5 },
   antAge: { fontFamily: fonts.inter, fontSize: 11 },
-  trust: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', marginTop: 4, lineHeight: 16 },
 });

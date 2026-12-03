@@ -163,7 +163,6 @@ export function RemediesScreen({ navigation }: any) {
 
           <SaralVivaran text={ex?.saralVivaran} />
 
-          <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'उपाय शास्त्र-आधारित · गणना वास्तविक ग्रह-स्थितियों से।' : 'Remedies are scripture-based · calculated from real planetary positions.'}</Text>
           <View style={{ height: 8 }} />
         </View>
       )}
@@ -218,5 +217,4 @@ const styles = StyleSheet.create({
 
   adviceBox: { borderWidth: 1, borderRadius: 12, padding: 13 },
   adviceText: { fontFamily: fonts.inter, fontSize: 13.5, lineHeight: 21 },
-  trust: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', marginTop: 6, lineHeight: 16 },
 });

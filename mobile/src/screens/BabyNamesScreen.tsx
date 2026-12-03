@@ -377,7 +377,7 @@ export function BabyNamesScreen({ navigation }: any) {
       {!viewSaved && data && !busy && (
         <View style={styles.resHeadRow}>
           <Text style={[styles.resH, { color: theme.gold1 }]}>{list.length} {hi ? 'नाम' : 'names'}</Text>
-          <SourceBadge source={data.source} theme={theme} />
+          {__DEV__ && <SourceBadge source={data.source} theme={theme} />}
         </View>
       )}
 

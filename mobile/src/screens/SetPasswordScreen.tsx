@@ -103,9 +103,6 @@ export function SetPasswordScreen({ navigation }: any) {
             <GoldButton label={busy ? (hi ? 'सहेजा जा रहा है…' : 'Saving…') : hasPassword ? (hi ? 'पासवर्ड अपडेट करें' : 'Update Password') : (hi ? 'ईमेल लॉगिन जोड़ें' : 'Add Email Login')} onPress={save} />
           </View>
         </Card>
-        <Text style={[styles.note, { color: theme.textMuted }]}>
-          🔒 Aapka mobile number hi aapki primary identity hai — email/password sirf ek extra login tareeka hai, same account ke liye.
-        </Text>
       </KeyboardAwareScroll>
     </Page>
   );
@@ -113,5 +110,4 @@ export function SetPasswordScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   lead: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 19 },
-  note: { fontFamily: fonts.inter, fontSize: 11.5, textAlign: 'center', marginTop: 16, lineHeight: 17, paddingHorizontal: 8 },
 });

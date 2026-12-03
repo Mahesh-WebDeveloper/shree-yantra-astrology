@@ -155,7 +155,6 @@ export function PeriodForecast({ period }: { period: PredPeriod }) {
 
       <SaralVivaran text={data.saralVivaran} />
 
-      <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'आपकी जन्म कुंडली, दशा और गोचर पर आधारित।' : 'Based on your birth chart, dasha & transits.'}</Text>
       <View style={{ height: 8 }} />
     </View>
   );
@@ -196,5 +195,4 @@ const styles = StyleSheet.create({
 
   adviceBox: { borderWidth: 1, borderRadius: 12, padding: 13 },
   adviceText: { fontFamily: fonts.inter, fontSize: 13.5, lineHeight: 21 },
-  trust: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', marginTop: 4, lineHeight: 16 },
 });

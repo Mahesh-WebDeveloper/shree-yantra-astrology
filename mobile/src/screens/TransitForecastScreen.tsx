@@ -89,7 +89,6 @@ export function TransitForecastScreen({ navigation }: any) {
 
           <SaralVivaran text={data.saralVivaran} />
 
-          <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'गणना वास्तविक ग्रह-स्थितियों (Lahiri) गोचर + चंद्र-आधारित शनि/गुरु फल।' : 'Real planetary positions (Lahiri) transits + Moon-based Saturn/Jupiter gochar.'}</Text>
           <View style={{ height: 8 }} />
         </View>
       )}
@@ -119,5 +118,4 @@ const styles = StyleSheet.create({
   planRow: { marginTop: 6 },
   pl: { fontFamily: fonts.interSemi, fontSize: 12.5, lineHeight: 18 },
   note: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, marginTop: 8 },
-  trust: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', marginTop: 4, lineHeight: 16 },
 });

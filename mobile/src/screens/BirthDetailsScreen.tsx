@@ -156,7 +156,6 @@ export function BirthDetailsScreen({ navigation }: any) {
           </View>
         </View>
 
-        <Text style={[styles.privacy, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'आपकी जानकारी सुरक्षित है और केवल ज्योतिष गणनाओं के लिए उपयोग होती है।' : 'Your details are secure and used only for astrology calculations.'}</Text>
 
         <View style={{ marginTop: 18 }}>
           <GoldButton label={busy ? t('common.loading', 'Saving…') : t('birth.continueApp', 'Continue to App')} onPress={save} />
@@ -203,5 +202,4 @@ const styles = StyleSheet.create({
   pfLabel: { fontFamily: fonts.interSemi, fontSize: 10.5, letterSpacing: 2 },
   pfValue: { fontFamily: fonts.inter, fontSize: 15, marginTop: 3 },
 
-  privacy: { fontFamily: fonts.inter, fontSize: 11.5, textAlign: 'center', marginTop: 14, lineHeight: 17 },
 });

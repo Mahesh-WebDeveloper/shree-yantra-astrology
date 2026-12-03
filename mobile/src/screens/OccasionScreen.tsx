@@ -327,7 +327,6 @@ export function OccasionScreen({ route, navigation }: any) {
               <View style={{ gap: 12 }}>{curated.faqs.map((f, i) => <View key={i}><Text style={[styles.faqQ, { color: theme.text }]}>Q. {L(f.q)}</Text><Text style={[styles.faqA, { color: theme.textSoft }]}>{L(f.a)}</Text></View>)}</View>
             </Acc>
 
-            <View style={[styles.note, { borderColor: theme.gold3, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.06)' : 'rgba(233,184,80,0.08)' }]}><Text style={[styles.noteTxt, { color: theme.textMuted }]}>🔒 {L(curated.disclaimer)}</Text></View>
           </>
         ) : (
           /* AI-generated occasions */
@@ -354,7 +353,6 @@ export function OccasionScreen({ route, navigation }: any) {
                 {!!guide.mantras.length && <View onLayout={onY('mantra')} style={[styles.card, { borderColor: theme.cardBorder, backgroundColor: cardBg }]}><Text style={[styles.cardTitle, { color: theme.gold1 }]}>📿  {hi ? 'मंत्र' : 'Mantras'}</Text><View style={{ gap: 12, marginTop: 4 }}>{guide.mantras.map((m, i) => <MantraCard key={i} theme={theme} hi={hi} occasionName={occName} m={{ sanskrit: m.sanskrit, roman: m.transliteration, meaning: { hi: m.meaning, en: m.meaning }, when: { hi: m.when, en: m.when }, count: m.count }} />)}</View></View>}
                 {(!!guide.dos.length || !!guide.donts.length) && <Acc theme={theme} icon="✅" title={hi ? 'करें / न करें' : 'Do & Avoid'} open={false}><View style={styles.dodont}>{!!guide.dos.length && <View style={[styles.ddCol, { borderColor: GREEN + '55' }]}><Text style={[styles.ddTitle, { color: GREEN }]}>✓ {hi ? 'करें' : 'Do'}</Text>{guide.dos.map((d, i) => <Bullet key={i} text={d} color={GREEN} />)}</View>}{!!guide.donts.length && <View style={[styles.ddCol, { borderColor: RED + '55' }]}><Text style={[styles.ddTitle, { color: RED }]}>✕ {hi ? 'न करें' : 'Avoid'}</Text>{guide.donts.map((d, i) => <Bullet key={i} text={d} color={RED} />)}</View>}</View></Acc>}
                 {!!guide.faqs.length && <Acc theme={theme} icon="❓" title={hi ? 'सामान्य प्रश्न' : 'FAQs'} open={false}><View style={{ gap: 12 }}>{guide.faqs.map((f, i) => <View key={i}><Text style={[styles.faqQ, { color: theme.text }]}>Q. {f.q}</Text><Text style={[styles.faqA, { color: theme.textSoft }]}>{f.a}</Text></View>)}</View></Acc>}
-                {!!guide.disclaimer && <Text style={[styles.disclaimer, { color: theme.textMuted }]}>🔒 {guide.disclaimer}</Text>}
               </>
             )}
           </>
@@ -381,7 +379,6 @@ export function OccasionScreen({ route, navigation }: any) {
             {!!answer && <View style={[styles.answer, { borderColor: theme.gold3, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.6)' }]}><Text style={[styles.answerTxt, { color: theme.text, fontFamily: hi ? fonts.devanagari : fonts.inter }]}>{answer}</Text></View>}
           </View>
         )}
-        <Text style={[styles.disclaimer, { color: theme.textMuted }]}>{hi ? '✦ पारंपरिक हिंदू परंपरा पर आधारित; रीति क्षेत्र और परिवार अनुसार भिन्न हो सकती है।' : '✦ Based on traditional Hindu practice; customs vary by region and family.'}</Text>
       </Page>
 
       {/* ── STICKY BOTTOM CTA ── */}
@@ -473,8 +470,6 @@ const styles = StyleSheet.create({
   faqQ: { fontFamily: fonts.interSemi, fontSize: 13 },
   faqA: { fontFamily: fonts.inter, fontSize: 13, lineHeight: 21, marginTop: 3 },
 
-  note: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 4 },
-  noteTxt: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18 },
 
   err: { fontFamily: fonts.inter, fontSize: 13, textAlign: 'center', paddingVertical: 30 },
   loading: { paddingVertical: 44, alignItems: 'center', gap: 12 },
@@ -491,7 +486,6 @@ const styles = StyleSheet.create({
   answer: { borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 12 },
   answerTxt: { fontSize: 14, lineHeight: 22 },
 
-  disclaimer: { fontFamily: fonts.inter, fontSize: 10.5, lineHeight: 15, textAlign: 'center', marginTop: 8 },
 
   sticky: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 10, borderTopWidth: 1 },
   stickyBtn: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 16, height: 46, alignItems: 'center', justifyContent: 'center' },

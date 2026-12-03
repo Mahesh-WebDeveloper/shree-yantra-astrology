@@ -157,10 +157,6 @@ export function NumerologyScreen({ navigation }: any) {
         <View style={{ marginTop: 15 }}>
           <GoldButton label={busy ? (hi ? 'गणना हो रही है…' : 'Calculating…') : (hi ? 'अंक निकालें' : 'Calculate')} onPress={calc} />
         </View>
-        <Text style={[styles.trust, { color: theme.textMuted }]}>
-          {hi ? '🔒 चेल्डियन प्रणाली पर आधारित शुद्ध गणित — कोई अनुमान नहीं। व्याख्या केवल मार्गदर्शन के लिए।'
-              : '🔒 Pure math on the Chaldean system — nothing guessed. Interpretation is guidance only.'}
-        </Text>
         {busy && <ActivityIndicator color={theme.gold1} style={{ marginTop: 12 }} />}
       </View>
 
@@ -337,7 +333,6 @@ export function NumerologyScreen({ navigation }: any) {
             </View>
           )}
 
-          <Text style={[styles.disc, { color: theme.textMuted }]}>{L(profile.disclaimer)}</Text>
           <View style={{ height: 8 }} />
         </View>
       )}
@@ -469,7 +464,6 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 18, padding: 15 },
   h1: { fontFamily: fonts.playfairBold, fontSize: 22, lineHeight: 28 },
   sub: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 18 },
-  trust: { fontFamily: fonts.inter, fontSize: 10.5, lineHeight: 15, marginTop: 10 },
   picker: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
   pLabel: { fontFamily: fonts.interSemi, fontSize: 10, letterSpacing: 0.6 },
   pVal: { fontFamily: fonts.interSemi, fontSize: 14.5, marginTop: 2 },
@@ -541,5 +535,4 @@ const styles = StyleSheet.create({
   aiHead: { fontFamily: fonts.interBold, fontSize: 12.5, marginBottom: 2 },
   aiTxt: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 18 },
   saral: { borderTopWidth: 1, marginTop: 12, paddingTop: 10 },
-  disc: { fontFamily: fonts.inter, fontSize: 10.5, lineHeight: 15, textAlign: 'center', marginTop: 6 },
 });

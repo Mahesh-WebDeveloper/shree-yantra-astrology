@@ -603,7 +603,7 @@ export function PredictionsScreen({ navigation }: any) {
             )}
           </Deferred>
 
-          {/* ── remedy + calculation basis ── */}
+          {/* ── remedy ── */}
           <Deferred delay={240}>
             {!!selected!.remedy && (
               <RashifalReveal key={selectedKey+period}><Card style={{ marginTop: 14 }}>
@@ -730,7 +730,6 @@ export function PredictionsScreen({ navigation }: any) {
         />
       </Deferred>
 
-      <Text style={{textAlign:'center', color:theme.textMuted, marginVertical:16}}>{hi ? 'शुद्ध वैदिक पंचांग और ग्रह गोचर पर आधारित' : 'Based on Vedic Panchang and planetary transits'}</Text>
       <GoldDatePicker
         visible={showOtherDate}
         initialDate={otherDob || new Date(2000, 0, 1)}

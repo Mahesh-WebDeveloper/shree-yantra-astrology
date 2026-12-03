@@ -15,7 +15,7 @@ import { fonts, radii } from '../theme/tokens';
 import { useReadingPrefs, readingStyle } from '../hooks/useReadingPrefs';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { getPersonalRashifal, type PersonalRashifal, type RashifalPeriod } from '../lib/api';
-import { aColor, aPlanet, aSign } from '../i18n/astro';
+import { aColor, aSign } from '../i18n/astro';
 import { hSelect } from '../lib/haptics';
 
 const tabs = [
@@ -103,9 +103,6 @@ export function DailyPredictionScreen({navigation}:any) {
             <Text style={[title,{flex:1,minWidth:0}]}>{c.title}</Text></View>
           <Text style={body}>{c.prediction}</Text>
           <View style={[s.tipBox,{backgroundColor:theme.gold2+'12',borderColor:theme.gold2+'48'}]}><Text style={[body,{color:theme.goldText}]}>{c.action_tip}</Text></View>
-          {c.anchor&&<Text style={{color:theme.textSoft,fontFamily:hi?fonts.devanagari:fonts.inter,fontSize:14,lineHeight:22}}>
-            {label('कुंडली का आधार','Chart basis')} · {aPlanet(c.anchor.planet,lang)} · {label('जन्म के समय','at birth')} {aSign(c.anchor.natalSign,lang)} · {label('अभी','now')} {aSign(c.anchor.transitSign,lang)}
-          </Text>}
         </View>)}
         <View style={s.stack}>{(['dos','donts'] as const).map(id=><View key={id} style={[panel,{alignSelf:'stretch',borderColor:(id==='dos'?theme.green:theme.red)+'55'}]}>
           <Text style={title}>{id==='dos'?label('क्या करें','Do'):label('क्या न करें','Avoid')}</Text>{r.dos_and_donts[id].map((p,i)=><Text key={i} style={body}>• {p}</Text>)}</View>)}</View>

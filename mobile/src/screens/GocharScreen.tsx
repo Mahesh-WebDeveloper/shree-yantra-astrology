@@ -143,7 +143,6 @@ export function GocharScreen({ navigation }: any) {
 
           <SaralVivaran text={ex?.saralVivaran} />
 
-          <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'गणना वास्तविक ग्रह-स्थितियों (Lahiri अयनांश) · चंद्र-गोचर विधि।' : 'Calculated from real planetary positions (Lahiri ayanamsa) · Moon-based gochar.'}</Text>
           <View style={{ height: 8 }} />
         </View>
       )}
@@ -182,5 +181,4 @@ const styles = StyleSheet.create({
 
   adviceBox: { borderWidth: 1, borderRadius: 12, padding: 13 },
   adviceText: { fontFamily: fonts.inter, fontSize: 13.5, lineHeight: 21 },
-  trust: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', marginTop: 6, lineHeight: 16 },
 });

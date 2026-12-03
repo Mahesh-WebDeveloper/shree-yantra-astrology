@@ -23,7 +23,7 @@ const QUICK = [
 ];
 
 const FAQS = [
-  { q: 'How is my horoscope calculated?', qHi: 'मेरी कुंडली कैसे बनती है?', a: 'We use authentic Vedic Lahiri ayanamsa with your exact birth date, time and location to generate planetary positions and dasha periods.', aHi: 'हम प्रामाणिक वैदिक लाहिड़ी अयनांश और आपकी सटीक जन्म तिथि, समय और स्थान का उपयोग करके ग्रहों की स्थिति और दशा-काल की गणना करते हैं।' },
+  { q: 'How is my horoscope calculated?', qHi: 'मेरी कुंडली कैसे बनती है?', a: 'Your birth date, time and place are used to prepare your birth chart.', aHi: 'आपकी कुंडली जन्म की तारीख, समय और जगह से बनती है।' },
   { q: 'Can I cancel my Premium subscription?', qHi: 'क्या मैं प्रीमियम सदस्यता रद्द कर सकता/सकती हूँ?', a: "Yes, cancel anytime from Profile → Manage Subscription. You'll continue to enjoy Premium until the end of the billing cycle.", aHi: 'हाँ, प्रोफ़ाइल → अपनी सदस्यता देखें से कभी भी रद्द करें। बिलिंग अवधि समाप्त होने तक प्रीमियम सुविधाएँ मिलती रहेंगी।' },
   { q: 'Are the astrologers verified?', qHi: 'क्या ज्योतिषी सत्यापित हैं?', a: 'All our astrologers go through a 7-step verification including qualification check, test consultations and user-rating review.', aHi: 'हमारे सभी ज्योतिषी 7-चरणीय सत्यापन से गुज़रते हैं — योग्यता जाँच, परीक्षण परामर्श और उपयोगकर्ता-रेटिंग समीक्षा सहित।' },
   { q: 'How accurate are the predictions?', qHi: 'भविष्यवाणियाँ कितनी सटीक होती हैं?', a: 'Vedic astrology is a science of probabilities, not absolutes. Our 4.8★ user rating reflects the average accuracy reported by our community.', aHi: 'वैदिक ज्योतिष संभावनाओं का विज्ञान है, निश्चितताओं का नहीं। हमारी 4.8★ रेटिंग समुदाय द्वारा बताई गई औसत सटीकता दर्शाती है।' },

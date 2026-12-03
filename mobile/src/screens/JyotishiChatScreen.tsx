@@ -391,9 +391,9 @@ const ChatMessage = memo(function ChatMessage({ turn, expanded, latest, sending,
           <Text style={[styles.assistantText, { color: theme.text }]}>{answerText}</Text>
           <View style={styles.answerActions}>
             <SpeakButton text={speechText} />
-            {!!((turn.response.sections || []).length || (turn.response.remedies || []).length || (turn.response.vedastroBasis || []).length) &&
+            {!!((turn.response.sections || []).length || (turn.response.remedies || []).length) &&
               <Pressable accessibilityRole="button" onPress={() => onToggle(turn.id)} style={styles.detailAction}>
-                <Text style={[styles.actionText, { color: theme.goldText }]}>{expanded ? (hi ? 'विवरण बंद करें' : 'Hide details') : (hi ? 'उत्तर का आधार देखें' : 'View reading details')}</Text>
+                <Text style={[styles.actionText, { color: theme.goldText }]}>{expanded ? (hi ? 'विवरण बंद करें' : 'Hide details') : (hi ? 'और विवरण देखें' : 'View reading details')}</Text>
               </Pressable>}
           </View>
           {expanded && <AnswerView response={turn.response} detailsOnly />}

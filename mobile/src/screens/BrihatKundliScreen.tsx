@@ -32,15 +32,6 @@ function BookIcon({ color, size = 22 }: { color: string; size?: number }) {
   );
 }
 
-function ShieldIcon({ color, size = 22 }: { color: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 3l7 3v5c0 4.8-2.8 8.6-7 10-4.2-1.4-7-5.2-7-10V6z" stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
-      <Path d="M8.5 12l2.2 2.2 4.8-5" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
 function ChartIcon({ color, size = 22 }: { color: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -99,7 +90,7 @@ function SectionRow({ item }: { item: BrihatSection }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[styles.sectionTitle, { color: theme.gold1 }]}>{tx(item.title, lang)}</Text>
         <Text style={[styles.sectionSub, { color: theme.textMuted }]} numberOfLines={1}>
-          {item.count || 0} items {item.source ? `- ${item.source}` : ''}
+          {item.count || 0} {lang === 'hi' ? 'विवरण' : 'items'}
         </Text>
       </View>
       <StatusPill status={item.status} />
@@ -671,7 +662,7 @@ export function BrihatKundliScreen({ navigation }: any) {
           <ChartIcon color={theme.gold1} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.formTitle, { color: theme.text }]}>{lang === 'hi' ? 'सटीक जन्म विवरण' : 'Exact birth data'}</Text>
-            <Text style={[styles.formHint, { color: theme.textMuted }]}>{lang === 'hi' ? 'सटीक निर्देशांक के लिए गाँव/तहसील/ज़िला वाला सुझाव चुनें।' : 'Select village/tehsil/district suggestion for accurate coordinates.'}</Text>
+            <Text style={[styles.formHint, { color: theme.textMuted }]}>{lang === 'hi' ? 'सुझावों में अपना गाँव, कस्बा या शहर चुनें।' : 'Choose your village, town or city from the suggestions.'}</Text>
           </View>
         </View>
         <View style={styles.form}>
@@ -681,24 +672,6 @@ export function BrihatKundliScreen({ navigation }: any) {
         </View>
         <GoldButton label={busy ? (hi ? 'बन रही है…' : 'Generating...') : (hi ? 'बृहत कुंडली बनाएँ' : 'Generate Brihat Kundli')} onPress={generate} />
         {busy && <ActivityIndicator color={theme.gold1} style={{ marginTop: 14 }} />}
-      </ShellCard>
-
-      <ShellCard glow>
-        <View style={styles.accuracyHead}>
-          <ShieldIcon color={theme.gold1} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.formTitle, { color: theme.text }]}>{hi ? 'विश्वसनीयता और सटीकता स्तर' : 'Trust & accuracy layer'}</Text>
-            <Text style={[styles.formHint, { color: theme.textMuted }]}>
-              {report?.accuracy.engine || (hi ? 'यह फलादेश जन्म स्थान, ग्रहों की स्थिति और लाहिड़ी अयनांश से की गई गणना पर आधारित है।' : 'Real planetary positions + Lahiri ayanamsa + exact coordinates. Explanations are based only on the calculated data.')}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.checks}>
-          {(hi
-            ? ['सटीक जन्म समय', 'सटीक lat/lng', 'Lahiri अयनांश', 'सेक्शन-वार स्रोत']
-            : ['Exact birth time', 'Precise lat/lng', 'Lahiri ayanamsa', 'Section-wise source']
-          ).map((item) => <SmallChip key={item} label={item} />)}
-        </View>
       </ShellCard>
 
       {!!report && (
@@ -713,7 +686,7 @@ export function BrihatKundliScreen({ navigation }: any) {
               <Metric label="Dasha" value={s?.activeDasha?.lord || '-'} />
             </View>
             <Text style={[styles.sourceNote, { color: theme.textMuted }]}>
-              {readyCount}/{report.sections.length} {hi ? 'सेक्शन तैयार' : 'sections ready'} - {report.accuracy.note}
+              {readyCount}/{report.sections.length} {hi ? 'सेक्शन तैयार' : 'sections ready'}
             </Text>
           </ShellCard>
 
@@ -765,11 +738,9 @@ const styles = StyleSheet.create({
   heroText: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 18, marginTop: 4 },
   card: { borderWidth: 1, borderRadius: radii.lg, padding: 15, marginTop: 14 },
   formHead: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 13 },
-  accuracyHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   formTitle: { fontFamily: fonts.playfairBold, fontSize: 16 },
   formHint: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 17, marginTop: 2 },
   form: { gap: 11, marginBottom: 14 },
-  checks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   report: { marginTop: 2 },
   kicker: { fontFamily: fonts.interBold, fontSize: 10.5, letterSpacing: 1.5 },
   reportTitle: { fontFamily: fonts.playfairBold, fontSize: 22, marginTop: 4 },

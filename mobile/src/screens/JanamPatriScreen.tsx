@@ -226,11 +226,6 @@ export function JanamPatriScreen({ navigation }: any) {
         <View style={{ marginTop: 16 }}>
           <GoldButton label={busy ? (lang === 'hi' ? 'बन रही है…' : 'Generating…') : t('patri.cta', lang === 'hi' ? 'जन्म पत्रिका बनाएँ' : 'Generate Janam Patri')} onPress={generate} />
         </View>
-        <Text style={[styles.trust, { color: theme.textMuted, marginTop: 10 }]}>
-          {lang === 'hi'
-            ? 'यह जन्म पत्रिका लाहिड़ी अयनांश एवं शुद्ध खगोलीय पंचांग गणना पर आधारित है।'
-            : 'Planet, dasha and transit calculations use real planetary positions (Lahiri ayanamsa); explanations are written in plain language.'}
-        </Text>
         {busy && <ActivityIndicator color={theme.gold1} style={{ marginTop: 14 }} />}
       </View>
 
@@ -288,5 +283,4 @@ const styles = StyleSheet.create({
   scopeChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, maxWidth: '48%' },
   scopeTxt: { fontFamily: fonts.interSemi, fontSize: 10.5 },
   chartHint: { fontFamily: fonts.inter, fontSize: 10.5, textAlign: 'center', marginTop: 8 },
-  trust: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', lineHeight: 16, marginTop: 2 },
 });

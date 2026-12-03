@@ -71,12 +71,6 @@ export function MuhuratScreen({ navigation }: any) {
         </View>
       ))}
 
-      <Text style={[styles.note, { color: theme.textMuted }]}>
-        {lang === 'hi'
-          ? '🔒 गणना खगोलीय इंजन (Lahiri अयनांश) और शास्त्रीय मुहूर्त नियमों पर आधारित है — कोई अनुमान नहीं।'
-          : '🔒 Calculated with an astronomy engine (Lahiri ayanamsa) and classical muhurat rules — nothing guessed.'}
-      </Text>
-      <View style={{ height: 10 }} />
     </Page>
   );
 }
@@ -97,5 +91,4 @@ const styles = StyleSheet.create({
   nameTag: { alignSelf: 'flex-start', marginTop: 10, borderWidth: 1, borderColor: 'rgba(233,184,80,0.4)', backgroundColor: 'rgba(233,184,80,0.10)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   nameTagTxt: { fontFamily: fonts.interSemi, fontSize: 11, letterSpacing: 0.3, color: '#e9b850' },
 
-  note: { fontFamily: fonts.inter, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 22 },
 });

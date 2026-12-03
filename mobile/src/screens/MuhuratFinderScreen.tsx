@@ -544,7 +544,6 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
             <Text style={[styles.askArrow, { color: theme.gold1 }]}>›</Text>
           </Pressable>
 
-          <Text style={[styles.disclaimer, { color: theme.textMuted }]}>{lang === 'hi' ? '🔒 स्कोर शास्त्रीय नियमों पर आधारित है। बड़े कार्य के लिए विद्वान से लग्न-शुद्धि भी करा लें।' : '🔒 The score follows classical rules. For major events, also confirm the lagna with a pandit.'}</Text>
         </View>
       )}
       <View style={{ height: 18 }} />
@@ -668,5 +667,4 @@ const styles = StyleSheet.create({
   whyPts: { fontFamily: fonts.interBold, fontSize: 11 },
   avoidTxt: { fontFamily: fonts.inter, fontSize: 11, lineHeight: 16 },
 
-  disclaimer: { fontFamily: fonts.inter, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 16 },
 });

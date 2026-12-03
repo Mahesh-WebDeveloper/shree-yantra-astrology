@@ -120,7 +120,7 @@ export function PrivacySecurityScreen({ navigation }: any) {
           <Svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke={theme.gold1} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z" /><Polyline points="9 12 11 14 15 10" /></Svg>
         </View>
         <Text style={[styles.introTitle, { color: theme.text }]}>{hi ? 'आपकी जानकारी सुरक्षित है' : 'Your data is protected'}</Text>
-        <Text style={[styles.introSub, { color: theme.textMuted }]}>{hi ? 'सिंगल-डिवाइस लॉगिन, सुरक्षित कीस्टोर और एन्क्रिप्टेड कनेक्शन — और नीचे आपकी सहमति के नियंत्रण।' : 'Single-device login, secure keystore & encrypted connections — with your consent controls below.'}</Text>
+        <Text style={[styles.introSub, { color: theme.textMuted }]}>{hi ? 'अपनी गोपनीयता सेटिंग और खाते की जानकारी यहाँ संभालें।' : 'Manage your privacy settings and account data here.'}</Text>
       </Card>
 
       <SectionLabel text={hi ? 'गोपनीयता' : 'Privacy'} theme={theme} />
@@ -136,7 +136,6 @@ export function PrivacySecurityScreen({ navigation }: any) {
         <ActionRow icon="mail" title={hi ? 'अपनी जानकारी या शिकायत के बारे में लिखें' : 'Data Request / Grievance'} sub={hi ? 'अपनी जानकारी की कॉपी लेने, उसमें सुधार करने या उसे हटाने के लिए हमसे संपर्क करें' : 'Contact support for a copy, correction or deletion of your data'} onPress={() => { hTap(); navigation.navigate('Help'); }} theme={theme} last />
       </Card>
 
-      <Text style={[styles.foot, { color: theme.textMuted }]}>{hi ? '🔒 सिंगल-डिवाइस लॉगिन सक्रिय है — नए डिवाइस पर साइन-इन करते ही पुराना अपने-आप लॉगआउट हो जाता है।' : '🔒 Single-device login is active — signing in on a new device signs the old one out automatically.'}</Text>
     </Page>
   );
 }
@@ -157,5 +156,4 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.interSemi, fontSize: 14 },
   sub: { fontFamily: fonts.inter, fontSize: 11.5, marginTop: 2, lineHeight: 16 },
 
-  foot: { fontFamily: fonts.inter, fontSize: 11, letterSpacing: 0.3, textAlign: 'center', marginTop: 18, lineHeight: 16 },
 });

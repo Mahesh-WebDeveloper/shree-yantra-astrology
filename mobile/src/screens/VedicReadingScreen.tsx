@@ -160,7 +160,6 @@ export function VedicReadingScreen({ navigation }: any) {
 
           <SaralVivaran text={ex?.saralVivaran} />
 
-          <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'गणना वास्तविक ग्रह-स्थितियों (Lahiri) · फलादेश शास्त्र-आधारित (BPHS/फलदीपिका/मानसागरी)।' : 'Chart from real planetary positions (Lahiri) · readings from classical texts (BPHS/Phaldeepika/Mansagari).'}</Text>
           <View style={{ height: 8 }} />
         </View>
       )}
@@ -177,7 +176,6 @@ function PredCard({ p, lang, theme }: { p: ReadingPrediction; lang: 'en' | 'hi';
       <View style={styles.predHead}>
         <View style={[styles.pdot, { backgroundColor: dot }]} />
         <Text style={[styles.predTitle, { color: theme.text }]}>{title}</Text>
-        {!!p.source && <Text style={[styles.src, { color: theme.textMuted, borderColor: theme.cardBorder }]}>{p.source}</Text>}
       </View>
       <Text style={[styles.predText, { color: theme.textSoft }]}>{text}</Text>
     </View>
@@ -210,10 +208,8 @@ const styles = StyleSheet.create({
   predHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pdot: { width: 8, height: 8, borderRadius: 4 },
   predTitle: { flex: 1, fontFamily: fonts.interSemi, fontSize: 14 },
-  src: { fontFamily: fonts.inter, fontSize: 9.5, borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   predText: { fontFamily: fonts.inter, fontSize: 13.5, lineHeight: 21, marginTop: 7 },
 
   adviceBox: { borderWidth: 1, borderRadius: 12, padding: 13 },
   adviceText: { fontFamily: fonts.inter, fontSize: 13.5, lineHeight: 21 },
-  trust: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', marginTop: 4, lineHeight: 16 },
 });

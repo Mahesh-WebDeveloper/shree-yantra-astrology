@@ -228,7 +228,6 @@ export function MatchScreen({ navigation }: any) {
             <GoldButton label={busy ? (lang === 'hi' ? 'मिलान हो रहा है…' : 'Matching…') : t('match.cta', lang === 'hi' ? 'कुंडली मिलाएँ' : 'Match Kundli')} onPress={run} />
           </View>
           {busy && <ActivityIndicator color={theme.gold1} style={{ marginTop: 16 }} />}
-          <Text style={[styles.trust, { color: theme.textMuted }]}>🔒 {lang === 'hi' ? 'गणना वास्तविक ग्रह-स्थितियों (Lahiri अयनांश) से · विवरण सुरक्षित।' : 'Calculated from real planetary positions (Lahiri ayanamsa) · details kept private.'}</Text>
         </>
       )}
 
@@ -299,7 +298,6 @@ export function MatchScreen({ navigation }: any) {
                   <Text style={[styles.adviceText, { color: theme.text }]}>💛 {ex.advice}</Text>
                 </View>
               )}
-              {ex.aiAssisted && <Text style={[styles.aiTag, { color: theme.textMuted }]}>{lang === 'hi' ? 'गणना वास्तविक ग्रह-स्थितियों (Lahiri अयनांश) से' : 'Calculated from real planetary positions (Lahiri ayanamsa)'}</Text>}
               <SaralVivaran text={ex.saralVivaran} />
             </View>
           )}
@@ -333,7 +331,6 @@ const styles = StyleSheet.create({
   pfLabel: { fontFamily: fonts.interSemi, fontSize: 10, letterSpacing: 1.6 },
   pfValue: { fontFamily: fonts.inter, fontSize: 14.5, marginTop: 2 },
 
-  trust: { fontFamily: fonts.inter, fontSize: 11, textAlign: 'center', marginTop: 14, lineHeight: 16 },
 
   hero: { alignItems: 'center', borderWidth: 1.5, borderRadius: 20, paddingVertical: 20, paddingHorizontal: 16 },
   heroNames: { fontFamily: fonts.cinzelSemi, fontSize: 16, marginBottom: 12, textAlign: 'center' },
@@ -368,5 +365,4 @@ const styles = StyleSheet.create({
   exPoint: { fontFamily: fonts.inter, fontSize: 13.5, lineHeight: 21, marginTop: 2 },
   adviceBox: { borderWidth: 1, borderRadius: 12, padding: 13, marginTop: 14 },
   adviceText: { fontFamily: fonts.inter, fontSize: 13.5, lineHeight: 21 },
-  aiTag: { fontFamily: fonts.inter, fontSize: 10.5, marginTop: 12, textAlign: 'center' },
 });
