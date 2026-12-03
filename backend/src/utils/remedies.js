@@ -319,14 +319,18 @@ function computeRemedies(input) {
     sadeSati.dhaiya === true ||
     findDosha(doshas, ['sade sati', 'sadesati', 'shani']);
 
+  const saturnHeading = sadeSati.active === true
+    ? { name: 'Saturn Sade Sati remedies', nameHi: 'शनि साढ़े साती उपाय' }
+    : sadeSati.dhaiya === true
+      ? { name: 'Saturn Dhaiya remedies', nameHi: 'शनि ढैय्या उपाय' }
+      : { name: 'Saturn peace remedies', nameHi: 'शनि शांति उपाय' };
   const presence = { mangal: mangalPresent, kaalsarp: kaalsarpPresent, sadesati: sadeSatiPresent };
 
   const doshaRemedies = ['mangal', 'kaalsarp', 'sadesati'].map((key) => {
     const d = DOSHA_REMEDIES[key];
     return {
       key,
-      name: d.name,
-      nameHi: d.nameHi,
+      ...(key === 'sadesati' ? saturnHeading : { name: d.name, nameHi: d.nameHi }),
       present: presence[key] === true,
       remedies: d.remedies,
       mantra: d.mantra,

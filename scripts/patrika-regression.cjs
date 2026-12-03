@@ -21,13 +21,13 @@ const input = {dob:'19-04-2005',tob:'22:00',tz:'+05:30',lat:26.285,lng:72.635,pl
   assert.equal(reading.naamakshar.syllable,'मू');
   assert(!reading.predictions.some(p=>p.key==='bal_arishta'));
   assert.equal(names.verdict,'different');
-  assert(names.names.length && names.otherNames.length);
+  assert(names.names.length === 8 && names.otherNames.length >= 6);
   assert(names.names.every(n=>/^म[ुू]/.test(n.nameHi)));
   assert(names.otherNames.every(n=>!/^म[ुू]/.test(n.nameHi)));
   assert([...names.names,...names.otherNames].every(n=>n.gender==='boy'));
   const female = await getNameSuggestions({...input,gender:'Female',candidate:'मुक्ता'});
   assert.equal(female.verdict,'exact');
-  assert(female.names.some(n=>n.nameHi==='मुक्ता'));
+  assert(female.names.length >= 6 && female.names.some(n=>n.nameHi==='मुक्ता'));
   assert([...female.names,...female.otherNames].every(n=>n.gender==='girl' && n.meaningHi));
   assert(![...names.names,...names.otherNames].some(n=>!n.meaningHi));
   assert.equal(reading.birthPanchang.samvatsaraHi,'पार्थिव');

@@ -36,6 +36,10 @@ export function patrikaReport(d: JanamPatriData) {
   const exactTitle = tr('नक्षत्र चरण के सटीक नाम','Birth syllable names'), otherTitle = tr('राशि के अन्य शुभ नाम','Other Moon-sign names');
   const charts = d.varga?.data.charts || [];
   const gem = d.remedies?.remedies.lifeGem;
+  const saturn = d.gochar?.sadeSati || d.remedies?.sadeSati;
+  const saturnHeading = saturn?.active ? tr('शनि साढ़े साती उपाय','Saturn Sade Sati remedies')
+    : saturn?.dhaiya ? tr('शनि ढैय्या उपाय','Saturn Dhaiya remedies')
+    : tr('शनि शांति उपाय','Saturn peace remedies');
   const current = d.timeline?.periods.find(p=>p.current);
   const summary = hi
     ? 'जन्म के समय चंद्रमा '+sign(k?.moonSign)+' राशि में थे। '+star+' के अनुसार संस्कार में नाम की पहली ध्वनि “'+(nm?.syllable || '—')+'” रखी जाती है।'+(current?' इस समय '+planet(current.lord)+' की महादशा चल रही है।':'')
@@ -58,7 +62,7 @@ export function patrikaReport(d: JanamPatriData) {
       ...(gem ? [entry(tr('भाग्य रत्न','Gemstone'),(hi?gem.gemstoneHi:gem.gemstone)+' ('+planet(gem.planet)+')'),
         entry(tr('धातु','Metal'),(hi?gem.metalHi:gem.metal)?.replace(/ · /g,tr(' या ',' or '))),
         entry(tr('उंगली','Finger'),hi?gem.fingerHi:gem.finger),entry(tr('धारण करने का दिन','Day'),hi?gem.dayHi:gem.day),entry(tr('मंत्र','Mantra'),gem.mantra)] : []),
-      ...(d.remedies?.remedies.doshaRemedies || []).filter(x=>x.present).map(x=>entry((hi?x.nameHi:x.name)||'',(x.remedies||[]).map(a=>hi?a.titleHi:a.title).filter(Boolean).join('। ')))]}
+      ...(d.remedies?.remedies.doshaRemedies || []).filter(x=>x.present || x.key==='sadesati').map(x=>entry(x.key==='sadesati' ? saturnHeading : (hi?x.nameHi:x.name)||'',(x.remedies||[]).map(a=>hi?a.titleHi:a.title).filter(Boolean).join('। ')))]}
   ];
   return {groups,meta,summary,star,syllable:nm?.syllable || '—',exact,other,exactTitle,otherTitle,note,charts,hi};
 }

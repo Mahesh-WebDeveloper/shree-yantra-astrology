@@ -121,9 +121,20 @@ function Root() {
     });
     // a push arriving while the app is open bumps the live badge instantly
     const unsubRecv = addReceivedListener(() => bumpUnread(1));
-    const t = setTimeout(() => { if (getAuthToken()) { registerForPush(); refreshUnread(); } }, 1500);
-    return () => { unsub(); unsubRecv(); clearTimeout(t); };
+    return () => { unsub(); unsubRecv(); };
   }, []);
+
+  useEffect(() => {
+    if (routeName !== 'Home' && routeName !== 'Main') return;
+    const sync = () => {
+      if (getAuthToken()) { void registerForPush(); void refreshUnread(); }
+    };
+    sync();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') sync();
+    });
+    return () => subscription.remove();
+  }, [routeName]);
 
   if (!showApp) {
     return <View style={{ flex: 1, backgroundColor: theme.bgDeep }} />;

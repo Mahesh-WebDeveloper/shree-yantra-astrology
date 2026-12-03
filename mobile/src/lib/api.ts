@@ -1530,6 +1530,7 @@ export interface NameCandidate {
 export type SuggestedName = NameItem;
 
 export interface NameFilters {
+  exclude?: string[];
   gender?: 'boy' | 'girl' | 'any' | string;
   startWith?: string | string[];
   letter?: string;

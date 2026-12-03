@@ -2,7 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { PatrikaResult } from '../components/PatrikaResult';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal, Alert, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Modal, ScrollView, Alert, Pressable, ActivityIndicator } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -108,6 +108,7 @@ export function JanamPatriScreen({ navigation }: any) {
   const [chartStyle, setChartStyle] = useState<ChartStyle>('north');
   const [busy, setBusy] = useState(false);
   const exportLock = useRef(false);
+  const reportScroll = useRef<ScrollView>(null);
   const [exporting, setExporting] = useState(false);
 
   const [kundli, setKundli] = useState<KundliResponse | null>(null);
@@ -235,14 +236,23 @@ export function JanamPatriScreen({ navigation }: any) {
 
       <GoldDatePicker visible={showDate} initialDate={dob || new Date()} maximumDate={new Date()} onConfirm={(d) => { setDob(d); setShowDate(false); hSelect(); }} onCancel={() => setShowDate(false)} lang={lang} />
       <GoldTimePicker visible={showTime} value={tob || '08:00'} onConfirm={(tm) => { setTob(tm); setShowTime(false); hSelect(); }} onCancel={() => setShowTime(false)} lang={lang} />
-      <Modal visible={preview} animationType="slide" onRequestClose={()=>{if (!exportLock.current) setPreview(false);}}>
+      <Modal visible={preview} animationType="slide" onShow={() => reportScroll.current?.scrollTo({y:0,animated:false})} onRequestClose={()=>{if (!exportLock.current) setPreview(false);}}>
         <SafeAreaView style={{flex:1,backgroundColor:theme.bgDeep}}>
-          <GoldButton compact variant="ghost" label={lang==='hi'?'वापस':'Back'} onPress={()=>{if (!exportLock.current) setPreview(false);}} />
-          {preview && report && <PatrikaResult data={report} />}
-          <View style={{padding:10,backgroundColor:'#16120E'}}>
-            {exporting ? <View accessibilityLiveRegion="polite" style={{alignItems:'center',gap:6}}><ActivityIndicator color="#F3C860"/><Text style={{color:'#F3C860'}}>{lang==='hi'?'आपकी वैदिक जन्म पत्रिका तैयार हो रही है…':'Preparing your report…'}</Text></View> :
-              <GoldButton label={lang==='hi'?'वैदिक पत्रिका PDF साझा करें':'Share Vedic report PDF'} icon={<Feather name="share-2" size={18} color="#32220D"/>} onPress={exportPdf} />}
+          <View style={styles.reportBar}>
+            <Pressable style={styles.reportAction} accessibilityRole="button" accessibilityLabel={lang==='hi'?'वापस':'Back'}
+              disabled={exporting} onPress={() => { if (!exportLock.current) setPreview(false); }}>
+              <Feather name="arrow-left" size={19} color="#F3C860" />
+            </Pressable>
+            <Text numberOfLines={1} style={styles.reportTitle}>{lang==='hi'?'वैदिक जन्म पत्रिका':'Vedic Birth Report'}</Text>
+            <Pressable style={styles.reportAction} accessibilityRole="button" accessibilityLabel={lang==='hi'?'वैदिक पत्रिका साझा करें':'Share birth report'}
+              disabled={exporting} onPress={exportPdf}>
+              {exporting ? <ActivityIndicator size="small" color="#F3C860" /> : <Feather name="share-2" size={18} color="#F3C860" />}
+            </Pressable>
           </View>
+          {exporting && <Text accessibilityLiveRegion="polite" style={styles.exportStatus}>
+            {lang==='hi'?'आपकी वैदिक जन्म पत्रिका तैयार हो रही है…':'Preparing your report…'}
+          </Text>}
+          {preview && report && <PatrikaResult data={report} scroll={reportScroll} />}
         </SafeAreaView>
       </Modal>
     </Page>
@@ -250,6 +260,10 @@ export function JanamPatriScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+  reportBar: { flexDirection:'row', alignItems:'center', paddingHorizontal:12, gap:8, backgroundColor:'#16120E', borderBottomWidth:StyleSheet.hairlineWidth, borderColor:'#58432B' },
+  reportAction: { width:44, height:44, alignItems:'center', justifyContent:'center' },
+  reportTitle: { flex:1, textAlign:'center', color:'#F3C860', fontFamily:fonts.devanagariBold, fontSize:16 },
+  exportStatus: { color:'#F3C860', textAlign:'center', padding:6, backgroundColor:'#16120E' },
   card: { borderWidth: 1, borderRadius: 16, padding: 16 },
   intro: { alignItems: 'center' },
   introTitle: { fontFamily: fonts.cinzel, fontSize: 20, letterSpacing: 0.6 },

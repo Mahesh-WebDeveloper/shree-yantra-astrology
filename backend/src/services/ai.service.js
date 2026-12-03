@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const { validateNames, matchingLocalNames } = require('../utils/hindiBabyNames');
 const babyNamePrompt = require('./babyNamePrompt');
 const hindiCopyPrompt = require('./hindiCopyPrompt');
@@ -412,6 +413,7 @@ function birthSig(input) {
 // 'sx9' = daily rashifal grounded in FULL astro dossier (dasha timeline + live
 //         gochar + deterministic Sade Sati) + strict "traceable-to-a-field" contract.
 const PROMPT_VERSION = 'sx9';
+const exclusionKey = names => names.length ? createHash('sha256').update(JSON.stringify(names)).digest('hex') : '';
 
 async function cached(key, type, producer) {
   const vkey = `${PROMPT_VERSION}|${key}`;
@@ -1474,10 +1476,12 @@ async function generateNames(filters = {}) {
   const lengthPref = ['short', 'medium', 'long'].includes(filters.lengthPref) ? filters.lengthPref : '';
   const count = Math.min(Math.max(Number(filters.count) || 16, 6), 24);
   const cand = asText(filters.candidate);
+  const exclude = filters.exclude || [];
+  const isExcluded = n => exclude.includes(n.name.toLowerCase()) || exclude.includes(n.nameHi);
   const nakshatra = asText(filters.nakshatra);
   const rashi = asText(filters.rashi);
 
-  const key = `names|v6|${g}|${startArr.join(',')}|${origin.toLowerCase()}|${theme.toLowerCase()}|${words.toLowerCase()}|${lengthPref}|${count}|${cand.toLowerCase()}`;
+  const key = `names|v6|${g}|${startArr.join(',')}|${origin.toLowerCase()}|${theme.toLowerCase()}|${words.toLowerCase()}|${lengthPref}|${count}|${cand.toLowerCase()}|${exclusionKey(exclude)}`;
   return cached(key, 'name-engine', async () => {
     const lenRule = lengthPref === 'short' ? 'Keep names SHORT (3-4 letters / 1-2 syllables).'
       : lengthPref === 'medium' ? 'Names of MEDIUM length (5-7 letters / 2-3 syllables).'
@@ -1500,6 +1504,7 @@ REALNESS RULES (CRITICAL — the user hates fake/awkward names):
 - Give each name's TRUE, well-known meaning. If you are not fully sure a name is REAL and actually used, or you are unsure of its real meaning, DO NOT include that name — replace it with a more common one.
 - Every name must be genuinely beautiful and something parents would be proud to use.
 ${constraints}
+${exclude.length ? 'Exclude all previously shown names: ' + JSON.stringify(exclude) : ''}
 ${nakshatra || rashi ? `Astrology context (for tone only): Janma Nakshatra ${nakshatra || '-'}, Rashi ${rashi || '-'}.` : ''}
 Provide every name's meaning in BOTH English (meaning) and Hindi/Devanagari (meaningHi), and the candidate reason in both English (reason) and Hindi (reasonHi).
 For EACH name provide: name (Roman script), nameHi (the SAME name written in Devanagari), meaning (short, English), meaningHi (the same meaning in Hindi/Devanagari), origin (e.g. Sanskrit / Hindu / Sikh / Persian), gender (boy|girl|unisex), pronunciation (simple phonetic, e.g. "AH-rav"), and 1-3 single-word themes (e.g. "light","strength","goddess").
@@ -1515,7 +1520,7 @@ Return STRICT JSON:
     const isBrowse = !theme && !words && !cand;
     let names = [];
     if (isBrowse) {
-      names = filterLocalNames({ gender: filters.gender, startWith: startArr, origin, lengthPref, count })
+      names = filterLocalNames({ gender: filters.gender, startWith: startArr, origin, lengthPref, count, exclude, strict: !!exclude.length })
         .map(enrichName).filter(Boolean);
     }
     let out = null;
@@ -1524,7 +1529,7 @@ Return STRICT JSON:
       if (out) {
         const seen = new Set(names.map((n) => n.name.toLowerCase()));
         asList(out.names).map(enrichName).filter(Boolean).forEach((n) => {
-          if (!seen.has(n.name.toLowerCase())) { names.push(n); seen.add(n.name.toLowerCase()); }
+          if (!isExcluded(n) && !seen.has(n.name.toLowerCase())) { names.push(n); seen.add(n.name.toLowerCase()); }
         });
       }
     }
@@ -1533,7 +1538,7 @@ Return STRICT JSON:
     if (names.length < Math.min(6, count)) {
       usedLocal = true;
       const seen = new Set(names.map((n) => n.name.toLowerCase()));
-      filterLocalNames({ gender: filters.gender, startWith: startArr, origin, theme, words, lengthPref, count })
+      filterLocalNames({ gender: filters.gender, startWith: startArr, origin, theme, words, lengthPref, count, exclude, strict: !!exclude.length })
         .map(enrichName).filter(Boolean)
         .forEach((n) => { if (!seen.has(n.name.toLowerCase())) { names.push(n); seen.add(n.name.toLowerCase()); } });
     }
@@ -1585,19 +1590,22 @@ Return STRICT JSON:
 // General name explorer (no chart). Accepts rich filters; `letter` kept as alias for startWith.
 async function generateBabyNames(input = {}) {
   const { letter, startWith, words, gender, lang, origin, theme, lengthPref, count } = input;
+  const exclude = [...new Set((Array.isArray(input.exclude) ? input.exclude.slice(0, 300) : [])
+    .filter(value => typeof value === 'string' && value.trim() && value.length <= 80)
+    .map(value => value.trim().normalize('NFC').toLowerCase()))].sort();
   if (lang === 'hi') {
     const filters = { mode: words ? 'combine' : theme ? 'meaning' : startWith || letter ? 'letter' : 'origin',
       query: words || theme || startWith || letter || '', gender: normGender(gender), origin, length: lengthPref };
     const limit = Math.min(15, Math.max(1, Math.floor(Number(count) || 15)));
-    return cached('hindi-names-v2|' + JSON.stringify([filters, limit]), 'name-engine', async () => {
+    return cached('hindi-names-v3|' + JSON.stringify([filters, limit, exclusionKey(exclude)]), 'name-engine', async () => {
       const deadline = Date.now() + 18000;
-      const request = { filters, count: limit,
+      const request = { filters, count: limit, exclude,
         lengthRule: 'Count Roman letters: short 1–4, medium 5–7, long 8+. Use established names with attested meanings only. For combine mode use an identifiable two-letter fragment from each parent. Fewer established names are acceptable when filters are restrictive. Describe symbolic significance without promising outcomes.' };
       const generated = await callGemini(JSON.stringify(request), {
         json: true, systemInstruction: babyNamePrompt, temperature: 0.8, maxOutputTokens: 8192, deadline,
       }).catch(() => null);
-      const modelNames = validateNames(generated?.names, filters).slice(0, limit);
-      const localNames = matchingLocalNames(filters, modelNames, limit - modelNames.length);
+      const modelNames = validateNames(generated?.names, filters, [], exclude).slice(0, limit);
+      const localNames = matchingLocalNames(filters, modelNames, limit - modelNames.length, exclude);
       const names = [...modelNames, ...localNames];
       return { mode: filters.mode, gender: filters.gender, startWith: startWith || letter || null, words: words || null,
         names, count: names.length, aiAssisted: !!modelNames.length,
@@ -1606,7 +1614,7 @@ async function generateBabyNames(input = {}) {
     });
   }
   const r = await generateNames({
-    gender, lang, words, origin, theme, lengthPref, count,
+    gender, lang, words, origin, theme, lengthPref, count, exclude,
     startWith: startWith || letter || undefined,
   });
   return {

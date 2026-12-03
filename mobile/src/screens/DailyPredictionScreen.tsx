@@ -74,7 +74,7 @@ export function DailyPredictionScreen({navigation}:any) {
   const status=result?.key===key?result.status:undefined;
   const palette=homeRashifalPalette(theme.isDark);
   const panel=[s.panel,{backgroundColor:theme.cardBg,borderColor:theme.cardBorder}];
-  const body=[readingStyle(pref.scale,pref.weight,16,26),{color:theme.text,fontFamily:hi?(pref.weight?fonts.devanagariBold:fonts.devanagari):readingStyle(pref.scale,pref.weight,16,26).fontFamily}];
+  const body=[readingStyle(pref.scale,16,26),{color:theme.text,fontFamily:hi?fonts.devanagari:fonts.inter}];
   const title=[s.title,{color:theme.goldText,fontFamily:hi?fonts.devanagariBold:fonts.playfairBold}];
   const label=(h:string,e:string)=>hi?h:e;
   const reportText=r?[r.top_hook,r.special_warning.message,...r.categories.flatMap(c=>[c.title,c.prediction,c.action_tip]),...r.dos_and_donts.dos,...r.dos_and_donts.donts,r.remedy.steps,r.remedy.mantra,r.remedy.mantra_count,...r.period_breakdown.map(p=>p.period+' '+p.summary),...r.auspicious_dates]:[];

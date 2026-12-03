@@ -31,6 +31,7 @@ try {
       shouldShowList: true,
       shouldPlaySound: true,
       shouldSetBadge: false,
+      priority: Notifications.AndroidNotificationPriority.HIGH,
     }),
   });
 } catch (_) {}
@@ -40,22 +41,31 @@ export const BELL_SOUND = 'bell.wav';
 
 // Industry standard: separate channels (categories) so the user can control each type in the
 // system settings. Each plays the brand bell + gold light + a gentle vibration.
-// NOTE: Android channels are immutable once created — the `sy_` ids are a fresh set so the
-// bell sound reliably takes effect (renaming forces the new sound even on an update-install).
-const CHANNELS: { id: string; name: string; importance: number }[] = [
-  { id: 'sy_general', name: 'General', importance: 4 },              // HIGH
-  { id: 'sy_daily', name: 'Daily Rashifal', importance: 4 },         // HIGH
-  { id: 'sy_panchang', name: 'Festivals & Panchang', importance: 4 },// HIGH
-  { id: 'sy_offers', name: 'Offers & Updates', importance: 3 },      // DEFAULT
-  { id: 'sy_account', name: 'Account & Billing', importance: 3 },    // DEFAULT
+const CHANNELS = [
+  { id: 'sy_general', name: 'General' },
+  { id: 'sy_daily', name: 'Daily Rashifal' },
+  { id: 'sy_panchang', name: 'Festivals & Panchang' },
+  { id: 'sy_offers', name: 'Offers & Updates' },
+  { id: 'sy_account', name: 'Account & Billing' },
 ];
+
+// Android keeps the importance chosen when a channel was first created.
+// Existing installs can enable alerts for those channels in system settings.
+export async function needsAlertSettings(): Promise<boolean> {
+  if (Platform.OS !== 'android' || isExpoGo) return false;
+  if (!(await Notifications.getPermissionsAsync()).granted) return true;
+  if (Number(Platform.Version) < 26) return false;
+  const channels = await Notifications.getNotificationChannelsAsync();
+  return channels.some(c => CHANNELS.some(ours => ours.id === c.id)
+    && c.importance < Notifications.AndroidImportance.HIGH);
+}
 
 export async function ensureAndroidChannel() {
   if (Platform.OS !== 'android' || isExpoGo) return;
   for (const c of CHANNELS) {
     await Notifications.setNotificationChannelAsync(c.id, {
       name: c.name,
-      importance: c.importance,
+      importance: Notifications.AndroidImportance.HIGH,
       sound: BELL_SOUND,
       vibrationPattern: [0, 220, 180, 220],
       lightColor: '#e9b850',
@@ -81,7 +91,7 @@ export async function registerForPush(): Promise<string | null> {
     if (!(await requestPermission())) return null;
     const res = await Notifications.getDevicePushTokenAsync(); // native FCM token on Android
     const token = res && typeof res.data === 'string' ? res.data : null;
-    if (token) await registerPushToken(token).catch(() => {});
+    if (token) await registerPushToken(token);
     return token;
   } catch {
     return null; // FCM not ready yet or Expo Go → skip; local notifications still work

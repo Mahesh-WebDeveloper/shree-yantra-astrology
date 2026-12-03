@@ -1,7 +1,7 @@
 import { serviceSurfaces } from '../theme/serviceSurfaces';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator, ScrollView, Modal, TextInput, Animated, PanResponder } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, Animated, PanResponder } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Page } from '../components/Page';
 import { GradientText } from '../components/GradientText';
@@ -14,7 +14,7 @@ import { hTap, hSelect, hError } from '../lib/haptics';
 import { trackSearch } from '../lib/analytics';
 import { useLang } from '../i18n/LanguageProvider';
 import { useDialog } from '../components/DialogProvider';
-import { getBabyNames, askNameQuestion, NameEngineResponse, NameItem } from '../lib/api';
+import { getBabyNames, askNameQuestion, NameEngineResponse, NameItem, NameFilters } from '../lib/api';
 import { useAutoScroll } from '../lib/useAutoScroll';
 import { subscribeShortlist, toggleShortlist, loadShortlist } from '../lib/nameShortlist';
 
@@ -84,6 +84,10 @@ export function BabyNamesScreen({ navigation }: any) {
   const [lengthPref, setLengthPref] = useState('');
 
   const [busy, setBusy] = useState(false);
+  const completedSearch = useRef<NameFilters | null>(null);
+  const nameSearchInFlight = useRef(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [exhausted, setExhausted] = useState(false);
   const [data, setData] = useState<NameEngineResponse | null>(null);
   const [detail, setDetail] = useState<NameItem | null>(null);
   const [saved, setSaved] = useState<Set<string>>(new Set());
@@ -156,10 +160,11 @@ export function BabyNamesScreen({ navigation }: any) {
       dialog(hi ? 'भरें' : 'Fill', mode === 'letter' ? (hi ? 'एक अक्षर लिखें' : 'Enter a letter') : mode === 'theme' ? (hi ? 'अर्थ/भाव लिखें' : 'Enter a meaning/theme') : (hi ? 'दो शब्द लिखें' : 'Enter two words'));
       return;
     }
-    if (busy) return;
-    hTap(); setBusy(true); setViewSaved(false); setData(null);
+    if (nameSearchInFlight.current) return;
+    nameSearchInFlight.current = true;
+    hTap(); setBusy(true); setViewSaved(false); setData(null); setExhausted(false);
     try {
-      const r = await getBabyNames({
+      const filters: NameFilters = {
         gender: gender.toLowerCase(),
         startWith: mode === 'letter' ? letter.trim() : undefined,
         theme: mode === 'theme' ? theme_.trim() : undefined,
@@ -167,12 +172,40 @@ export function BabyNamesScreen({ navigation }: any) {
         origin: origin || undefined,
         lengthPref: (lengthPref || undefined) as any,
         count: 15,
-      });
+      };
+      const r = await getBabyNames(filters);
+      completedSearch.current = filters;
       setData(r);
       trackSearch('baby_names', `${gender.toLowerCase()} ${mode}:${q.trim()}`);
       scrollToResults();
     } catch (e: any) { hError(); dialog(hi ? 'त्रुटि' : 'Error', hi ? 'अभी नाम नहीं मिल पाए। फिर से कोशिश करें।' : (e?.message || 'Try again')); }
-    finally { setBusy(false); }
+    finally { nameSearchInFlight.current = false; setBusy(false); }
+  };
+
+  const loadMoreNames = async () => {
+    const filters = completedSearch.current;
+    if (nameSearchInFlight.current || !filters || !data || exhausted) return;
+    const nameKey = (name: string) => name.trim().normalize('NFC').toLowerCase();
+    const seen = new Set(data.names.flatMap(item => [nameKey(item.name), nameKey(item.nameHi || item.name)]));
+    nameSearchInFlight.current = true;
+    setLoadingMore(true);
+    try {
+      const response = await getBabyNames({ ...filters, exclude: [...seen] });
+      const additional = (response.names || []).filter(item => {
+        const roman = nameKey(item.name), hindi = nameKey(item.nameHi || item.name);
+        if (seen.has(roman) || seen.has(hindi)) return false;
+        seen.add(roman); seen.add(hindi);
+        return true;
+      });
+      if (!additional.length) setExhausted(true);
+      else setData({ ...data, names: [...data.names, ...additional], count: data.names.length + additional.length });
+    } catch {
+      hError();
+      dialog(hi ? 'और नाम' : 'More names', hi ? 'अभी और नाम नहीं मिल पाए। फिर कोशिश करें।' : 'More names could not be loaded. Please try again.');
+    } finally {
+      nameSearchInFlight.current = false;
+      setLoadingMore(false);
+    }
   };
 
   const onToggleSave = (n: NameItem) => { hSelect(); toggleShortlist(n); };
@@ -378,6 +411,15 @@ export function BabyNamesScreen({ navigation }: any) {
         </View>
       )}
 
+      {!viewSaved && data && list.length > 0 && (
+        exhausted
+          ? <Text style={[styles.emptyTxt, { color: theme.textMuted }]}>{hi ? 'इन शर्तों पर और नए नाम नहीं मिले।' : 'No more names matched these filters.'}</Text>
+          : <View style={{marginTop: 10}}>
+              <GoldButton variant="ghost" label={loadingMore ? (hi ? 'और नाम ढूँढ रहे हैं…' : 'Finding more names…') : (hi ? 'और नाम देखें' : 'See more names')}
+                onPress={loadingMore ? undefined : loadMoreNames} />
+            </View>
+      )}
+
       {viewSaved && savedList.length > 0 && (
         <Text style={[styles.clearHint, { color: theme.textMuted }]} onPress={() => { hTap(); setViewSaved(false); }}>
           ← {hi ? 'वापस खोज पर' : 'Back to search'}
@@ -399,10 +441,10 @@ export function BabyNamesScreen({ navigation }: any) {
       </Modal>
 
       {/* Name Helper (Q&A) sheet */}
-      <Modal visible={helperOpen} transparent animationType="slide" onRequestClose={() => setHelperOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setHelperOpen(false)}>
-          <Pressable style={[styles.helperSheet, { backgroundColor: theme.cardBg, borderColor: theme.gold2 + '66' }]} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.handle} />
+      <Modal visible={helperOpen} animationType="slide" onRequestClose={() => setHelperOpen(false)}>
+        <SafeAreaProvider>
+        <SafeAreaView style={[styles.helperWindow, { backgroundColor: theme.cardBg }]}>
+          <KeyboardAvoidingView style={styles.helperSheet} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <View style={styles.helperHead}>
               <View style={[styles.helperHeadIcon, { borderColor: theme.gold2 + '66', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.12)' : 'rgba(244,195,74,0.18)' }]}>
                 <Sparkle color={theme.gold1} size={18} />
@@ -411,7 +453,9 @@ export function BabyNamesScreen({ navigation }: any) {
                 <GradientText style={styles.helperHeadTitle}>{hi ? 'नाम सहायक' : 'Name Helper'}</GradientText>
                 <Text style={[styles.helperHeadSub, { color: theme.textMuted }]} numberOfLines={1}>{hi ? 'नामों के बारे में सलाह लें' : 'Get guidance about names'}</Text>
               </View>
-              <Text onPress={() => setHelperOpen(false)} style={[styles.closeX, { color: theme.textMuted }]}>✕</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={hi ? 'नाम सहायक बंद करें' : 'Close Name Helper'} onPress={() => setHelperOpen(false)} hitSlop={10}>
+                <Text style={[styles.closeX, { color: theme.textMuted }]}>✕</Text>
+              </Pressable>
             </View>
 
             <ScrollView ref={chatRef} style={styles.chatScroll} contentContainerStyle={{ paddingBottom: 8 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -427,7 +471,7 @@ export function BabyNamesScreen({ navigation }: any) {
                 </View>
               )}
               {messages.map((m, i) => (
-                <Bubble key={i} m={m} theme={theme} hi={hi} saved={saved} onOpen={(n: NameItem) => setDetail(n)} onSave={onToggleSave} />
+                <Bubble key={i} m={m} theme={theme} hi={hi} saved={saved} onOpen={(n: NameItem) => { setHelperOpen(false); setDetail(n); }} onSave={onToggleSave} />
               ))}
               {asking && (
                 <View style={[styles.botBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
@@ -449,8 +493,9 @@ export function BabyNamesScreen({ navigation }: any) {
                 <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={askInput.trim() ? theme.goldInk : theme.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" /></Svg>
               </Pressable>
             </View>
-          </Pressable>
-        </Pressable>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
     </Page>
   );
@@ -696,7 +741,8 @@ const styles = StyleSheet.create({
   helperArrow: { fontFamily: fonts.interSemi, fontSize: 22, marginRight: 2 },
 
   // helper sheet (chat)
-  helperSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, height: '84%' },
+  helperWindow: { flex: 1 },
+  helperSheet: { flex: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
   helperHead: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(150,150,150,0.25)' },
   helperHeadIcon: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   helperHeadTitle: { fontFamily: fonts.cinzel, fontSize: 18, letterSpacing: 0.4 },

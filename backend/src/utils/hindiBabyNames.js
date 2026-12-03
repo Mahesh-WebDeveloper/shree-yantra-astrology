@@ -61,12 +61,12 @@ const extraMeanings = {
 };
 const themes = { 'प्रकाश': 'light', 'रोशनी': 'light', 'सूर्य': 'sun', 'शक्ति': 'strength', 'प्रेम': 'love', 'ज्ञान': 'knowledge', 'शांति': 'peace', 'खुशी': 'joy' };
 
-function matchingLocalNames(filters, previous, limit) {
-  const seen = new Set(previous.map(name => name.nameHi));
+function matchingLocalNames(filters, previous, limit, exclude = []) {
+  const seen = new Set([...exclude, ...previous.map(name => name.nameHi)]);
   const query = String(filters.query || '').trim().toLowerCase();
   const rows = [];
   for (const name of NAMES) {
-    if (seen.has(name.hi) || banned.test(name.name) || !lengthOk(name.name, filters.length)) continue;
+    if (seen.has(name.hi) || seen.has(name.name.toLowerCase()) || banned.test(name.name) || !lengthOk(name.name, filters.length)) continue;
     if (filters.gender !== 'any' && name.g !== filters.gender) continue;
     const traditions = name.origin.split('/').map(origin => origin.trim());
     if (filters.origin && !traditions.includes(filters.origin) && !(filters.origin === 'Hindu' && traditions.includes('Sanskrit'))) continue;
@@ -94,8 +94,8 @@ function mapName(en, hi, meaning, origin, gender, styleTag, shubhtaNote) {
     shubhtaNote };
 }
 
-function validateNames(rows, filters, previous = []) {
-  const seen = new Set(previous.flatMap(n => [n.nameHi, n.name.toLowerCase()]));
+function validateNames(rows, filters, previous = [], exclude = []) {
+  const seen = new Set([...exclude, ...previous.flatMap(n => [n.nameHi, n.name.toLowerCase()])]);
   const names = [];
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || !['name_hi','meaning_hi','origin_hi','style_tag','shubhta_note'].every(k =>

@@ -6,7 +6,7 @@ import { patrikaReport, Entry } from '../lib/patrikaReport';
 import type { JanamPatriData } from '../lib/janamPatriPdf';
 import { fonts } from '../theme/tokens';
 
-export function PatrikaResult({data}: {data: JanamPatriData}) {
+export function PatrikaResult({data, scroll}: {data: JanamPatriData; scroll: React.RefObject<ScrollView | null>}) {
   const r = useMemo(()=>patrikaReport(data),[data]);
   const [other,setOther] = useState(false), [code,setCode] = useState('D1'), [expanded,setExpanded] = useState(false);
   const [copied,setCopied] = useState('');
@@ -18,18 +18,25 @@ export function PatrikaResult({data}: {data: JanamPatriData}) {
     void loadShortlist().then(update);
     return ()=>{mounted=false;unsub();};
   },[]);
-  const scroll = useRef<ScrollView>(null), offsets = useRef<number[]>([]);
+  const offsets = useRef<number[]>([]);
   const width = useWindowDimensions().width;
   const chart = r.charts.find(c=>c.code === code);
   const pill = (label:string, selected:boolean, press:()=>void) => <Pressable key={label} accessibilityRole="button" accessibilityState={{selected}} onPress={press} style={[s.pill,selected && s.selected]}><Text style={[s.label,selected && {color:'#20160C'}]}>{label}</Text></Pressable>;
   const copy = (text:string) => pill(copied === text ? '✓' : (r.hi?'कॉपी करें':'Copy'),false,()=>{ Clipboard.setString(text); setCopied(text); });
   const row = (x:Entry,i:number) => <View key={i} style={[s.row,x.active && s.active]}><Text style={s.label}>{x.label}</Text><Text selectable style={s.value}>{x.value}</Text>{(x.label==='मंत्र'||x.label==='Mantra') && copy(x.value)}</View>;
-  return <ScrollView ref={scroll} stickyHeaderIndices={[1]} style={s.page} contentContainerStyle={{paddingBottom:16}}>
+  return <ScrollView ref={scroll} contentInsetAdjustmentBehavior="never" style={s.page} contentContainerStyle={{paddingBottom:16}}>
     <View style={s.card}><Text style={s.invocation}>॥ श्री गणेशाय नमः ॥</Text><Text style={s.name}>{data.person.name || (r.hi?'जन्म पत्रिका':'Birth report')}</Text>
-      <View style={s.grid}>{r.meta.map((x,index)=><View key={x.label} style={s.cell}><Text style={s.label}>{x.label}</Text><Text style={s.value}>{x.value}</Text></View>)}</View>
+      <View style={s.grid}>{r.meta.map(x=><View key={x.label} style={s.cell}><Text style={s.label}>{x.label}</Text><Text style={s.value}>{x.value}</Text></View>)}</View>
       <View style={s.spot}><Text style={s.label}>{r.hi?'शुभ नामाक्षर':'Naming syllable'}</Text><Text style={s.syllable}>{r.syllable}</Text><Text style={s.value}>{r.star}</Text></View><Text style={s.value}>{r.summary}</Text>
     </View>
-    <View style={s.nav} onLayout={e=>{offsets.current[-1]=e.nativeEvent.layout.height;}}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.pills}>{r.groups.map((g,i)=>pill(g.title,false,()=>scroll.current?.scrollTo({y:Math.max(0,(offsets.current[i]||0)-(offsets.current[-1]||0))})))}</ScrollView></View>
+    <View style={s.sectionGrid}>
+      {r.groups.map((group, index) => (
+        <Pressable key={group.title} accessibilityRole="button" style={s.sectionButton}
+          onPress={() => scroll.current?.scrollTo({ y: offsets.current[index] || 0, animated: true })}>
+          <Text style={s.sectionLabel}>{group.title}</Text>
+        </Pressable>
+      ))}
+    </View>
     {r.groups.map((g,i)=><View key={g.title} style={s.card} onLayout={e=>{offsets.current[i]=e.nativeEvent.layout.y;}}>
       <Text accessibilityRole="header" style={s.heading}>{g.title}</Text>
       {i===0 ? <>
@@ -56,7 +63,10 @@ const s=StyleSheet.create({
  spot:{alignItems:'center',alignSelf:'center',paddingVertical:10,paddingHorizontal:26,borderColor:'#C6972C',borderWidth:1,borderRadius:18,backgroundColor:'#2A2118'},
  syllable:{fontFamily:fonts.devanagariBold,color:'#F3C860',fontSize:38},heading:{fontFamily:fonts.devanagariBold,color:'#F3C860',fontSize:19},
  grid:{flexDirection:'row',flexWrap:'wrap',gap:8},cell:{flexGrow:1,flexBasis:'45%',backgroundColor:'#2A2118',borderRadius:9,padding:8},
- nav:{backgroundColor:'#0F0D0A',paddingVertical:8,paddingHorizontal:12},pills:{flexDirection:'row',gap:6,flexWrap:'wrap'},
+ sectionGrid:{flexDirection:'row',flexWrap:'wrap',gap:8,margin:12},
+ sectionButton:{flexBasis:'46%',flexGrow:1,minHeight:44,borderRadius:12,borderWidth:1,borderColor:'#58432B',backgroundColor:'#2A2118',alignItems:'center',justifyContent:'center',paddingHorizontal:8},
+ sectionLabel:{color:'#F3C860',textAlign:'center',fontFamily:fonts.devanagariBold,fontSize:14},
+ pills:{flexDirection:'row',gap:6,flexWrap:'wrap'},
  pill:{paddingHorizontal:10,minHeight:40,justifyContent:'center',borderRadius:20,borderColor:'#776038',borderWidth:1},selected:{backgroundColor:'#E5B84B'},
  row:{borderTopWidth:StyleSheet.hairlineWidth,borderColor:'#58432B',paddingVertical:7,gap:3},active:{backgroundColor:'#382C16',paddingHorizontal:10,borderRadius:8},
  nameRow:{flexDirection:'row',flexWrap:'wrap',gap:5,alignItems:'center',justifyContent:'space-between'},label:{color:'#E5BD7F',fontFamily:fonts.devanagari,fontSize:13},value:{color:'#FAECD7',fontSize:16,lineHeight:25},foot:{color:'#CCB898',margin:18,textAlign:'center'}

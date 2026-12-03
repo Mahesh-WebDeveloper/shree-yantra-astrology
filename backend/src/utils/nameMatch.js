@@ -77,7 +77,9 @@ function filterLocalNames(filters = {}) {
 
   const wordTokens = words ? words.split(/[,\s/&+]+/).filter(Boolean) : [];
 
+  const excluded = new Set(filters.exclude || []);
   const matches = (relaxed) => NAMES.filter((e) => {
+    if (excluded.has(e.name.toLowerCase()) || excluded.has(e.hi)) return false;
     if (g !== 'any' && e.g !== g) return false;
     if (startArr.length && !startArr.some((sw) => firstSoundMatches(e, sw))) return false;
     if (!relaxed && lengthPref && !lengthOk(e.name, lengthPref)) return false;
@@ -100,7 +102,7 @@ function filterLocalNames(filters = {}) {
 
   // try strict, then relax soft filters (length/origin) if too few
   let out = matches(false);
-  if (out.length < Math.min(6, count)) {
+  if (!filters.strict && out.length < Math.min(6, count)) {
     const seen = new Set(out.map((e) => e.name));
     matches(true).forEach((e) => { if (!seen.has(e.name)) out.push(e); });
   }

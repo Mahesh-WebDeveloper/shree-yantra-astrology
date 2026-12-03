@@ -34,12 +34,12 @@ exports.signRashifal = asyncHandler(async (req, res) => {
 // POST /api/baby-names  { startWith?|letter?, words?, theme?, origin?, lengthPref?, count?, gender?, lang? }
 // general name explorer (no chart needed). At least one of startWith/letter/words/theme/origin required.
 exports.babyNames = asyncHandler(async (req, res) => {
-  const { letter, startWith, words, theme, origin, lengthPref, count, gender, lang } = req.body;
+  const { letter, startWith, words, theme, origin, lengthPref, count, gender, lang, exclude } = req.body;
   const has = (v) => Array.isArray(v) ? v.length > 0 : !!String(v || '').trim();
   if (!has(startWith) && !has(letter) && !has(words) && !has(theme) && !has(origin)) {
     return res.status(400).json({ error: 'Chahiye: startWith/letter, words, theme YA origin me se koi ek' });
   }
-  res.json(await ai.generateBabyNames({ letter, startWith, words, theme, origin, lengthPref, count, gender, lang }));
+  res.json(await ai.generateBabyNames({ letter, startWith, words, theme, origin, lengthPref, count, gender, lang, exclude }));
 });
 
 // POST /api/name-ask  { question, names?: (string|{name})[], gender?, lang? } — name Q&A helper

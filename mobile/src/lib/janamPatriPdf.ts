@@ -55,7 +55,7 @@ export function buildJanamPatriHtml(d: JanamPatriData): string {
   const charts = ['D1','D9'].map(code => r.charts.find(c=>c.code===code)).filter(c=>!!c)
     .map(c=>svgChart(r.hi ? c.nameHi || c.code : c.name,c.planets,c.ascendantSign,r.hi)).join('');
   return `<!doctype html><html lang="${r.hi?'hi':'en'}"><meta charset="utf-8"><style>
-  @page{size:A4;margin:17mm 14mm;@top-center{content:"॥ श्री गणेशाय नमः ॥";color:#795a27}@bottom-left{content:"श्री यंत्र ज्योतिष";color:#795a27}@bottom-right{content:counter(page);color:#795a27}}
+  @page{size:A4;margin:17mm 14mm;@bottom-left{content:"श्री यंत्र ज्योतिष";color:#795a27}@bottom-right{content:counter(page);color:#795a27}}
   *{box-sizing:border-box}body{margin:0;color:#39271c;background:#FCF8EE;font:11pt/1.55 "Noto Sans Devanagari","Nirmala UI",sans-serif}
   body:before{content:"";position:fixed;inset:0;border:4px double #C6972C;pointer-events:none}main{padding:5mm 6mm}header{text-align:center;border-bottom:1px solid #C6972C;padding:5mm 0 3mm;background:#f7ecd4}h1,h2,h3,dt{color:#5C1616}
   h1{margin:2mm}h2,h3{break-after:avoid}h2{border-bottom:1px solid #C6972C;padding-bottom:2mm}

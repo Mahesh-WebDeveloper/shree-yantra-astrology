@@ -1,5 +1,5 @@
 ﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeIn, FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated';
@@ -9,7 +9,7 @@ import { Page } from '../components/Page';
 import { Chevron } from '../components/icons/CommonIcons';
 import { SunArt } from '../components/icons/WelcomeArt';
 import { useLang } from '../i18n/LanguageProvider';
-import { getDailyReminder, setDailyReminder } from '../lib/notifications';
+import { addReceivedListener, getDailyReminder, needsAlertSettings, setDailyReminder } from '../lib/notifications';
 import { bumpUnread, getUnread, setUnread } from '../lib/notificationStore';
 import { hSelect, hSuccess, hTap } from '../lib/haptics';
 import {
@@ -46,7 +46,7 @@ const COPY = {
     title: 'Notifications', all: 'All', predictions: 'Predictions', offers: 'Offers', account: 'Account',
     reminder: 'Daily Rashifal reminder', morning: 'Every morning at 6:00 AM',
     on: 'On', off: 'Off', reminderError: 'Check notification permissions in Settings, then try again.',
-    today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier', now: 'Just now', min: 'min',
+    today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier', now: 'Just now', min: 'min ago',
     new: 'New', unreadOne: 'unread', unread: 'unread', caughtUp: 'All caught up', markAll: 'Mark all read',
     open: 'Open', more: 'Read more', less: 'Show less',
     delete: 'Delete notification', clear: 'Clear all', clearTitle: 'Clear all notifications?',
@@ -57,15 +57,15 @@ const COPY = {
   },
   hi: {
     title: 'सूचनाएँ', all: 'सभी', predictions: 'राशिफल', offers: 'ऑफ़र', account: 'खाता',
-    reminder: 'रोज़ का राशिफल रिमाइंडर', morning: 'हर सुबह 6 बजे',
+    reminder: 'राशिफल की याद दिलाएँ', morning: 'हर सुबह 6 बजे',
     on: 'चालू', off: 'बंद', reminderError: 'सेटिंग में सूचनाओं की अनुमति जाँचें और फिर कोशिश करें।',
-    today: 'आज', yesterday: 'कल', earlier: 'पहले', now: 'अभी', min: 'मिनट',
-    new: 'नई', unreadOne: 'नई सूचना', unread: 'नई सूचनाएँ', caughtUp: 'सभी सूचनाएँ पढ़ लीं', markAll: 'सभी पढ़ी हुई करें',
+    today: 'आज', yesterday: 'कल', earlier: 'पहले', now: 'अभी', min: 'मिनट पहले',
+    new: 'नई', unreadOne: 'नई सूचना', unread: 'नई सूचनाएँ', caughtUp: 'सभी सूचनाएँ पढ़ ली गई हैं', markAll: 'सभी को पढ़ा हुआ मानें',
     open: 'खोलें', more: 'पूरा पढ़ें', less: 'कम दिखाएँ',
     delete: 'सूचना हटाएँ', clear: 'सभी हटाएँ', clearTitle: 'सभी सूचनाएँ हटाएँ?',
     clearMessage: 'आपकी सूची से सभी सूचनाएँ हट जाएँगी।', cancel: 'रद्द करें',
     empty: 'अभी कोई सूचना नहीं है', emptyFilter: 'इस श्रेणी में कोई सूचना नहीं है',
-    loading: 'सूचनाएँ आ रही हैं…', loadError: 'सूचनाएँ लोड नहीं हो सकीं।', retry: 'फिर कोशिश करें',
+    loading: 'सूचनाएँ लोड हो रही हैं…', loadError: 'सूचनाएँ लोड नहीं हो सकीं।', retry: 'फिर कोशिश करें',
     saveError: 'सूचनाएँ अपडेट नहीं हो सकीं। फिर कोशिश करें।',
   },
 };
@@ -189,7 +189,6 @@ function NotificationRow({ note, group, time, expanded, busy, palette, words, hi
   onOpen: () => void; onExpand: () => void; onDelete: () => void;
 }) {
   const unread = !note.read;
-  const linked = !!routeFor(note.type);
   const long = (note.body?.length || 0) > 90 || note.body?.includes('\n');
   const tint = group === 'account' ? palette.plumTint : group === 'offers' ? palette.goldTint : palette.quietTint;
   const accent = group === 'account' ? palette.plum : palette.gold;
@@ -210,7 +209,7 @@ function NotificationRow({ note, group, time, expanded, busy, palette, words, hi
           {unread && <View style={[styles.unreadRail, { backgroundColor: palette.gold }]} />}
           <Pressable accessibilityRole="button"
             accessibilityLabel={[note.title, unread && words.new, time, note.body].filter(Boolean).join('. ')}
-            onPress={onOpen} android_ripple={{ color: palette.ripple }} style={styles.rowMain}>
+            onPress={long && !routeFor(note.type) ? onExpand : onOpen} android_ripple={{ color: palette.ripple }} style={styles.rowMain}>
             <View style={[styles.rowIcon, { backgroundColor: tint }]}><Glyph name={group} color={accent} /></View>
             <View style={styles.grow}>
               <View style={styles.meta}>
@@ -223,27 +222,19 @@ function NotificationRow({ note, group, time, expanded, busy, palette, words, hi
               </View>
               <Text style={[styles.rowTitle, hi && styles.hindiBold, { color: palette.text }]}>{note.title}</Text>
               <Text numberOfLines={long && !expanded ? 2 : undefined} style={[styles.message, hi && styles.hindi, { color: palette.muted }]}>{note.body}</Text>
+              {long && !!routeFor(note.type) && (
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={onExpand} style={styles.expand}>
+                  <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{expanded ? words.less : words.more}</Text>
+                  <Chevron dir={expanded ? 'up' : 'down'} color={palette.gold} size={14} />
+                </Pressable>
+              )}
+              {long && !routeFor(note.type) && <Text style={[styles.actionText, { color: palette.gold }]}>{expanded ? words.less : words.more}</Text>}
             </View>
           </Pressable>
-          <View style={[styles.rowActions, { borderColor: palette.line }]}>
-            {long ? (
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={onExpand} android_ripple={{ color: palette.ripple }}
-                style={styles.rowAction}>
-                <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{expanded ? words.less : words.more}</Text>
-                <Chevron dir={expanded ? 'up' : 'down'} color={palette.gold} size={14} />
-              </Pressable>
-            ) : linked && (
-              <Pressable accessibilityRole="button" accessibilityLabel={words.open + ' ' + note.title} onPress={onOpen}
-                android_ripple={{ color: palette.ripple }} style={styles.rowAction}>
-                <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.open}</Text>
-                <Chevron dir="right" color={palette.gold} size={14} />
-              </Pressable>
-            )}
             <Pressable accessibilityRole="button" accessibilityLabel={words.delete + ' ' + note.title} disabled={busy}
               onPress={onDelete} android_ripple={{ color: palette.ripple }} style={styles.rowDelete}>
               <Glyph name="trash" color={palette.muted} size={17} />
             </Pressable>
-          </View>
         </View>
       </ReanimatedSwipeable>
     </Animated.View>
@@ -265,6 +256,7 @@ export function NotificationsScreen({ navigation }: any) {
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [quietAlerts, setQuietAlerts] = useState(false);
   const mutation = useRef(false);
   const loadId = useRef(0);
 
@@ -284,7 +276,12 @@ export function NotificationsScreen({ navigation }: any) {
   }, []);
   useFocusEffect(useCallback(() => {
     void load();
-    return () => { loadId.current++; };
+    let active = true;
+    const checkAlerts = () => { void needsAlertSettings().then(value => { if (active) setQuietAlerts(value); }).catch(() => {}); };
+    checkAlerts();
+    const received = addReceivedListener(() => void load());
+    const resume = AppState.addEventListener('change', state => { if (state === 'active') { checkAlerts(); void load(); } });
+    return () => { active = false; loadId.current++; received(); resume.remove(); };
   }, [load, language]));
 
   const sections = useMemo(() => {
@@ -371,6 +368,19 @@ export function NotificationsScreen({ navigation }: any) {
     <Page title={words.title} onBack={() => navigation.goBack()} contentStyle={styles.page}>
       <DailyReminderCard palette={palette} dark={theme.isDark} words={words} hi={hi} />
 
+      {quietAlerts && (
+        <Pressable accessibilityRole="button" onPress={() => {
+          Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+            { key: 'android.provider.extra.APP_PACKAGE', value: 'com.shreeyantra.astrology' },
+          ]).catch(() => Linking.openSettings()).catch(() => {});
+        }} style={[styles.bulkButton, { backgroundColor: palette.goldTint }]}>
+          <Glyph name="all" size={16} color={palette.gold} />
+          <Text style={[styles.actionText, styles.grow, hi && styles.hindi, { color: palette.gold }]}>
+            {hi ? 'आवाज़ और पॉप-अप की सेटिंग खोलें' : 'Open sound and pop-up settings'}
+          </Text>
+          <Chevron dir="right" color={palette.gold} size={14} />
+        </Pressable>
+      )}
       <View accessibilityRole="tablist"
         style={[styles.filters, compact && styles.filtersWrap, { borderColor: palette.line, backgroundColor: palette.controls }]}>
         {FILTERS.map((key) => {
@@ -405,9 +415,10 @@ export function NotificationsScreen({ navigation }: any) {
               <Glyph name="check" color={palette.gold} size={16} />
               <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.markAll}</Text>
             </Pressable>}
-            <Pressable accessibilityRole="button" accessibilityLabel={words.clear} disabled={busy} onPress={clearAll}
-              android_ripple={{ color: palette.ripple }} style={[styles.clearButton, { borderColor: palette.line }]}>
-              <Glyph name="trash" size={18} color={palette.muted} />
+            <Pressable accessibilityRole="button" accessibilityLabel={words.clearTitle} disabled={busy}
+              onPress={clearAll} style={[styles.clearButton, {borderColor:palette.dangerPanel}]}>
+              <Glyph name="trash" size={16} color={palette.danger} />
+              <Text style={[styles.actionText, hi && styles.hindi, { color: palette.danger }]}>{words.clear}</Text>
             </Pressable>
           </View>
         </View>
@@ -460,12 +471,12 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   hindi: { fontFamily: fonts.devanagari },
   hindiBold: { fontFamily: fonts.devanagariBold },
-  hero: { borderWidth: 1, borderRadius: 23, overflow: 'hidden', paddingHorizontal: 15, paddingVertical: 16, gap: 9 },
+  hero: { borderWidth: 1, borderRadius: 23, overflow: 'hidden', paddingHorizontal: 15, paddingVertical: 10, gap: 6 },
   sunArt: { position: 'absolute', right: -22, top: -36, opacity: 0.24 },
   reminderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   timeTag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5 },
-  reminderTitle: { fontFamily: fonts.playfairBold, fontSize: 23, marginBottom: 8 },
-  reminderControl: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center', borderWidth: 1, borderRadius: 15, paddingHorizontal: 6, paddingVertical: 5, minHeight: 63 },
+  reminderTitle: { fontFamily: fonts.playfairBold, fontSize: 18, marginBottom: 3 },
+  reminderControl: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center', borderWidth: 1, borderRadius: 15, paddingHorizontal: 6, paddingVertical: 5, minHeight: 48 },
   small: { fontFamily: fonts.interSemi, fontSize: 11.5, flexShrink: 1 },
   filters: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, borderWidth: 1 },
   filtersWrap: { flexWrap: 'wrap' },
@@ -478,23 +489,22 @@ const styles = StyleSheet.create({
   count: { fontFamily: fonts.interSemi, fontSize: 14, flexShrink: 1 },
   bulkActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   bulkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, paddingHorizontal: 9, borderRadius: 12, overflow: 'hidden' },
-  clearButton: { width: 44, minHeight: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  clearButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 8, borderWidth: 1, borderRadius: 12 },
   sections: { gap: 17 },
   group: { gap: 8 },
   groupLabel: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   day: { fontFamily: fonts.interSemi, fontSize: 13 },
   separator: { flex: 1, height: StyleSheet.hairlineWidth },
-  row: { borderWidth: 1, borderRadius: 17, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', borderWidth: 1, borderRadius: 17, overflow: 'hidden' },
   unreadRail: { position: 'absolute', left: 0, top: 15, width: 3, height: 23, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
-  rowMain: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 14, paddingTop: 15, paddingBottom: 8, gap: 12 },
-  rowIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', paddingLeft: 10, paddingVertical: 8, gap: 8 },
+  rowIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 9, rowGap: 3 },
   newLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   rowTitle: { fontFamily: fonts.playfairBold, fontSize: 17, marginTop: 3 },
-  message: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 23, marginTop: 4 },
-  rowActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth },
-  rowAction: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 12 },
+  message: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 20, marginTop: 2 },
+  expand: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
   rowDelete: { marginLeft: 'auto', minHeight: 44, minWidth: 46, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontFamily: fonts.interSemi, fontSize: 12 },
   swipeDel: { width: 80, marginLeft: 6, borderRadius: 17, gap: 5, justifyContent: 'center', alignItems: 'center' },

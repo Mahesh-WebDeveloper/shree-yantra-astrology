@@ -25,7 +25,7 @@ import { aSign } from '../i18n/astro';
 import { getHoroscope, getPersonalizedHoroscope, getSignRashifal, SignRashifal, HoroscopePeriod, HoroscopeSign, DailyPrediction, LocationSuggestion, resolveLocation } from '../lib/api';
 import { useLang } from '../i18n/LanguageProvider';
 import { Lang } from '../i18n/strings';
-import { useReadingPrefs, readingStyle, READING_SCALES, ReadingScale } from '../hooks/useReadingPrefs';
+import { useReadingPrefs, readingStyle } from '../hooks/useReadingPrefs';
 import { ReadingBar } from '../components/ReadingBar';
 
 const PERIODS: HoroscopePeriod[] = ['daily', 'weekly', 'monthly', 'yearly'];
@@ -178,9 +178,9 @@ const SignMedallion = React.memo(function SignMedallion({
 
 /* ── Life-area row — thin gold gradient bar + reading text ── */
 const AreaRow = React.memo(function AreaRow({
-  area, theme, scale, bold,
+  area, theme, scale,
 }: {
-  area: { key: string; title: string; score: number; text: string }; theme: Theme; scale: number; bold: number;
+  area: { key: string; title: string; score: number; text: string }; theme: Theme; scale: number;
 }) {
   const pct = Math.max(0, Math.min(100, area.score || 0));
   return (
@@ -192,16 +192,16 @@ const AreaRow = React.memo(function AreaRow({
       <View style={[styles.track, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(176,115,22,0.16)' }]}>
         <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${pct}%` }]} />
       </View>
-      <Text style={[readingStyle(scale, bold, 12.8, 19.5), { color: theme.textSoft, marginTop: 7 }]}>{area.text}</Text>
+      <Text style={[readingStyle(scale, 12.8, 19.5), { color: theme.textSoft, marginTop: 7 }]}>{area.text}</Text>
     </View>
   );
 });
 
 /* ── Do / Avoid column — ✓ (green) and ✗ (red) one-liners ── */
 const ListColumn = React.memo(function ListColumn({
-  kind, title, items, theme, scale, bold,
+  kind, title, items, theme, scale,
 }: {
-  kind: 'do' | 'avoid'; title: string; items: string[]; theme: Theme; scale: number; bold: number;
+  kind: 'do' | 'avoid'; title: string; items: string[]; theme: Theme; scale: number;
 }) {
   const good = kind === 'do';
   const color = good ? theme.green : theme.red;
@@ -221,7 +221,7 @@ const ListColumn = React.memo(function ListColumn({
       {items.map((item) => (
         <View key={item} style={styles.listRow}>
           <View style={{ marginTop: 3.5 }}>{good ? <CheckGlyph color={color} size={12} /> : <CrossGlyph color={color} size={11} />}</View>
-          <Text style={[readingStyle(scale, bold, 12.5, 19), { color: theme.text, flex: 1 }]}>{item}</Text>
+          <Text style={[readingStyle(scale, 12.5, 19), { color: theme.text, flex: 1 }]}>{item}</Text>
         </View>
       ))}
     </View>
@@ -230,21 +230,21 @@ const ListColumn = React.memo(function ListColumn({
 
 /* ── One rich rashifal section — heading + text + optional "saral" box ── */
 const RashifalSection = React.memo(function RashifalSection({
-  heading, text, saral, theme, lang, scale, bold,
+  heading, text, saral, theme, lang, scale,
 }: {
-  heading?: string; text: string; saral?: string; theme: Theme; lang: Lang; scale: number; bold: number;
+  heading?: string; text: string; saral?: string; theme: Theme; lang: Lang; scale: number;
 }) {
   return (
     <View style={[styles.aiSection, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.7)' }]}>
       {!!heading && <Text style={[styles.aiSecHead, { color: theme.gold1 }]}>{heading}</Text>}
-      <Text style={[readingStyle(scale, bold, 13.3, 21), { color: theme.text }]}>{text}</Text>
+      <Text style={[readingStyle(scale, 13.3, 21), { color: theme.text }]}>{text}</Text>
       {!!saral && (
         <View style={[styles.saralBox, { borderColor: theme.gold2 + '55', backgroundColor: theme.isDark ? 'rgba(233,184,80,0.07)' : 'rgba(244,195,74,0.12)' }]}>
           <View style={styles.saralLabelRow}>
             <MiniSpark color={theme.gold1} size={13} />
             <Text style={[styles.saralLabel, { color: theme.gold1 }]}>{lang === 'hi' ? 'सरल भाषा में समझें' : 'In simple words'}</Text>
           </View>
-          <Text style={[readingStyle(scale, bold, 12.8, 20), { color: theme.textSoft }]}>{saral}</Text>
+          <Text style={[readingStyle(scale, 12.8, 20), { color: theme.textSoft }]}>{saral}</Text>
         </View>
       )}
     </View>
@@ -299,10 +299,10 @@ export function PredictionsScreen({ navigation }: any) {
   const [aiRLoading, setAiRLoading] = useState(false);
 
   // reader prefs — the shared Aa control (persisted; applies only to reading text)
-  const { scale, weight: bold, stepScale, stepWeight } = useReadingPrefs(); // bold = weight step (0/1/2)
+  const { scale, stepScale } = useReadingPrefs();
   const rd = useCallback(
-    (size: number, lineHeight: number) => readingStyle(scale, bold, size, lineHeight),
-    [scale, bold]
+    (size: number, lineHeight: number) => readingStyle(scale, size, lineHeight),
+    [scale]
   );
 
   useEffect(() => {
@@ -452,7 +452,7 @@ export function PredictionsScreen({ navigation }: any) {
       </View>
 
       {/* reading controls — hamesha dikhte hai (user ki pasand: koi Aa toggle nahi) */}
-      <ReadingBar scale={scale} weight={bold} stepScale={stepScale} stepWeight={stepWeight} theme={theme} lang={lang} />
+      <ReadingBar scale={scale} stepScale={stepScale} theme={theme} lang={lang} />
 
       {/* ── sign picker — horizontal snap rail of medallions ── */}
       <Card contentStyle={{ paddingHorizontal: 0, paddingVertical: 16 }}>
@@ -603,7 +603,7 @@ export function PredictionsScreen({ navigation }: any) {
                         theme={theme}
                         lang={lang}
                         scale={scale}
-                        bold={bold}
+
                       />
                     ))}
                     {!!(aiR!.conclusion?.text || aiR!.conclusion?.saral) && (
@@ -626,7 +626,7 @@ export function PredictionsScreen({ navigation }: any) {
                 <SectionTitle label={hi ? 'जीवन क्षेत्र' : 'Life Areas'} />
                 <View style={{ gap: 14 }}>
                   {selected!.areas.map((area) => (
-                    <AreaRow key={area.key} area={area} theme={theme} scale={scale} bold={bold} />
+                    <AreaRow key={area.key} area={area} theme={theme} scale={scale} />
                   ))}
                 </View>
               </Card>
@@ -636,8 +636,8 @@ export function PredictionsScreen({ navigation }: any) {
               <Card style={{ marginTop: 14 }}>
                 <SectionTitle label={hi ? 'करें और बचें' : 'Do And Avoid'} />
                 <View style={styles.doAvoidGrid}>
-                  <ListColumn kind="do" title={hi ? 'करें' : 'Do'} items={selected!.doList || []} theme={theme} scale={scale} bold={bold} />
-                  <ListColumn kind="avoid" title={hi ? 'बचें' : 'Avoid'} items={selected!.avoidList || []} theme={theme} scale={scale} bold={bold} />
+                  <ListColumn kind="do" title={hi ? 'करें' : 'Do'} items={selected!.doList || []} theme={theme} scale={scale} />
+                  <ListColumn kind="avoid" title={hi ? 'बचें' : 'Avoid'} items={selected!.avoidList || []} theme={theme} scale={scale} />
                 </View>
               </Card>
             )}
@@ -810,8 +810,6 @@ const styles = StyleSheet.create({
   readBtns: { flexDirection: 'row', gap: 6 },
   readBtnWrap: { borderRadius: 10, overflow: 'hidden' },
   readBtn: { width: 34, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  boldBtn: { height: 32, paddingHorizontal: 11, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  boldBtnText: { fontFamily: fonts.interBold, fontSize: 11 },
 
   /* section titles */
   secTitleWrap: { marginBottom: 12 },
