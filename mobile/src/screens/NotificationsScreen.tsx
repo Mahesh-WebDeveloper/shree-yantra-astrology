@@ -1,11 +1,13 @@
 ﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, AppState, Linking, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Modal, AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeIn, FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { Page } from '../components/Page';
+import { TopBar } from '../components/TopBar';
 import { Chevron } from '../components/icons/CommonIcons';
 import { SunArt } from '../components/icons/WelcomeArt';
 import { useLang } from '../i18n/LanguageProvider';
@@ -47,7 +49,7 @@ const COPY = {
     reminder: 'Daily Rashifal reminder',
     reminderError: 'Check notification permissions in Settings, then try again.',
     today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier', now: 'Just now', min: 'min ago',
-    open: 'Open', more: 'Read more', less: 'Show less',
+    open: 'Open', more: 'Read more', detail: 'Notification',
     delete: 'Delete notification', clear: 'Clear all', clearTitle: 'Clear all notifications?',
     clearMessage: 'This will remove every notification from your inbox.', cancel: 'Cancel',
     empty: 'No new notifications. Have a lovely day.', emptyFilter: 'No notifications in this category',
@@ -59,7 +61,7 @@ const COPY = {
     reminder: 'दैनिक राशिफल अलर्ट',
     reminderError: 'सेटिंग में सूचनाओं की अनुमति जाँचें और फिर कोशिश करें।',
     today: 'आज', yesterday: 'कल', earlier: 'पहले', now: 'अभी', min: 'मिनट पहले',
-    open: 'खोलें', more: 'पूरा पढ़ें', less: 'कम दिखाएँ',
+    open: 'खोलें', more: 'पूरा पढ़ें', detail: 'सूचना',
     delete: 'सूचना हटाएँ', clear: 'सब साफ़ करें', clearTitle: 'सभी सूचनाएँ साफ़ करें?',
     clearMessage: 'क्या आप वाकई सभी सूचनाएँ हटाना चाहते हैं?', cancel: 'रद्द करें',
     empty: 'अभी कोई नई सूचना नहीं है। आपका दिन शुभ हो।', emptyFilter: 'इस श्रेणी में कोई सूचना नहीं है',
@@ -186,9 +188,9 @@ function DailyReminderCard({ palette, dark, words, hi }: { palette: Palette; dar
   );
 }
 
-function NotificationRow({ note, group, time, expanded, busy, palette, words, hi, onOpen, onExpand, onDelete }: {
-  note: AppNotification; group: Category; time: string; expanded: boolean; busy: boolean; palette: Palette; words: Copy; hi: boolean;
-  onOpen: () => void; onExpand: () => void; onDelete: () => void;
+function NotificationRow({ note, group, time, busy, palette, words, hi, onOpen, onDelete }: {
+  note: AppNotification; group: Category; time: string; busy: boolean; palette: Palette; words: Copy; hi: boolean;
+  onOpen: () => void; onDelete: () => void;
 }) {
   const unread = !note.read;
   const long = (note.body?.length || 0) > 90 || note.body?.includes('\n');
@@ -211,9 +213,10 @@ function NotificationRow({ note, group, time, expanded, busy, palette, words, hi
         }]}>
           {unread && <View style={[styles.unreadRail, { backgroundColor: palette.gold }]} />}
           <Pressable accessibilityRole="button"
-            accessibilityLabel={[note.title, unread && (hi ? 'नई' : 'New'), time, note.body].filter(Boolean).join('. ')}
+            accessibilityLabel={[note.title, unread && (hi ? 'नई' : 'New'), time].filter(Boolean).join('. ')}
+            accessibilityHint={note.body ? words.more : undefined}
             accessibilityActions={[{name:"delete",label:words.delete}]} onAccessibilityAction={e => { if (e.nativeEvent.actionName==="delete" && !busy) onDelete(); }}
-            onPress={long && !routeFor(note.type) ? onExpand : onOpen} android_ripple={{ color: palette.ripple }} style={styles.rowMain}>
+            onPress={onOpen} android_ripple={{ color: palette.ripple }} style={styles.rowMain}>
             <View style={[styles.rowIcon, { backgroundColor: tint }]}><Glyph name={group} color={accent} /></View>
             <View style={styles.grow}>
               <View style={styles.meta}>
@@ -221,14 +224,11 @@ function NotificationRow({ note, group, time, expanded, busy, palette, words, hi
                 {!!time && <Text style={[styles.small, { color: palette.muted }]}>• {time}</Text>}
               </View>
               <Text style={[styles.rowTitle, hi && styles.hindiBold, { color: palette.text }]}>{note.title}</Text>
-              <Text numberOfLines={long && !expanded ? 2 : undefined} style={[styles.message, hi && styles.hindi, { color: palette.muted }]}>{note.body}</Text>
-              {long && !!routeFor(note.type) && (
-                <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={onExpand} style={styles.expand}>
-                  <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{expanded ? words.less : words.more}</Text>
-                  <Chevron dir={expanded ? 'up' : 'down'} color={palette.gold} size={14} />
-                </Pressable>
-              )}
-              {long && !routeFor(note.type) && <Text style={[styles.actionText, { color: palette.gold }]}>{expanded ? words.less : words.more}</Text>}
+              <Text numberOfLines={2} style={[styles.message, hi && styles.hindi, { color: palette.muted }]}>{note.body}</Text>
+              {long && <View style={styles.more}>
+                <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.more}</Text>
+                <Chevron dir="right" color={palette.gold} size={14} />
+              </View>}
             </View>
           </Pressable>
         </View>
@@ -248,7 +248,7 @@ export function NotificationsScreen({ navigation }: any) {
   const compact = width < 355 || fontScale > 1.25;
   const [filter, setFilter] = useState<Filter>('all');
   const [notes, setNotes] = useState<AppNotification[] | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [detail, setDetail] = useState<{ note: AppNotification; group: Category; time: string } | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -333,20 +333,15 @@ export function NotificationsScreen({ navigation }: any) {
       });
     }
   };
-  const open = (note: AppNotification) => {
+  const open = (note: AppNotification, group: Category, time: string) => {
     hTap();
     read(note);
+    if (note.body) {
+      setDetail({ note, group, time });
+      return;
+    }
     const route = routeFor(note.type);
     if (route) requestAnimationFrame(() => navigation.navigate(route));
-  };
-  const toggleExpand = (note: AppNotification) => {
-    hSelect();
-    setExpanded((before) => {
-      const after = new Set(before);
-      if (after.has(note._id)) after.delete(note._id); else after.add(note._id);
-      return after;
-    });
-    read(note);
   };
   const deleteOne = (note: AppNotification) => {
     if (!notes || mutation.current) return;
@@ -370,9 +365,12 @@ export function NotificationsScreen({ navigation }: any) {
     void update([], 'clear', async () => (await clearAllNotifications()).unreadCount);
   };
 
+  const surface = theme.isDark ? '#0F0D0A' : theme.bgDeep;
+  const detailRoute = detail ? routeFor(detail.note.type) : undefined;
+
   return (
     <Page title={words.title} onBack={() => navigation.goBack()} contentStyle={styles.page}
-      surfaceColor={theme.isDark ? '#0F0D0A' : theme.bgDeep}
+      surfaceColor={surface}
       right={notes?.length ? <Text style={{color:palette.gold,fontSize:23}}>⋮</Text> : undefined}
       rightLabel={hi ? 'सूचना विकल्प' : 'Notification options'} onRight={() => setDialog('menu')}>
       <Modal transparent visible={!!dialog} animationType="fade" onRequestClose={() => setDialog(null)}>
@@ -392,6 +390,32 @@ export function NotificationsScreen({ navigation }: any) {
           </View>
         </View>
       </Modal>
+      {detail && <Modal animationType="fade" onRequestClose={() => setDetail(null)}>
+        <SafeAreaProvider>
+          <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.reader, { backgroundColor: surface }]}>
+            <TopBar title={words.detail} onBack={() => setDetail(null)} />
+            <ScrollView style={styles.reader} contentContainerStyle={styles.readerContent}>
+              <Text style={[styles.small, hi && styles.hindi, { color: palette.gold }]}>
+                {[words[detail.group], detail.time].filter(Boolean).join(' • ')}
+              </Text>
+              <Text accessibilityRole="header" style={[styles.readerTitle, hi && styles.hindiBold, { color: palette.text }]}>
+                {detail.note.title}
+              </Text>
+              <Text selectable style={[styles.readerBody, hi && styles.hindi, { color: palette.text }]}>
+                {detail.note.body}
+              </Text>
+              {detailRoute && <Pressable accessibilityRole="button" style={[styles.bulkButton, { backgroundColor: palette.goldTint }]}
+                onPress={() => {
+                  setDetail(null);
+                  requestAnimationFrame(() => navigation.navigate(detailRoute));
+                }}>
+                <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.open}</Text>
+                <Chevron dir="right" color={palette.gold} size={16} />
+              </Pressable>}
+            </ScrollView>
+          </SafeAreaView>
+        </SafeAreaProvider>
+      </Modal>}
       <DailyReminderCard palette={palette} dark={theme.isDark} words={words} hi={hi} />
 
       {quietAlerts && (
@@ -446,9 +470,9 @@ export function NotificationsScreen({ navigation }: any) {
                 <View style={[styles.separator, { backgroundColor: palette.line }]} />
               </View>
               {section.items.map(({ note, group, time }) => (
-                <NotificationRow key={note._id} note={note} group={group} time={time} expanded={expanded.has(note._id)}
+                <NotificationRow key={note._id} note={note} group={group} time={time}
                   busy={busy} palette={palette} words={words} hi={hi}
-                  onOpen={() => open(note)} onExpand={() => toggleExpand(note)} onDelete={() => deleteOne(note)} />
+                  onOpen={() => open(note, group, time)} onDelete={() => deleteOne(note)} />
               ))}
             </Animated.View>
           ))}
@@ -504,7 +528,11 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 9, rowGap: 3 },
   rowTitle: { fontFamily: fonts.playfairBold, fontSize: 17, marginTop: 3 },
   message: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 20, marginTop: 2 },
-  expand: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
+  reader: { flex: 1 },
+  readerContent: { padding: 20, paddingBottom: 28, gap: 14 },
+  readerTitle: { fontFamily: fonts.playfairBold, fontSize: 23, lineHeight: 32 },
+  readerBody: { fontFamily: fonts.inter, fontSize: 16, lineHeight: 26 },
   actionText: { fontFamily: fonts.interSemi, fontSize: 12 },
   swipeDel: { width: 80, marginLeft: 6, borderRadius: 17, gap: 5, justifyContent: 'center', alignItems: 'center' },
   empty: { flexGrow:1,minHeight: 155, padding: 18, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
