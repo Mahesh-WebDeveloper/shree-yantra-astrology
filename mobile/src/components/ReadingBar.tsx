@@ -1,42 +1,43 @@
-import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Theme, fonts } from '../theme/tokens';
+import React, { useRef, useState } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { Theme } from '../theme/tokens';
 import { ReadingScale, READING_SCALES } from '../hooks/useReadingPrefs';
-import { hSelect } from '../lib/haptics';
 
-export function ReadingBar({ scale, stepScale, theme, lang }: {
-  scale: ReadingScale;
-  stepScale: (direction: 1 | -1) => void;
-  theme: Theme;
-  lang: string;
+export function ReadingBar({ scale, chooseScale, theme, lang }: {
+  scale: ReadingScale; chooseScale: (size: ReadingScale) => void; theme: Theme; lang: string;
 }) {
-  const hi = lang === 'hi';
+  const [width, setWidth] = useState(0);
+  const origin = useRef(0);
   const index = READING_SCALES.indexOf(scale);
-  return (
-    <View style={styles.bar}>
-      <Text style={[styles.label, { color: theme.textMuted }]}>{hi ? 'अक्षरों का आकार' : 'Text size'}</Text>
-      {([-1, 1] as const).map(direction => {
-        const disabled = READING_SCALES[index + direction] === undefined;
-        const description = direction < 0
-          ? (hi ? 'अक्षर छोटे करें' : 'Decrease text size')
-          : (hi ? 'अक्षर बड़े करें' : 'Increase text size');
-        return (
-          <Pressable key={direction} disabled={disabled} accessibilityRole="button"
-            accessibilityLabel={description} accessibilityState={{ disabled }}
-            onPress={() => { hSelect(); stepScale(direction); }} style={[styles.button, {
-              borderColor: theme.cardBorder, backgroundColor: theme.cardBg,
-              opacity: disabled ? 0.4 : 1,
-            }]}>
-            <Text style={[styles.control, { color: theme.goldText }]}>{direction < 0 ? 'A−' : 'A+'}</Text>
-          </Pressable>
-        );
-      })}
+  const max = READING_SCALES.length - 1;
+  const select = (x: number) => {
+    if (width > 0) chooseScale(READING_SCALES[Math.min(max, Math.max(0, Math.round(x / width * max)))]);
+  };
+  const hi = lang === 'hi';
+  const letter = hi ? 'अ' : 'A';
+  return <View style={styles.row}>
+    <Text style={{color:theme.textSoft}}>{hi ? 'अक्षरों का आकार' : 'Text size'}</Text>
+    <Text style={{color:theme.goldText, fontSize:13}}>{letter}</Text>
+    <View style={styles.slider} accessible accessibilityRole="adjustable"
+      accessibilityLabel={hi ? 'अक्षरों का आकार' : 'Text size'}
+      accessibilityValue={{min:90,max:135,now:Math.round(scale*100),text:Math.round(scale*100)+'%'}}
+      accessibilityActions={[{name:'increment'},{name:'decrement'}]}
+      onAccessibilityAction={e => chooseScale(READING_SCALES[Math.max(0, Math.min(max, index + (e.nativeEvent.actionName === 'increment' ? 1 : -1)))])}
+      onLayout={e => setWidth(e.nativeEvent.layout.width)}
+      onStartShouldSetResponder={() => true} onResponderTerminationRequest={() => false}
+      onResponderGrant={e => {origin.current=e.nativeEvent.pageX-e.nativeEvent.locationX; select(e.nativeEvent.locationX);}}
+      onResponderMove={e => select(e.nativeEvent.pageX-origin.current)}>
+      <View pointerEvents="none" style={[styles.track,{backgroundColor:theme.cardBorder}]}>
+        <View style={[styles.fill,{backgroundColor:theme.gold2,width:width*index/max}]} />
+        <View style={[styles.thumb,{left:width*index/max-8,backgroundColor:theme.goldText}]} />
+      </View>
     </View>
-  );
+    <Text style={{color:theme.goldText,fontSize:21}}>{letter}</Text>
+  </View>;
 }
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 6 },
-  label: { fontFamily: fonts.interSemi, fontSize: 12, marginEnd: 2, flexShrink: 1 },
-  button: { minWidth: 44, minHeight: 44, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  control: { fontFamily: fonts.interSemi, fontSize: 13 },
+  row:{flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:8},
+  slider:{flex:1,height:44,justifyContent:'center'},
+  track:{height:4,borderRadius:2},fill:{height:4,borderRadius:2},
+  thumb:{position:'absolute',top:-6,height:16,width:16,borderRadius:8},
 });

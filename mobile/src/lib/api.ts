@@ -1022,6 +1022,8 @@ export const getMuhuratPick = (input: { activity: string; periods: MuhuratPeriod
 export type HoroscopePeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export interface HoroscopeArea { key: string; title: string; score: number; text: string }
 export interface HoroscopeSign {
+  syllables?: string[];
+  luckyTime?: string;
   key: string;
   name: string;
   hi?: string;

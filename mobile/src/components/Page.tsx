@@ -17,10 +17,11 @@ interface Props {
   contentStyle?: StyleProp<ViewStyle>;
   /** ref to the scroll view (e.g. to auto-scroll to a new chat answer) */
   scrollRef?: any;
+  onScroll?: () => void;
 }
 
 /** Stack-screen scaffold: nebula backdrop + TopBar + scrollable body. */
-export function Page({ title, onBack, right, onRight, children, scroll = true, contentStyle, scrollRef }: Props) {
+export function Page({ title, onBack, right, onRight, children, scroll = true, contentStyle, scrollRef, onScroll }: Props) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const padded = [styles.content, { paddingBottom: insets.bottom + 28 }, contentStyle];
@@ -40,7 +41,7 @@ export function Page({ title, onBack, right, onRight, children, scroll = true, c
       <CosmicBackground />
       <TopBar title={title} onBack={onBack} right={right} onRight={onRight} />
       {scroll ? (
-        <KeyboardAwareScroll ref={ref} contentContainerStyle={padded} showsVerticalScrollIndicator={false}>
+        <KeyboardAwareScroll ref={ref} onScroll={onScroll} scrollEventThrottle={onScroll ? 80 : undefined} contentContainerStyle={padded} showsVerticalScrollIndicator={false}>
           {children}
         </KeyboardAwareScroll>
       ) : (

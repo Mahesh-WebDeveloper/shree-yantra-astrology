@@ -3,12 +3,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fonts } from '../theme/tokens';
 
 const KEY = 'sy.rashifal.reading';
-export type ReadingScale = 0.9 | 1 | 1.15;
-export const READING_SCALES: readonly ReadingScale[] = [0.9, 1, 1.15];
+export type ReadingScale = 0.9 | 1 | 1.15 | 1.35;
+export const READING_SCALES: readonly ReadingScale[] = [0.9, 1, 1.15, 1.35];
 let savedScale: ReadingScale | undefined;
+
+const listeners = new Set<(scale: ReadingScale) => void>();
 
 export function useReadingPrefs() {
   const [scale, setScale] = useState<ReadingScale>(savedScale ?? 1);
+
+  useEffect(() => {
+    listeners.add(setScale);
+    if (savedScale !== undefined) setScale(savedScale);
+    return () => { listeners.delete(setScale); };
+  }, []);
 
   useEffect(() => {
     if (savedScale !== undefined) return;
@@ -18,22 +26,20 @@ export function useReadingPrefs() {
       const stored = JSON.parse(raw)?.scale as ReadingScale;
       if (READING_SCALES.includes(stored)) {
         savedScale = stored;
-        setScale(stored);
+        listeners.forEach(update => update(stored));
       }
     }).catch(() => {});
     return () => { current = false; };
   }, []);
 
-  const stepScale = useCallback((direction: 1 | -1) => {
-    const index = READING_SCALES.indexOf(savedScale ?? 1) + direction;
-    const next = READING_SCALES[index];
-    if (next === undefined) return;
+  const chooseScale = useCallback((next: ReadingScale) => {
+    if (next === savedScale) return;
     savedScale = next;
-    setScale(next);
+    listeners.forEach(update => update(next));
     void AsyncStorage.setItem(KEY, JSON.stringify({ scale: next })).catch(() => {});
   }, []);
 
-  return { scale, stepScale };
+  return { scale, chooseScale };
 }
 
 export const readingStyle = (scale: number, size: number, lineHeight: number) => ({

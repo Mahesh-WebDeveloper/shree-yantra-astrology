@@ -23,8 +23,8 @@ const PERIODS = new Set(['daily', 'weekly', 'monthly', 'yearly']);
 
 const pad2 = (n) => (n < 10 ? '0' : '') + n;
 const todayDmy = () => {
-  const n = new Date();
-  return `${pad2(n.getDate())}/${pad2(n.getMonth() + 1)}/${n.getFullYear()}`;
+  const n = new Date(Date.now() + 330 * 60000);
+  return `${pad2(n.getUTCDate())}/${pad2(n.getUTCMonth() + 1)}/${n.getUTCFullYear()}`;
 };
 const normPeriod = (p) => (PERIODS.has(String(p || '').toLowerCase()) ? String(p).toLowerCase() : 'daily');
 const langOf = (v) => (v === 'hi' ? 'hi' : 'en');
@@ -173,7 +173,7 @@ function buildSign(sign, panchang, period, lang) {
       score,
       headline: `${displayName} के लिए ${mi.quality === 'caution' ? 'सावधानी और संतुलन' : 'अच्छा संकेत'}`,
       summary: `${lead} चंद्र गोचर आपकी राशि से ${moonHouse || '-'}वें भाव में है, जो ${mi.hi} है। ${tithi ? `${tithi} तिथि` : 'आज का पंचांग'} और ${nak ? `${nak} नक्षत्र` : 'चंद्र स्थिति'} को ध्यान में रखकर जरूरी काम शांत मन से करें। ${elementAdvice(sign.element, lang)}${pk.outlook ? ' ' + pk.outlook : ''}`,
-      plainSummary: `${displayName} राशि के लिए — ${pk.plain}`,
+      plainSummary: mi.quality === 'caution' ? `${pk.span} किसी बात का तुरंत जवाब देने का दबाव महसूस हो सकता है। थोड़ा वक्त माँग लेना आपके लिए बेहतर रहेगा।` : career >= 72 ? `${pk.span} काम की कोई अटकी हुई बात फिर से उठाने का अच्छा मौका मिल सकता है। जिसे आपकी मंज़ूरी चाहिए, उससे खुद बात शुरू करें।` : `${pk.span} किसी अपने से खुलकर बात करने की गुंजाइश है। जिस बात पर उलझन है, उसे मन में रखने से अच्छा है पूछ लेना।`,
       areas: [
         { key: 'love', title: 'रिश्ते', score: love, text: love >= 72 ? 'बातचीत मधुर रहेगी, पुराने मतभेद हल हो सकते हैं।' : 'रिश्तों में बात संभालकर रखें और प्रतिक्रिया देने से पहले सोचें।' },
         { key: 'career', title: 'काम', score: career, text: career >= 72 ? 'काम आगे बढ़ाने और निर्णय लेने के लिए समय उपयोगी है।' : 'काम में धैर्य रखें और अधूरे कार्य पहले पूरे करें।' },
@@ -182,7 +182,7 @@ function buildSign(sign, panchang, period, lang) {
       ],
       doList: ['महत्वपूर्ण काम सुबह या शांत समय में करें', 'प्यार से बात करें', 'छोटा दान या सेवा करें', ...pk.doExtra],
       avoidList: ['जल्दबाजी में निर्णय', 'बहस और चुभने वाली बातें', 'अशुभ समय में नई शुरुआत', ...pk.avoidExtra],
-      remedy: `अपने राशि स्वामी ${sign.lord} के लिए ${pk.remedyWhen} ${mantra.text} ${mantra.count} जप करें।`,
+      remedy: `${pk.remedyWhen} शांत बैठकर “${mantra.text}” का ${mantra.count} जप कर सकते हैं।`,
       mantra,
       luckyColor: luckyColor(sign, lang),
       luckyNumber: ((SIGN_INDEX[sign.name] + moonHouse + 3) % 9) + 1,
@@ -233,11 +233,19 @@ async function publicHoroscope(input = {}) {
   const lng = input.lng != null ? Number(input.lng) : DEFAULT_PLACE.lng;
   const place = input.place || DEFAULT_PLACE.place;
   const tz = input.tz || DEFAULT_PLACE.tz;
-  const cacheKey = `horoscope|v2|${period}|${date}|${lat},${lng}|${lang}`;
+  const cacheKey = `horoscope|v4|${period}|${date}|${lat},${lng}|${lang}`;
 
   return cached(cacheKey, async () => {
     const panchang = await getPanchang({ lat, lng, place, date, tz });
-    const signs = SIGNS.map((s) => buildSign(s, panchang, period, lang));
+    if (!houseFrom(panchang.moon?.sign, 'Aries') || !houseFrom(panchang.sun?.sign, 'Aries')) {
+      throw Object.assign(new Error('Planetary positions unavailable'), {status: 503});
+    }
+    const window = require('./personalRashifal').safeWindow(panchang);
+    const signs = SIGNS.map(sign => ({
+      ...buildSign(sign, panchang, period, lang),
+      syllables: require('../utils/naamakshar').rashiSyllables(sign.name),
+      luckyTime: window ? window.start + ' – ' + window.end : null,
+    }));
     return {
       period,
       date: panchang.date,

@@ -24,8 +24,8 @@ import { naamRashi } from '../lib/naamRashi';
 import { aSign } from '../i18n/astro';
 import { getHoroscope, getPersonalizedHoroscope, getSignRashifal, SignRashifal, HoroscopePeriod, HoroscopeSign, DailyPrediction, LocationSuggestion, resolveLocation } from '../lib/api';
 import { useLang } from '../i18n/LanguageProvider';
-import { Lang } from '../i18n/strings';
 import { useReadingPrefs, readingStyle } from '../hooks/useReadingPrefs';
+import { RashifalReveal, RevealProgress, RevealChecks } from '../components/RashifalReveal';
 import { ReadingBar } from '../components/ReadingBar';
 
 const PERIODS: HoroscopePeriod[] = ['daily', 'weekly', 'monthly', 'yearly'];
@@ -170,7 +170,7 @@ const SignMedallion = React.memo(function SignMedallion({
           </View>
         )}
         <Text style={[styles.medName, { color: on ? theme.goldText : theme.textSoft }]} numberOfLines={1}>{sign.displayName}</Text>
-        <Text style={[styles.medDates, { color: theme.textMuted }]} numberOfLines={1}>{sign.dates}</Text>
+        <Text style={[styles.medDates, { color: theme.textMuted, textAlign:'center' }]}>{sign.syllables?.join(', ')}</Text>
       </Pressable>
     </Animated.View>
   );
@@ -182,6 +182,8 @@ const AreaRow = React.memo(function AreaRow({
 }: {
   area: { key: string; title: string; score: number; text: string }; theme: Theme; scale: number;
 }) {
+  const progress = React.useContext(RevealProgress);
+  const [width, setWidth] = useState(0);
   const pct = Math.max(0, Math.min(100, area.score || 0));
   return (
     <View>
@@ -189,10 +191,12 @@ const AreaRow = React.memo(function AreaRow({
         <Text style={[styles.areaTitle, { color: theme.text }]}>{area.title}</Text>
         <Text style={[styles.areaPct, { color: theme.goldText }]}>{pct}%</Text>
       </View>
-      <View style={[styles.track, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(176,115,22,0.16)' }]}>
-        <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${pct}%` }]} />
+      <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={[styles.track, { overflow:'hidden', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(176,115,22,0.16)' }]}>
+        <Animated.View style={{width: `${pct}%`,height:'100%',transform:[{translateX:progress?.interpolate({inputRange:[0,1],outputRange:[-width*pct/100,0]}) ?? 0}]}}>
+          <LinearGradient colors={theme.buttonGradient} style={[styles.fill,{width:'100%'}]} />
+        </Animated.View>
       </View>
-      <Text style={[readingStyle(scale, 12.8, 19.5), { color: theme.textSoft, marginTop: 7 }]}>{area.text}</Text>
+      <Text style={[readingStyle(scale, 16, 28), { color: theme.textSoft, marginTop: 7 }]}>{area.text}</Text>
     </View>
   );
 });
@@ -221,7 +225,7 @@ const ListColumn = React.memo(function ListColumn({
       {items.map((item) => (
         <View key={item} style={styles.listRow}>
           <View style={{ marginTop: 3.5 }}>{good ? <CheckGlyph color={color} size={12} /> : <CrossGlyph color={color} size={11} />}</View>
-          <Text style={[readingStyle(scale, 12.5, 19), { color: theme.text, flex: 1 }]}>{item}</Text>
+          <Text style={[readingStyle(scale, 16, 28), { color: theme.text, flex: 1 }]}>{item}</Text>
         </View>
       ))}
     </View>
@@ -230,23 +234,14 @@ const ListColumn = React.memo(function ListColumn({
 
 /* ── One rich rashifal section — heading + text + optional "saral" box ── */
 const RashifalSection = React.memo(function RashifalSection({
-  heading, text, saral, theme, lang, scale,
+  heading, text, theme, scale,
 }: {
-  heading?: string; text: string; saral?: string; theme: Theme; lang: Lang; scale: number;
+  heading?: string; text: string; theme: Theme; scale: number;
 }) {
   return (
     <View style={[styles.aiSection, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,253,247,0.7)' }]}>
       {!!heading && <Text style={[styles.aiSecHead, { color: theme.gold1 }]}>{heading}</Text>}
-      <Text style={[readingStyle(scale, 13.3, 21), { color: theme.text }]}>{text}</Text>
-      {!!saral && (
-        <View style={[styles.saralBox, { borderColor: theme.gold2 + '55', backgroundColor: theme.isDark ? 'rgba(233,184,80,0.07)' : 'rgba(244,195,74,0.12)' }]}>
-          <View style={styles.saralLabelRow}>
-            <MiniSpark color={theme.gold1} size={13} />
-            <Text style={[styles.saralLabel, { color: theme.gold1 }]}>{lang === 'hi' ? 'सरल भाषा में समझें' : 'In simple words'}</Text>
-          </View>
-          <Text style={[readingStyle(scale, 12.8, 20), { color: theme.textSoft }]}>{saral}</Text>
-        </View>
-      )}
+      <Text style={[readingStyle(scale, 16, 28), { color: theme.text }]}>{text}</Text>
     </View>
   );
 });
@@ -275,12 +270,13 @@ export function PredictionsScreen({ navigation }: any) {
   const { lang } = useLang();
   const hi = lang === 'hi';
   const [period, setPeriod] = useState<HoroscopePeriod>('daily');
+  const checks = useRef(new Set<() => void>()).current;
+  const checkVisible = useCallback(() => checks.forEach(check => check()), [checks]);
   const [selectedKey, setSelectedKey] = useState('aries');
   const [signs, setSigns] = useState<HoroscopeSign[]>([]);
-  const [basis, setBasis] = useState<any>(null);
-  const [sourceNote, setSourceNote] = useState('');
   const [personal, setPersonal] = useState<DailyPrediction | null>(null);
   const [profileNameSign, setProfileNameSign] = useState<ReturnType<typeof naamRashi>>(null);
+  const [familyOpen, setFamilyOpen] = useState(false);
   const [otherName, setOtherName] = useState('');
   const [otherDob, setOtherDob] = useState<Date | null>(null);
   const [otherTime, setOtherTime] = useState('06:42 AM');
@@ -299,7 +295,7 @@ export function PredictionsScreen({ navigation }: any) {
   const [aiRLoading, setAiRLoading] = useState(false);
 
   // reader prefs — the shared Aa control (persisted; applies only to reading text)
-  const { scale, stepScale } = useReadingPrefs();
+  const { scale, chooseScale } = useReadingPrefs();
   const rd = useCallback(
     (size: number, lineHeight: number) => readingStyle(scale, size, lineHeight),
     [scale]
@@ -313,8 +309,6 @@ export function PredictionsScreen({ navigation }: any) {
       .then((r) => {
         if (!on) return;
         setSigns(r.signs || []);
-        setBasis(r.basis || null);
-        setSourceNote(r.sourceNote || '');
         if (!selectedKey && r.signs && r.signs[0]) setSelectedKey(r.signs[0].key);
       })
       .catch((e) => { if (on) setErr(e?.message || 'Horoscope unavailable'); })
@@ -347,7 +341,7 @@ export function PredictionsScreen({ navigation }: any) {
     if (!signName) return;
     let on = true;
     setAiR(null); setAiRLoading(true);
-    getSignRashifal(signName, period, { moonSign: basis?.moon?.sign, sunSign: basis?.sun?.sign })
+    getSignRashifal(signName, period)
       .then((r) => { if (on) setAiR(r); })
       .catch(() => { if (on) setAiR(null); })
       .finally(() => { if (on) setAiRLoading(false); });
@@ -426,11 +420,10 @@ export function PredictionsScreen({ navigation }: any) {
   const palette = homeRashifalPalette(theme.isDark);
   const pillBg = theme.cardBg2;
   const heroLoading = loading || !selected;
-  const confidence = selected ? Math.round((selected.confidence || 0) * 100) : 0;
   const heroScore = selected ? Math.max(0, Math.min(100, selected.score || 0)) : 0;
 
   return (
-    <Page title={hi ? 'राशिफल' : 'Horoscope'} onBack={() => { hTap(); navigation.goBack(); }}>
+    <RevealChecks.Provider value={checks}><Page onScroll={checkVisible} title={hi ? 'राशिफल' : 'Horoscope'} onBack={() => { hTap(); navigation.goBack(); }}>
       {/* Header row — Daily / Weekly / Monthly / Yearly tabs + the Aa reading control */}
       <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8, alignItems: 'stretch' }}>
         {PERIODS.map((p) => {
@@ -452,7 +445,7 @@ export function PredictionsScreen({ navigation }: any) {
       </View>
 
       {/* reading controls — hamesha dikhte hai (user ki pasand: koi Aa toggle nahi) */}
-      <ReadingBar scale={scale} stepScale={stepScale} theme={theme} lang={lang} />
+      <ReadingBar scale={scale} chooseScale={chooseScale} theme={theme} lang={lang} />
 
       {/* ── sign picker — horizontal snap rail of medallions ── */}
       <Card contentStyle={{ paddingHorizontal: 0, paddingVertical: 16 }}>
@@ -513,16 +506,15 @@ export function PredictionsScreen({ navigation }: any) {
                   </View>
                 </LinearGradient>
                 <GradientText style={styles.heroName}>{selected!.displayName}</GradientText>
-                <Text style={[styles.heroKicker, { color: palette.accent }]} numberOfLines={1}>
-                  {[selected!.lord, selected!.element, selected!.dates].filter(Boolean).join(' | ')}
+                <Text style={[styles.heroKicker, { color: palette.accent, textAlign: 'center' }]}>
+                  {selected!.syllables?.join(' · ')}
                 </Text>
               </View>
 
               {!!selected!.headline && (
                 <Text style={[styles.heroHeadline, { color: theme.text, borderTopColor: palette.accent + "40" }]}>{selected!.headline}</Text>
               )}
-              <Text style={[rd(15, 24), { color: theme.text, marginTop: 12 }]}>{selected!.plainSummary}</Text>
-              {!!selected!.summary && <Text style={[rd(13.5, 21.5), { color: theme.textSoft, marginTop: 10 }]}>{selected!.summary}</Text>}
+              <Text style={[rd(16, 28), { color: theme.text, marginTop: 12 }]}>{selected!.plainSummary}</Text>
 
               {/* period score — thin gold bar (OPAQUE track — inside the rise wrapper) */}
               <View style={styles.scoreHead}>
@@ -545,24 +537,14 @@ export function PredictionsScreen({ navigation }: any) {
                   <Text style={[styles.luckLbl, { color: theme.textSoft }]}>{hi ? 'शुभ अंक' : 'Lucky Number'} </Text>
                   <Text style={[styles.luckVal, { color: theme.goldText }]}>{selected!.luckyNumber}</Text>
                 </View>
-                {confidence > 0 && (
+                {selected!.luckyTime && (
                   <View style={[styles.luckPill, { borderColor: theme.cardBorder, backgroundColor: pillBg }]}>
-                    <Text style={[styles.luckLbl, { color: theme.textSoft }]}>{hi ? 'विश्वास' : 'Confidence'} </Text>
-                    <Text style={[styles.luckVal, { color: theme.goldText }]}>{confidence}%</Text>
+                    <Text style={[styles.luckLbl, { color: theme.textSoft }]}>{hi ? 'शुभ समय · उज्जैन' : 'Time · Ujjain'} </Text>
+                    <Text style={[styles.luckVal, { color: theme.goldText }]}>{selected!.luckyTime}</Text>
                   </View>
                 )}
               </View>
 
-              {/* today's transit context — the real sky the readings are computed from */}
-              {!!basis && (
-                <View style={styles.basisStrip}>
-                  {[basis.moon?.sign, basis.sun?.sign, basis.nakshatra?.name].filter(Boolean).slice(0, 3).map((x: string) => (
-                    <View key={x} style={[styles.basisChip, { borderColor: theme.cardBorder, backgroundColor: pillBg }]}>
-                      <Text style={[styles.basisChipText, { color: theme.goldText }]}>{x}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
             </>
           )}
         </LinearGradient>
@@ -595,24 +577,14 @@ export function PredictionsScreen({ navigation }: any) {
                   <View style={{ gap: 12 }}>
                     {!!aiR!.headline && <GradientText style={styles.aiHeadline}>{aiR!.headline}</GradientText>}
                     {aiR!.sections.map((sec, i) => (
-                      <RashifalSection
-                        key={i}
+                      <RashifalReveal key={signName + period + i}><RashifalSection
                         heading={sec.heading}
                         text={sec.text}
-                        saral={sec.saral}
                         theme={theme}
-                        lang={lang}
                         scale={scale}
 
-                      />
+                      /></RashifalReveal>
                     ))}
-                    {!!(aiR!.conclusion?.text || aiR!.conclusion?.saral) && (
-                      <View style={[styles.conclusionBox, { borderColor: theme.gold2 + '66', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.1)' : 'rgba(244,195,74,0.16)' }]}>
-                        <Text style={[styles.aiSecHead, { color: theme.gold1 }]}>{hi ? 'निष्कर्ष (सारांश)' : 'Conclusion'}</Text>
-                        {!!aiR!.conclusion.text && <Text style={[rd(13.3, 21), { color: theme.text }]}>{aiR!.conclusion.text}</Text>}
-                        {!!aiR!.conclusion.saral && <Text style={[rd(12.8, 20), { color: theme.textSoft, marginTop: 8 }]}>{aiR!.conclusion.saral}</Text>}
-                      </View>
-                    )}
                   </View>
                 )}
               </Card>
@@ -622,51 +594,39 @@ export function PredictionsScreen({ navigation }: any) {
           {/* ── life areas + do/avoid ── */}
           <Deferred delay={160}>
             {!!selected!.areas?.length && (
-              <Card style={{ marginTop: 14 }}>
-                <SectionTitle label={hi ? 'जीवन क्षेत्र' : 'Life Areas'} />
+              <RashifalReveal key={selectedKey+period}><Card style={{ marginTop: 14 }}>
+                <SectionTitle label={hi ? 'जीवन अंक' : 'Life Areas'} />
                 <View style={{ gap: 14 }}>
                   {selected!.areas.map((area) => (
                     <AreaRow key={area.key} area={area} theme={theme} scale={scale} />
                   ))}
                 </View>
-              </Card>
+              </Card></RashifalReveal>
             )}
 
             {!!(selected!.doList?.length || selected!.avoidList?.length) && (
-              <Card style={{ marginTop: 14 }}>
+              <RashifalReveal key={selectedKey+period}><Card style={{ marginTop: 14 }}>
                 <SectionTitle label={hi ? 'करें और बचें' : 'Do And Avoid'} />
                 <View style={styles.doAvoidGrid}>
                   <ListColumn kind="do" title={hi ? 'करें' : 'Do'} items={selected!.doList || []} theme={theme} scale={scale} />
                   <ListColumn kind="avoid" title={hi ? 'बचें' : 'Avoid'} items={selected!.avoidList || []} theme={theme} scale={scale} />
                 </View>
-              </Card>
+              </Card></RashifalReveal>
             )}
           </Deferred>
 
           {/* ── remedy + calculation basis ── */}
           <Deferred delay={240}>
             {!!selected!.remedy && (
-              <Card style={{ marginTop: 14 }}>
-                <SectionTitle label={hi ? 'सरल उपाय' : 'Simple Remedy'} />
+              <RashifalReveal key={selectedKey+period}><Card style={{ marginTop: 14 }}>
+                <SectionTitle label={hi ? (period === 'daily' ? 'आज का उपाय' : 'आपके लिए उपाय') : 'Simple Remedy'} />
                 <View style={[styles.remedyBox, { borderColor: theme.gold2 + '55', backgroundColor: theme.isDark ? 'rgba(233,184,80,0.07)' : 'rgba(244,195,74,0.12)' }]}>
                   <View style={{ marginTop: 2 }}><CheckGlyph color={theme.green} /></View>
-                  <Text style={[rd(13, 20), { color: theme.text, flex: 1 }]}>{selected!.remedy}</Text>
+                  <Text style={[rd(16, 28), { color: theme.text, flex: 1 }]}>{selected!.remedy}</Text>
                 </View>
-              </Card>
+              </Card></RashifalReveal>
             )}
 
-            {!!selected!.basisBullets?.length && (
-              <Card style={{ marginTop: 14 }}>
-                <SectionTitle label={hi ? 'गणना आधार' : 'Calculation Basis'} />
-                {selected!.basisBullets.map((x) => (
-                  <View key={x} style={styles.basisLineRow}>
-                    <View style={[styles.basisDot, { backgroundColor: theme.gold2 }]} />
-                    <Text style={[styles.basisLine, { color: theme.textMuted, flex: 1 }]}>{x}</Text>
-                  </View>
-                ))}
-                {!!sourceNote && <Text style={[styles.sourceNote, { color: theme.textMuted }]}>{sourceNote}</Text>}
-              </Card>
-            )}
           </Deferred>
         </>
       )}
@@ -677,15 +637,17 @@ export function PredictionsScreen({ navigation }: any) {
           <Card style={{ marginTop: 14 }} contentStyle={styles.personalCard}>
             <Text style={[styles.kicker, { color: theme.gold1 }]}>{hi ? 'आपकी व्यक्तिगत कुंडली' : 'Your Personalized Horoscope'}</Text>
             <Text style={[styles.personalTitle, { color: theme.text }]}>{personal.headline || (hi ? 'आज का मार्गदर्शन' : 'Today’s guidance')}</Text>
-            <Text style={[rd(12.5, 19), { color: theme.textSoft, marginTop: 6 }]} numberOfLines={4}>{personal.overall}</Text>
+            <Text style={[rd(16, 28), { color: theme.textSoft, marginTop: 6 }]} numberOfLines={4}>{personal.overall}</Text>
             <GoldButton label={hi ? 'पूरा व्यक्तिगत राशिफल देखें' : 'Open Full Personal Reading'} compact onPress={() => { hTap(); navigation.navigate('DailyPrediction'); }} style={{ marginTop: 12 }} />
           </Card>
         )}
 
         <Card style={{ marginTop: 14 }} contentStyle={styles.familyCard}>
-          <SectionTitle label={hi ? 'परिवार / अन्य व्यक्ति' : 'Family / Other Person'} />
-          <Text style={[styles.familyTitle, { color: theme.text }]}>{hi ? 'किसी और का व्यक्तिगत राशिफल देखें' : 'Check someone else’s personalized horoscope'}</Text>
-          <Text style={[rd(12.5, 19), { color: theme.textSoft, marginTop: 6 }]}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: familyOpen }} onPress={() => setFamilyOpen(open => !open)}>
+          <Text style={[styles.familyTitle, { color: theme.text }]}>{hi ? 'किसी और का व्यक्तिगत राशिफल देखें' : 'Check someone else’s personalized horoscope'} {familyOpen ? '⌃' : '⌄'}</Text>
+          </Pressable>
+          {familyOpen && <>
+          <Text style={[rd(16, 28), { color: theme.textSoft, marginTop: 6 }]}>
             {hi
               ? 'जन्म तिथि, समय और स्थान भरें। परिणाम उसी व्यक्ति की कुंडली, ग्रह स्थिति और पंचांग से बनेगा।'
               : 'Enter birth date, time, and place. The result uses that person’s chart, planetary positions, and panchang.'}
@@ -697,7 +659,7 @@ export function PredictionsScreen({ navigation }: any) {
               label={hi ? 'नाम' : 'Name'}
               value={otherName}
               onChangeText={setOtherName}
-              placeholder={hi ? 'जैसे: Rahul Sharma' : 'Eg. Rahul Sharma'}
+              placeholder={hi ? 'जैसे राहुल शर्मा' : 'Eg. Rahul Sharma'}
               autoCapitalize="words"
             />
             <PickerField
@@ -721,7 +683,7 @@ export function PredictionsScreen({ navigation }: any) {
               value={otherPlace}
               onChangeText={setOtherPlace}
               onSelect={setOtherLocation}
-              placeholder={hi ? 'जैसे: आगोलाई, जोधपुर, राजस्थान' : 'Eg. Agolai, Jodhpur, Rajasthan'}
+              placeholder={hi ? 'जैसे आगोलाई, जोधपुर, राजस्थान' : 'Eg. Agolai, Jodhpur, Rajasthan'}
             />
           </View>
 
@@ -744,8 +706,8 @@ export function PredictionsScreen({ navigation }: any) {
             <View style={[styles.otherResult, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.08)' : 'rgba(176,115,22,0.07)' }]}>
               <Text style={[styles.kicker, { color: theme.gold1 }]}>{otherName.trim() || (hi ? 'व्यक्ति' : 'Person')}</Text>
               <Text style={[styles.personalTitle, { color: theme.text }]}>{otherResult.headline || (hi ? 'व्यक्तिगत मार्गदर्शन' : 'Personal Guidance')}</Text>
-              <Text style={[rd(12.5, 19), { color: theme.textSoft, marginTop: 6 }]}>{otherResult.overall}</Text>
-              {!!otherResult.detailedSummary && <Text style={[rd(12.5, 19), { color: theme.textSoft, marginTop: 8 }]}>{otherResult.detailedSummary}</Text>}
+              <Text style={[rd(16, 28), { color: theme.textSoft, marginTop: 6 }]}>{otherResult.overall}</Text>
+              {!!otherResult.detailedSummary && <Text style={[rd(16, 28), { color: theme.textSoft, marginTop: 8 }]}>{otherResult.detailedSummary}</Text>}
               <View style={styles.metaGrid}>
                 {[
                   otherResult.basis?.moonSign ? `${hi ? 'चंद्र' : 'Moon'}: ${otherResult.basis.moonSign}` : '',
@@ -760,11 +722,12 @@ export function PredictionsScreen({ navigation }: any) {
               {!!otherResult.advice && (
                 <View style={[styles.adviceRow, { backgroundColor: theme.isDark ? 'rgba(50,205,50,0.10)' : 'rgba(22,101,52,0.08)' }]}>
                   <View style={{ marginTop: 2 }}><CheckGlyph color={theme.green} /></View>
-                  <Text style={[rd(12.5, 19), { color: theme.text, flex: 1 }]}>{otherResult.advice}</Text>
+                  <Text style={[rd(16, 28), { color: theme.text, flex: 1 }]}>{otherResult.advice}</Text>
                 </View>
               )}
             </View>
           )}
+          </>}
         </Card>
 
         <GoldButton
@@ -781,6 +744,7 @@ export function PredictionsScreen({ navigation }: any) {
         />
       </Deferred>
 
+      <Text style={{textAlign:'center', color:theme.textMuted, marginVertical:16}}>{hi ? 'शुद्ध वैदिक पंचांग और ग्रह गोचर पर आधारित' : 'Based on Vedic Panchang and planetary transits'}</Text>
       <GoldDatePicker
         visible={showOtherDate}
         initialDate={otherDob || new Date(2000, 0, 1)}
@@ -796,7 +760,7 @@ export function PredictionsScreen({ navigation }: any) {
         onCancel={() => setShowOtherTime(false)}
         lang={lang}
       />
-    </Page>
+    </Page></RevealChecks.Provider>
   );
 }
 
@@ -863,9 +827,6 @@ const styles = StyleSheet.create({
   aiHeadline: { fontFamily: fonts.playfairBold, fontSize: 17, lineHeight: 23, marginBottom: 2 },
   aiSection: { borderWidth: 1, borderRadius: 14, padding: 13 },
   aiSecHead: { fontFamily: fonts.cinzelSemi, fontSize: 13, letterSpacing: 0.4, marginBottom: 6 },
-  saralBox: { borderWidth: 1, borderRadius: 12, padding: 11, marginTop: 11 },
-  saralLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  saralLabel: { fontFamily: fonts.interSemi, fontSize: 11.5, letterSpacing: 0.3 },
   conclusionBox: { borderWidth: 1, borderRadius: 14, padding: 14 },
 
   /* remedy + basis */

@@ -1700,37 +1700,27 @@ Return STRICT JSON: {"summary":"...","notes":[{"year":2026,"text":"..."}],${sara
 // Every section carries the main reading + a "saral" simple-language explanation with an
 // example; ends with a conclusion (निष्कर्ष). weekly > daily, monthly > weekly, yearly = deep. ──
 const SIGN_HI = { Aries: 'मेष', Taurus: 'वृषभ', Gemini: 'मिथुन', Cancer: 'कर्क', Leo: 'सिंह', Virgo: 'कन्या', Libra: 'तुला', Scorpio: 'वृश्चिक', Sagittarius: 'धनु', Capricorn: 'मकर', Aquarius: 'कुंभ', Pisces: 'मीन' };
-async function generateSignRashifal({ sign, period, lang, moonTransit, sunTransit }) {
+async function generateSignRashifal({ sign, period, lang }) {
   const L = lang === 'hi' ? 'hi' : 'en';
   const P = ['daily', 'weekly', 'monthly', 'yearly'].includes(period) ? period : 'daily';
   const now = new Date();
-  const bucket = P === 'yearly' ? `${now.getFullYear()}` : P === 'monthly' ? `${now.getFullYear()}-${pad2(now.getMonth() + 1)}` : P === 'weekly' ? isoWeekKey(now) : todayStr();
-  const key = `signrashifal|v1|${sign}|${P}|${bucket}|${L}`;
+  const bucket = new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
+  const key = `signrashifal|v3|${sign}|${P}|${bucket}|${L}`;
   return cached(key, 'sign-rashifal', async () => {
-    const meta = {
-      daily: { secs: '3', span: L === 'hi' ? 'आज' : 'today', depth: 'a focused day-ahead reading' },
-      weekly: { secs: '4', span: L === 'hi' ? 'इस सप्ताह' : 'this week', depth: 'a richer week-ahead reading, clearly more detailed than a single day' },
-      monthly: { secs: '6', span: L === 'hi' ? 'इस महीने' : 'this month', depth: 'a deep month-long reading, more detailed than a week, covered phase by phase (start / middle / end)' },
-      yearly: { secs: '8', span: L === 'hi' ? 'इस वर्ष' : 'this year', depth: 'a thorough, deeply-analysed YEAR-LONG outlook — the most detailed of all: cover every life area (self & health, career & money, love & relationships, family & home, education/growth, travel, spirituality), quarter by quarter, and the major slow-planet (Saturn/Jupiter) themes for the whole year' },
-    }[P];
-    const prompt = `You are an expert Vedic astrologer writing a ${P.toUpperCase()} RASHIFAL (horoscope) for the ${sign} (${SIGN_HI[sign] || sign}) moon sign (rashi). Produce ${meta.depth}.
-Use deep astrological reasoning grounded in this sign's classical nature + ruling planet and the CURRENT transit context: Moon currently in ${moonTransit || 'its current sign'}, Sun in ${sunTransit || 'its current sign'}. Be specific to ${sign}, honest, practical, encouraging and NON-fatalistic. Do NOT invent exact calendar dates — speak in general timeframes (early/mid/late, quarters).
-${writeIn(L)}
-VERY IMPORTANT STRUCTURE — for EVERY section give TWO things:
-- "text": the main astrology reading (specific to ${sign} for ${meta.span}).
-- "saral": the SAME point re-explained in very simple everyday ${L === 'hi' ? 'Hindi' : 'English'} with ONE small real-life example, so a person with NO astrology knowledge fully understands it.
-Return STRICT JSON only:
-{
- "headline": "a short ${meta.span} headline for ${sign}",
- "sections": [ ${meta.secs} items, each {"heading":"section title (e.g. Career & Money / करियर और धन)","text":"2-5 sentence main reading","saral":"simple explanation + a tiny real-life example"} ],
- "conclusion": {"text":"overall ${P} conclusion / निष्कर्ष (3-4 sentences drawing it all together)","saral":"the WHOLE rashifal summed up in very simple words, ending with one encouraging line"}
-}`;
+    const samples = require('./signTransit').signTransit(P, new Date(bucket + 'T12:00:00+05:30'), sign);
+    const headings = L === 'hi' ? ['करियर और धन','परिवार और रिश्ते','स्वास्थ्य और ऊर्जा'] : ['Work and money','Family and relationships','Health and energy'];
+    const prompt = `Give a traditional Moon-sign reading for ${sign} for the coming ${P} period. Evidence at sampled instants (Lahiri): ${JSON.stringify(samples)}.
+Interpret only these samples. Focus on slow planets for long periods. Do not claim precise events or dates between samples.
+Speak directly and kindly like a thoughtful family elder. Use three or four short sentences per topic, one concrete everyday example where useful. No diagnoses, certainty, scare tactics, textbook terms, house numbers, degrees, transliterations, bracket definitions or repeated summaries.
+Use ${L === 'hi' ? 'only conversational Hindi in Devanagari, no English words' : 'plain English'}. Return JSON {"headline":"brief theme","sections":[{"heading":"...","text":"..."}]} using exactly these three headings in order: ${JSON.stringify(headings)}.`;
     const out = await callAI(prompt, { json: true });
     return {
       sign, period: P, range: bucket,
       headline: asText(out.headline),
-      sections: asList(out.sections).map((s) => ({ heading: asText(s && s.heading), text: asText(s && s.text), saral: asText(s && s.saral) })).filter((s) => s.text),
-      conclusion: { text: asText(out.conclusion && out.conclusion.text), saral: asText(out.conclusion && out.conclusion.saral) },
+      sections: asList(out.sections).slice(0, headings.length).map((section, index) => ({
+        heading: headings[index], text: asText(section?.text), saral: '',
+      })).filter(section => section.text && (L !== 'hi' || !/[a-z]/i.test(section.text))),
+      conclusion: { text: '', saral: '' },
       aiAssisted: true,
     };
   });
