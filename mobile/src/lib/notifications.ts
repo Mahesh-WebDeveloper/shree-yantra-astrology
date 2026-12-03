@@ -103,8 +103,8 @@ export type DailyReminder = { on: boolean; hour: number; minute: number };
 export async function getDailyReminder(): Promise<DailyReminder> {
   try {
     const r = await AsyncStorage.getItem(DAILY_KEY);
-    return r ? JSON.parse(r) : { on: false, hour: 8, minute: 0 };
-  } catch { return { on: false, hour: 8, minute: 0 }; }
+    return r ? JSON.parse(r) : { on: false, hour: 6, minute: 0 };
+  } catch { return { on: false, hour: 6, minute: 0 }; }
 }
 
 /** Turn the daily "आज का राशिफल" reminder on/off at a chosen time (local, offline). */

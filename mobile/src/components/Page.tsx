@@ -11,6 +11,8 @@ interface Props {
   title: string;
   onBack?: () => void;
   right?: React.ReactNode;
+  rightLabel?: string;
+  surfaceColor?: string;
   onRight?: () => void;
   children: React.ReactNode;
   scroll?: boolean;
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /** Stack-screen scaffold: nebula backdrop + TopBar + scrollable body. */
-export function Page({ title, onBack, right, onRight, children, scroll = true, contentStyle, scrollRef, onScroll }: Props) {
+export function Page({ title, onBack, right, rightLabel, surfaceColor, onRight, children, scroll = true, contentStyle, scrollRef, onScroll }: Props) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const padded = [styles.content, { paddingBottom: insets.bottom + 28 }, contentStyle];
@@ -37,9 +39,9 @@ export function Page({ title, onBack, right, onRight, children, scroll = true, c
   );
 
   return (
-    <View style={[styles.fill, { backgroundColor: theme.bgDeep }]}>
-      <CosmicBackground />
-      <TopBar title={title} onBack={onBack} right={right} onRight={onRight} />
+    <View style={[styles.fill, { backgroundColor: surfaceColor ?? theme.bgDeep }]}>
+      {!surfaceColor && <CosmicBackground />}
+      <TopBar title={title} onBack={onBack} right={right} rightLabel={rightLabel} onRight={onRight} />
       {scroll ? (
         <KeyboardAwareScroll ref={ref} onScroll={onScroll} scrollEventThrottle={onScroll ? 80 : undefined} contentContainerStyle={padded} showsVerticalScrollIndicator={false}>
           {children}

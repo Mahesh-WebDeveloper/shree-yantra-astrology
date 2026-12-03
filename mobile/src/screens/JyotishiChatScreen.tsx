@@ -235,19 +235,9 @@ export function AiAstrologerScreen({ navigation, route }: any) {
   const focusRing = useAnimatedStyle(() => ({ opacity: focus.value }));
 
   return <Page title={hi ? 'ज्योतिषी से बातचीत' : 'Astrology Chat'} onBack={() => navigation.goBack()} scroll={false}
+    right={<HistoryIcon color={theme.goldText} size={20}/>} rightLabel={hi ? 'पुरानी बातचीत देखें' : 'Open chat history'}
+    onRight={() => { Keyboard.dismiss(); setHistoryOpen(true); }}
     contentStyle={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: insets.bottom, overflow: 'hidden' }}>
-      <View style={[styles.chatHeader, { borderBottomColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
-        <LinearGradient colors={theme.buttonGradient} style={[styles.avatar, { borderColor: theme.gold2 }]}><StarIcon color={theme.buttonInk} size={24} /></LinearGradient>
-        <View style={styles.headerText}>
-          <Text style={[styles.headerName, { color: theme.text }]}>{hi ? 'श्री यंत्र ज्योतिष' : 'Shree Yantra Jyotish'}</Text>
-          <Text style={[styles.headerSub, { color: theme.textSoft }]}>{t('chat.guide', 'Astrology guidance')}</Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={hi ? 'पुरानी चैट खोलें' : 'Open chat history'}
-          onPress={() => { Keyboard.dismiss(); setHistoryOpen(true); }} hitSlop={8} style={styles.historyAction}>
-          <HistoryIcon color={theme.goldText} size={20} />
-        </Pressable>
-      </View>
-
       <KeyboardAvoidingView style={styles.fill} behavior="translate-with-padding"
         enabled={isFocused && !historyOpen} keyboardVerticalOffset={insets.top + 57}>
         <ChatThread turns={visibleTurns} ready={historyLoaded} needsBirth={needsBirth} sending={sending}
@@ -424,12 +414,6 @@ const ChatMessage = memo(function ChatMessage({ turn, expanded, latest, sending,
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  chatHeader: { zIndex: 1, minHeight: 64, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1 },
-  avatar: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  headerText: { flex: 1 },
-  headerName: { fontFamily: fonts.playfairBold, fontSize: 16 },
-  headerSub: { fontFamily: fonts.inter, fontSize: 11, marginTop: 2 },
-  historyAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   messages: { paddingHorizontal: 14, paddingVertical: 16 },
   messageSeparator: { height: 14 },
   footer: { marginTop: 12 },

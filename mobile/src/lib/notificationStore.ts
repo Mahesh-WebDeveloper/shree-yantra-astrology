@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { getUnreadCount, getAuthToken } from './api';
 
 let unread = 0;
+let revision = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
@@ -17,6 +18,7 @@ const getSnapshot = () => unread;
 export function getUnread() { return unread; }
 
 export function setUnread(n: number) {
+  revision++;
   const v = Math.max(0, Math.floor(n) || 0);
   if (v === unread) return;
   unread = v;
@@ -37,9 +39,10 @@ export async function refreshUnread() {
   if (!getAuthToken()) { setUnread(0); return; }
   if (inflight) return;
   inflight = true;
+  const startedAt = revision;
   try {
     const r = await getUnreadCount();
-    setUnread(r.unreadCount || 0);
+    if (revision === startedAt) setUnread(r.unreadCount || 0);
   } catch {
     /* offline — keep last known count */
   } finally {
