@@ -1705,7 +1705,7 @@ async function generateSignRashifal({ sign, period, lang }) {
   const P = ['daily', 'weekly', 'monthly', 'yearly'].includes(period) ? period : 'daily';
   const now = new Date();
   const bucket = new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
-  const key = `signrashifal|v3|${sign}|${P}|${bucket}|${L}`;
+  const key = `signrashifal|v4|${sign}|${P}|${bucket}|${L}`;
   return cached(key, 'sign-rashifal', async () => {
     const samples = require('./signTransit').signTransit(P, new Date(bucket + 'T12:00:00+05:30'), sign);
     const headings = L === 'hi' ? ['करियर और धन','परिवार और रिश्ते','स्वास्थ्य और ऊर्जा'] : ['Work and money','Family and relationships','Health and energy'];
@@ -1714,12 +1714,27 @@ Interpret only these samples. Focus on slow planets for long periods. Do not cla
 Speak directly and kindly like a thoughtful family elder. Use three or four short sentences per topic, one concrete everyday example where useful. No diagnoses, certainty, scare tactics, textbook terms, house numbers, degrees, transliterations, bracket definitions or repeated summaries.
 Use ${L === 'hi' ? 'only conversational Hindi in Devanagari, no English words' : 'plain English'}. Return JSON {"headline":"brief theme","sections":[{"heading":"...","text":"..."}]} using exactly these three headings in order: ${JSON.stringify(headings)}.`;
     const out = await callAI(prompt, { json: true });
+    const clean = value => {
+      const text = asText(value);
+      if (L !== 'hi') return text;
+      return text.replace(/\([^()]*[a-z][^()]*\)/gi, '').split(/(?<=[।!?])\s*/u)
+        .filter(sentence => !/[a-z]|ज़रूर मिलेगा|जरूर मिलेगी|निश्चित रूप से/i.test(sentence)).join(' ').trim();
+    };
+    let fallback;
+    const sections = [];
+    for (const [index, heading] of headings.entries()) {
+      let text = clean(out.sections?.[index]?.text);
+      if (!text) {
+        fallback ??= (await require('./horoscope.service').publicHoroscope({period:P,lang:L})).signs.find(item => item.name === sign);
+        const keys = [['career','finance'], ['love'], ['health']][index];
+        text = fallback.areas.filter(area => keys.includes(area.key)).map(area => area.text).join(' ');
+      }
+      sections.push({heading, text, saral: ''});
+    }
     return {
       sign, period: P, range: bucket,
-      headline: asText(out.headline),
-      sections: asList(out.sections).slice(0, headings.length).map((section, index) => ({
-        heading: headings[index], text: asText(section?.text), saral: '',
-      })).filter(section => section.text && (L !== 'hi' || !/[a-z]/i.test(section.text))),
+      headline: clean(out.headline),
+      sections,
       conclusion: { text: '', saral: '' },
       aiAssisted: true,
     };
