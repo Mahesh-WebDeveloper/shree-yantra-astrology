@@ -1,5 +1,7 @@
 const { NAAMAKSHAR_TABLE } = require('./naamakshar');
 const { romanPrefix, lengthOk } = require('./nameMatch');
+const { NAMES } = require('../data/babyNames');
+const { hindiNameMeanings } = require('./patrikaNames');
 const { nameNumerology } = require('./numerology');
 
 const signs = 'मेष वृषभ मिथुन कर्क सिंह कन्या तुला वृश्चिक धनु मकर कुंभ मीन'.split(' ');
@@ -50,6 +52,48 @@ function combinesBoth(hi, en, query) {
     return false;
   });
 }
+const knownByHindi = new Map(NAMES.map(name => [name.hi, name.g]));
+const extraMeanings = {
+  बालम: 'युवा और बलवान', बलजीत: 'बल से विजय पाने वाला', बलराम: 'श्रीकृष्ण के बड़े भाई',
+  भगवान: 'ईश्वर', भरत: 'राम के अनुज का नाम', भास्कर: 'प्रकाश देने वाला सूर्य', भवेश: 'संसार के स्वामी',
+  भाविक: 'श्रद्धा रखने वाला', भाविन: 'होने वाला', भुव: 'आकाश', भुवन: 'संसार',
+  बोधि: 'जागृति और ज्ञान', ब्रजेश: 'ब्रज के स्वामी श्रीकृष्ण', ब्रिज: 'श्रीकृष्ण की भूमि ब्रज',
+};
+const themes = { 'प्रकाश': 'light', 'रोशनी': 'light', 'सूर्य': 'sun', 'शक्ति': 'strength', 'प्रेम': 'love', 'ज्ञान': 'knowledge', 'शांति': 'peace', 'खुशी': 'joy' };
+
+function matchingLocalNames(filters, previous, limit) {
+  const seen = new Set(previous.map(name => name.nameHi));
+  const query = String(filters.query || '').trim().toLowerCase();
+  const rows = [];
+  for (const name of NAMES) {
+    if (seen.has(name.hi) || banned.test(name.name) || !lengthOk(name.name, filters.length)) continue;
+    if (filters.gender !== 'any' && name.g !== filters.gender) continue;
+    const traditions = name.origin.split('/').map(origin => origin.trim());
+    if (filters.origin && !traditions.includes(filters.origin) && !(filters.origin === 'Hindu' && traditions.includes('Sanskrit'))) continue;
+    if (filters.mode === 'letter' && !matchesLetter(name.hi, name.name, query)) continue;
+    if (filters.mode === 'combine' && !combinesBoth(name.hi, name.name, query)) continue;
+    const hindiMeaning = hindiNameMeanings[name.hi] || extraMeanings[name.hi] || '';
+    if (filters.mode === 'meaning' && !hindiMeaning.includes(query) &&
+        ![name.meaning, ...name.themes].join(' ').toLowerCase().includes(themes[query] || query)) continue;
+    seen.add(name.hi);
+    const origin = traditions.flatMap(value => origins[value]?.[0] || []).join(' · ');
+    rows.push(mapName(name.name, name.hi, hindiMeaning, origin, name.g));
+  }
+  return rows.sort((a, b) => Number(!!b.meaningHi) - Number(!!a.meaningHi)).slice(0, limit);
+}
+
+function mapName(en, hi, meaning, origin, gender, styleTag, shubhtaNote) {
+  const syllable = hi.match(/^[अ-ह](?:़)?(?:्[क-ह]़?)*[ािीुूृेैोौ]?/u)?.[0];
+  const pada = NAAMAKSHAR_TABLE.flat().indexOf(syllable);
+  const numerology = nameNumerology(en);
+  const number = numerology.nameNumber;
+  return { name: en, nameHi: hi, meaning, meaningHi: meaning, origin, gender, styleTag,
+    rashi: pada < 0 ? null : signs[Math.floor(pada / 9)], nakshatra: pada < 0 ? null : stars[Math.floor(pada / 4)],
+    numerology: { ...numerology, number }, letterCount: en.replace(/[^a-z]/gi, '').length,
+    numerologyNote: 'अंक परंपरा में नामांक ' + number + ' को ' + qualities[number - 1] + ' से जोड़ा जाता है।',
+    shubhtaNote };
+}
+
 function validateNames(rows, filters, previous = []) {
   const seen = new Set(previous.flatMap(n => [n.nameHi, n.name.toLowerCase()]));
   const names = [];
@@ -62,18 +106,12 @@ function validateNames(rows, filters, previous = []) {
     if (!lengthOk(en, filters.length) || (filters.mode === 'letter' && !matchesLetter(hi, en, filters.query))) continue;
     if (filters.mode === 'combine' && !combinesBoth(hi, en, filters.query)) continue;
     if (origins[filters.origin] && !origins[filters.origin].some(o => row.origin_hi.includes(o))) continue;
-    const syllable = hi.match(/^[अ-ह](?:़)?(?:्[क-ह]़?)*[ा-ौ]?/u)?.[0];
-    const pada = NAAMAKSHAR_TABLE.flat().indexOf(syllable);
-    const numerology = nameNumerology(en);
-    const number = numerology.nameNumber;
-    names.push({ name: en, nameHi: hi, meaning: row.meaning_hi, meaningHi: row.meaning_hi, origin: row.origin_hi,
-      gender: filters.gender, styleTag: row.style_tag, rashi: pada < 0 ? null : signs[Math.floor(pada / 9)],
-      nakshatra: pada < 0 ? null : stars[Math.floor(pada / 4)], numerology: { ...numerology, number },
-      numerologyNote: 'अंक परंपरा में नामांक ' + number + ' को ' + qualities[number - 1] + ' से जोड़ा जाता है।',
-      shubhtaNote: row.shubhta_note, letterCount: en.replace(/[^a-z]/gi,'').length });
+    const gender = knownByHindi.get(hi) || row.gender;
+    if (!['boy', 'girl', 'unisex'].includes(gender) || (filters.gender !== 'any' && gender !== filters.gender)) continue;
+    names.push(mapName(en, hi, row.meaning_hi, row.origin_hi, gender, row.style_tag, row.shubhta_note));
     seen.add(hi); seen.add(en.toLowerCase());
     if (previous.length + names.length >= 15) break;
   }
   return names;
 }
-module.exports = { validateNames };
+module.exports = { validateNames, matchingLocalNames };

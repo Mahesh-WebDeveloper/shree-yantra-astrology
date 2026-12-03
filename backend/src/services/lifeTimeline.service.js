@@ -1,6 +1,6 @@
 // Life Timeline (Vimshottari Dasha) — age-wise periods + WHY (each lord's chart placement = proof)
 // + labh/nuksan + do/avoid + remedy. Chart = VedAstro (accurate); dasha math = utils/vimshottari.js (classical).
-const { getKundli } = require('./vedastro.service');
+const { getKundli, birthInstant } = require('./vedastro.service');
 const { computeVimshottari } = require('../utils/vimshottari');
 const ai = require('./ai.service');
 
@@ -52,8 +52,7 @@ async function getLifeTimeline(input) {
   const fraction = (moonLon % NAK_ARC) / NAK_ARC; // traversed portion of nakshatra
 
   // birth date (DD-MM-YYYY) → Date
-  const [dd, mm, yy] = String(input.dob).split('-').map(Number);
-  const birthDate = new Date(yy, (mm || 1) - 1, dd || 1);
+  const birthDate = birthInstant(input.dob, input.tob, input.tz || '+05:30');
   const now = new Date();
 
   const vim = computeVimshottari(nakIdx + 1, fraction, birthDate, now);

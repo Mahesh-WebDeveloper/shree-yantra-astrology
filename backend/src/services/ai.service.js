@@ -1,3 +1,5 @@
+const { validateNames, matchingLocalNames } = require('../utils/hindiBabyNames');
+const babyNamePrompt = require('./babyNamePrompt');
 const hindiCopyPrompt = require('./hindiCopyPrompt');
 // AI layer — VedAstro ke REAL data ko padhke rashifal / insights LIKHta hai.
 // IMPORTANT: AI khud astrology calculate NAHI karta — numbers VedAstro (Swiss Eph)
@@ -92,7 +94,7 @@ function sanitizeText(t) {
     .trim();
 }
 
-async function callGemini(prompt, { json = false, systemInstruction, temperature = 0.85, maxOutputTokens = 2600 } = {}) {
+async function callGemini(prompt, { json = false, systemInstruction, temperature = 0.85, maxOutputTokens = 2600, deadline = Infinity } = {}) {
   // MULTI-KEY: free tier quota is PER-MODEL-PER-DAY (~20/day each) and PER-KEY.
   // So we try every (key × model) pair. When a model on one key is exhausted (429),
   // the circuit breaker cools that exact (key,model) and we instantly skip to the
@@ -123,7 +125,7 @@ async function callGemini(prompt, { json = false, systemInstruction, temperature
     const res = await fetchT(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
-      systemInstruction ? 45000 : 18000
+      Math.min(systemInstruction ? 45000 : 18000, deadline - Date.now())
     );
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
@@ -139,6 +141,7 @@ async function callGemini(prompt, { json = false, systemInstruction, temperature
   let triedLive = false;
   for (let ki = 0; ki < keys.length; ki++) {
     for (const model of models) {
+      if (Date.now() >= deadline) throw Object.assign(new Error('Gemini request budget expired'), { status: 504 });
       const id = `gemini:k${ki}:${model}`;       // per-(key,model) cooldown
       if (inCooldown(id)) continue;              // circuit OPEN → skip instantly (no network)
       triedLive = true;
@@ -1585,18 +1588,21 @@ async function generateBabyNames(input = {}) {
   if (lang === 'hi') {
     const filters = { mode: words ? 'combine' : theme ? 'meaning' : startWith || letter ? 'letter' : 'origin',
       query: words || theme || startWith || letter || '', gender: normGender(gender), origin, length: lengthPref };
-    return cached('hindi-names-v1|' + JSON.stringify(filters), 'name-engine', async () => {
-      const { validateNames } = require('../utils/hindiBabyNames');
-      const names = [];
-      for (let attempt = 0; attempt < 2 && names.length < 12; attempt++) {
-        const request = { filters, exclude: names.map(n => n.nameHi),
-          lengthRule: 'Count Roman letters: short 1–4, medium 5–7, long 8+. Use established names with attested meanings only. For combine mode use an identifiable two-letter fragment starting at a consonant or vowel from each parent in the same script as the input. Fewer established names are acceptable when filters are restrictive. Describe symbolic significance without promising outcomes.' };
-        const result = await callGemini(JSON.stringify(request), { json: true, systemInstruction: require('./babyNamePrompt'),
-          temperature: 0.8, maxOutputTokens: 8192 }).catch(error => { if (!names.length) throw error; return null; });
-        names.push(...validateNames(result?.names, filters, names));
-      }
+    const limit = Math.min(15, Math.max(1, Math.floor(Number(count) || 15)));
+    return cached('hindi-names-v2|' + JSON.stringify([filters, limit]), 'name-engine', async () => {
+      const deadline = Date.now() + 18000;
+      const request = { filters, count: limit,
+        lengthRule: 'Count Roman letters: short 1–4, medium 5–7, long 8+. Use established names with attested meanings only. For combine mode use an identifiable two-letter fragment from each parent. Fewer established names are acceptable when filters are restrictive. Describe symbolic significance without promising outcomes.' };
+      const generated = await callGemini(JSON.stringify(request), {
+        json: true, systemInstruction: babyNamePrompt, temperature: 0.8, maxOutputTokens: 8192, deadline,
+      }).catch(() => null);
+      const modelNames = validateNames(generated?.names, filters).slice(0, limit);
+      const localNames = matchingLocalNames(filters, modelNames, limit - modelNames.length);
+      const names = [...modelNames, ...localNames];
       return { mode: filters.mode, gender: filters.gender, startWith: startWith || letter || null, words: words || null,
-        names, count: names.length, aiAssisted: true, source: 'ai', ...(names.length < 12 && { _fallback: true }) };
+        names, count: names.length, aiAssisted: !!modelNames.length,
+        source: modelNames.length ? (localNames.length ? 'mixed' : 'ai') : 'local',
+        ...(!modelNames.length && { _fallback: true }) };
     });
   }
   const r = await generateNames({

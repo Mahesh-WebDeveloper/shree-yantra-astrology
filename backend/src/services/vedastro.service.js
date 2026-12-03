@@ -1307,4 +1307,4 @@ async function getGochar(input) {
   return { date: dstr, ayanamsa: ayan, verification: snapshot?.verification || 'provider-only', natalMoonSign, natalAsc, sadeSati, transits };
 }
 
-module.exports = { computePanchangElements, getKundli, getDasha, getYoga, getChoghadiya, getSunTimes, getPanchang, getGochar, getLahiriTransitSnapshot, vedastroPost, vedastroHealthy, tripVedastro, clearVedastroCooldown };
+module.exports = { birthInstant, computePanchangElements, getKundli, getDasha, getYoga, getChoghadiya, getSunTimes, getPanchang, getGochar, getLahiriTransitSnapshot, vedastroPost, vedastroHealthy, tripVedastro, clearVedastroCooldown };

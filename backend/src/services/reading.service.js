@@ -1,7 +1,7 @@
 // Traditional Vedic Reading (Phala-Kathan) — classical predictions on the user's real chart.
 // Chart = VedAstro (Lahiri, accurate). Rules = utils/traditionalPhala.js (BPHS/Phaldeepika/Mansagari, web-verified).
 // AI sirf warm summary deta hai; saari predictions deterministic/authentic engine se.
-const { getKundli } = require('./vedastro.service');
+const { getKundli, birthInstant } = require('./vedastro.service');
 const { computeTraditionalPhala } = require('../utils/traditionalPhala');
 const { computeBirthPanchang } = require('../utils/birthPanchang');
 let naamaksharFor = null;
@@ -52,7 +52,11 @@ async function getReading(input) {
   const sunSignIdx = sun && sun.sign != null ? SIGN_ORDER.indexOf(sun.sign) : -1;
   const [bdd, bmm, byy] = String(input.dob).split('-').map(Number);
   const birthDate = new Date(byy, (bmm || 1) - 1, bdd || 1);
-  const birthPanchang = computeBirthPanchang(sunLon, moonLon, sunSignIdx >= 0 ? sunSignIdx : null, birthDate);
+  const today = new Date(Date.now() + 330 * 60000);
+  const beforeBirthday = today.getUTCMonth() + 1 < bmm || (today.getUTCMonth() + 1 === bmm && today.getUTCDate() < bdd);
+  const age = today.getUTCFullYear() - byy - Number(beforeBirthday);
+  if (!(age >= 0 && age < 12)) phala.predictions = phala.predictions.filter(p => p.key !== 'bal_arishta');
+  const birthPanchang = computeBirthPanchang(sunLon, moonLon, sunSignIdx >= 0 ? sunSignIdx : null, birthDate, birthInstant(input.dob, input.tob, input.tz || '+05:30'));
   const naamakshar = naamaksharFor ? naamaksharFor(nakIdx + 1, moonPada) : null;
 
   let explanation = null;
@@ -95,6 +99,11 @@ async function getNameSuggestions(input) {
   const startWith = input.scope === 'rashi' && rashiSyllables
     ? rashiSyllables(d.moonSign)
     : (nm ? [nm.syllable] : []);
+  if (input.scope === 'patrika') {
+    const { patrikaNames } = require('../utils/patrikaNames');
+    return { naamakshar: nm, moonSign: d.moonSign, syllable: nm.syllable,
+      ...patrikaNames(nm.syllable, rashiSyllables(d.moonSign), input.gender, input.candidate) };
+  }
   const result = await ai.generateNameSuggestions({
     syllable: nm ? nm.syllable : '',
     nakshatra: nm ? nm.nakshatra : '',

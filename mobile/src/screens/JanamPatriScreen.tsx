@@ -1,7 +1,8 @@
-import { WebView } from 'react-native-webview';
+import Feather from '@expo/vector-icons/Feather';
+import { PatrikaResult } from '../components/PatrikaResult';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ActivityIndicator } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Modal, Alert, Pressable, ActivityIndicator } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -106,6 +107,7 @@ export function JanamPatriScreen({ navigation }: any) {
   const [showTime, setShowTime] = useState(false);
   const [chartStyle, setChartStyle] = useState<ChartStyle>('north');
   const [busy, setBusy] = useState(false);
+  const exportLock = useRef(false);
   const [exporting, setExporting] = useState(false);
 
   const [kundli, setKundli] = useState<KundliResponse | null>(null);
@@ -128,37 +130,41 @@ export function JanamPatriScreen({ navigation }: any) {
       if (!resolved || !Number.isFinite(resolved.lat) || !Number.isFinite(resolved.lng)) throw new Error(lang === 'hi' ? 'सूची से सही जन्म स्थान चुनकर फिर प्रयास करें।' : 'Choose a matching birthplace and try again.');
       const coords = { lat: resolved.lat!, lng: resolved.lng! };
       if (resolved?.description && resolved.description !== place) setPlace(resolved.description);
-      const birth = { dob: toDDMM(dob), tob: to24h(tob), tz: '+05:30', place: finalPlace, ...coords };
+      const birth = { report:true, dob: toDDMM(dob), tob: to24h(tob), tz: '+05:30', place: finalPlace, ...coords };
       // pehle kundli (cache warm) — taaki baaki endpoints isi cached chart se chalein (rate-limit safe)
       const k = await getKundli(birth);
       if (!k?.data?.planets?.length) throw new Error(lang === 'hi' ? 'ग्रहों की गणना उपलब्ध नहीं हुई। फिर प्रयास करें।' : 'Planetary positions are unavailable. Please retry.');
-      setPerson({name:name.trim(), gender, dob:fmtDob(dob), tob, place:finalPlace, timezone:birth.tz});
+      setPerson({name:name.trim(), gender, dob:dob.toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN",{day:"numeric",month:"long",year:"numeric"}), tob:birth.tob, place:finalPlace, timezone:birth.tz});
       setKundli(k);
       const [rd, nm, tl, rm, gc, vg, tf] = await Promise.all([
         getVedicReading(birth).catch(() => null),
-        getNameSuggestions({ ...birth, gender, candidate: candidate.trim() || undefined }).catch(() => null),
+        getNameSuggestions({ ...birth, gender, scope:'patrika', candidate: candidate.trim() || undefined }).catch(() => null),
         getLifeTimeline(birth).catch(() => null),
         getRemedies(birth).catch(() => null),
         getGochar(birth).catch(() => null),
         getVargaCharts(birth).catch(() => null),
         getTransitForecast(birth).catch(() => null),
       ]);
+      if (!rd || !nm || !Array.isArray(nm.otherNames) || !vg?.data.charts.some(c=>c.code==='D9' && c.ascendantSign && c.planets.length) || !tl || !tf?.years.length || !rm || !gc) throw new Error('Incomplete report');
       setReading(rd); setNames(nm); setTimeline(tl); setRemedies(rm); setGochar(gc); setVarga(vg);
       setTransitForecast(tf);
       hSuccess();
       setPreview(true);
     } catch (e: any) {
-      hError(); dialog(lang === 'hi' ? 'त्रुटि' : 'Error', e?.message || (lang === 'hi' ? 'फिर प्रयास करें।' : 'Please try again.'));
+      hError(); dialog(lang === 'hi' ? 'त्रुटि' : 'Error', lang === 'hi' ? 'जन्म स्थान और समय जाँचें और कुछ देर बाद फिर प्रयास करें।' : 'Check the birthplace and time, then try again.');
     } finally { setBusy(false); }
   };
 
-  const html = useMemo(() => person && kundli ? buildJanamPatriHtml({
+  const report = useMemo(() => person && kundli ? ({
     person: {...person, lang, chartStyle}, kundli, reading, names, timeline, remedies, gochar, varga, transitForecast,
-  }) : '', [person, lang, chartStyle, kundli, reading, names, timeline, remedies, gochar, varga, transitForecast]);
+  }) : null, [person, lang, chartStyle, kundli, reading, names, timeline, remedies, gochar, varga, transitForecast]);
   const exportPdf = async () => {
-    if (exporting || !html || !person) return;
+    if (exportLock.current || !report || !person) return;
+    exportLock.current = true;
     setExporting(true);
     try {
+      if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing unavailable");
+      const html = buildJanamPatriHtml(report);
       const { uri } = await Print.printToFileAsync({
         html,
         width: 595,
@@ -166,10 +172,11 @@ export function JanamPatriScreen({ navigation }: any) {
         margins: { top: 36, right: 32, bottom: 40, left: 32 },
         textZoom: 100,
       });
-      if (await Sharing.isAvailableAsync()) {
+      {
         const temporaryPdf = new File(uri);
+        if (!temporaryPdf.exists || !temporaryPdf.size) throw new Error("Empty report");
         const exportFolder = new Directory(Paths.cache, 'janam-patri', temporaryPdf.name.replace(/\.pdf$/i, ''));
-        exportFolder.create({ intermediates: true });
+        exportFolder.create({ intermediates: true, idempotent:true });
         const safeName = Array.from(person.name.trim().normalize('NFC'))
           .slice(0, 48).join('').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
         const filename = ['Shree-Yantra', 'Janam-Patri-Naamkaran', safeName].filter(Boolean).join('-');
@@ -178,8 +185,12 @@ export function JanamPatriScreen({ navigation }: any) {
         await Sharing.shareAsync(namedPdf.uri, { mimeType: 'application/pdf', dialogTitle: 'Janam Patri', UTI: 'com.adobe.pdf' });
       }
     } catch (e: any) {
-      hError(); dialog('PDF', e?.message || 'PDF export failed');
-    } finally { setExporting(false); }
+      console.warn('Patrika export failed', e?.name);
+      hError();
+      Alert.alert(lang==='hi'?'जन्म पत्रिका':'Birth report',lang==='hi'?'रिपोर्ट तैयार करने में अस्थायी समस्या आई है। कृपया कुछ सेकंड बाद पुनः प्रयास करें।':'The report could not be prepared. Please try again.',[
+        {text:lang==='hi'?'बंद करें':'Close',style:'cancel'}, {text:lang==='hi'?'पुनः प्रयास करें':'Retry',onPress:()=>void exportPdf()}
+      ]);
+    } finally { exportLock.current = false; setExporting(false); }
   };
 
   return (
@@ -204,7 +215,7 @@ export function JanamPatriScreen({ navigation }: any) {
               })}
             </View>
           </View>
-          <PickerRow icon={<CalendarIcon color={theme.gold2} size={19} />} label={lang === 'hi' ? 'जन्म तिथि' : 'DATE OF BIRTH'} value={dob ? fmtDob(dob) : ''} onPress={() => { hTap(); setShowDate(true); }} theme={theme} />
+          <PickerRow icon={<CalendarIcon color={theme.gold2} size={19} />} label={lang === 'hi' ? 'जन्म तिथि' : 'DATE OF BIRTH'} value={dob ? (lang==='hi' ? dob.toLocaleDateString('hi-IN',{day:'numeric',month:'long',year:'numeric'}) : fmtDob(dob)) : ''} onPress={() => { hTap(); setShowDate(true); }} theme={theme} />
           <PickerRow icon={<ClockIcon color={theme.gold2} size={19} />} label={lang === 'hi' ? 'जन्म समय' : 'TIME OF BIRTH'} value={tob} onPress={() => { hTap(); setShowTime(true); }} theme={theme} />
           <BirthPlaceField label={lang === 'hi' ? 'जन्म स्थान' : 'Place of Birth'} value={place} onChangeText={setPlace} onSelect={setBirthLocation} placeholder={lang === 'hi' ? 'जैसे: आगोलाई, जोधपुर, राजस्थान' : 'Eg. Agolai, Jodhpur, Rajasthan'} />
           <TextField icon={<UserLine color={theme.gold2} size={19} />} label={lang === 'hi' ? 'कोई नाम सोचा है? (जाँचें)' : 'A name in mind? (check)'} value={candidate} onChangeText={setCandidate} placeholder={lang === 'hi' ? 'वैकल्पिक' : 'optional'} autoCapitalize="words" />
@@ -216,7 +227,7 @@ export function JanamPatriScreen({ navigation }: any) {
         </View>
         <Text style={[styles.trust, { color: theme.textMuted, marginTop: 10 }]}>
           {lang === 'hi'
-            ? 'ग्रह, दशा और गोचर की गणना वास्तविक ग्रह-स्थितियों (Lahiri अयनांश) से; व्याख्या सरल भाषा में दी जाती है।'
+            ? 'यह जन्म पत्रिका लाहिड़ी अयनांश एवं शुद्ध खगोलीय पंचांग गणना पर आधारित है।'
             : 'Planet, dasha and transit calculations use real planetary positions (Lahiri ayanamsa); explanations are written in plain language.'}
         </Text>
         {busy && <ActivityIndicator color={theme.gold1} style={{ marginTop: 14 }} />}
@@ -224,14 +235,14 @@ export function JanamPatriScreen({ navigation }: any) {
 
       <GoldDatePicker visible={showDate} initialDate={dob || new Date()} maximumDate={new Date()} onConfirm={(d) => { setDob(d); setShowDate(false); hSelect(); }} onCancel={() => setShowDate(false)} lang={lang} />
       <GoldTimePicker visible={showTime} value={tob || '08:00'} onConfirm={(tm) => { setTob(tm); setShowTime(false); hSelect(); }} onCancel={() => setShowTime(false)} lang={lang} />
-      <Modal visible={preview} animationType="slide" onRequestClose={()=>setPreview(false)}>
+      <Modal visible={preview} animationType="slide" onRequestClose={()=>{if (!exportLock.current) setPreview(false);}}>
         <SafeAreaView style={{flex:1,backgroundColor:theme.bgDeep}}>
-          <View style={{flexDirection:'row',justifyContent:'space-between',padding:12}}>
-            <GoldButton compact variant="ghost" label={lang==='hi'?'वापस':'Back'} onPress={()=>setPreview(false)} />
-            <GoldButton compact label={lang==='hi'?'PDF साझा करें':'Share PDF'} onPress={exportPdf} />
+          <GoldButton compact variant="ghost" label={lang==='hi'?'वापस':'Back'} onPress={()=>{if (!exportLock.current) setPreview(false);}} />
+          {preview && report && <PatrikaResult data={report} />}
+          <View style={{padding:10,backgroundColor:'#16120E'}}>
+            {exporting ? <View accessibilityLiveRegion="polite" style={{alignItems:'center',gap:6}}><ActivityIndicator color="#F3C860"/><Text style={{color:'#F3C860'}}>{lang==='hi'?'आपकी वैदिक जन्म पत्रिका तैयार हो रही है…':'Preparing your report…'}</Text></View> :
+              <GoldButton label={lang==='hi'?'वैदिक पत्रिका PDF साझा करें':'Share Vedic report PDF'} icon={<Feather name="share-2" size={18} color="#32220D"/>} onPress={exportPdf} />}
           </View>
-          {preview && <WebView originWhitelist={['*']} source={{html}} javaScriptEnabled={false} allowFileAccess={false}
-            onShouldStartLoadWithRequest={req=>req.url==='about:blank' || req.url.startsWith('data:text/html')} />}
         </SafeAreaView>
       </Modal>
     </Page>

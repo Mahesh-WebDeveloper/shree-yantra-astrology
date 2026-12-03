@@ -602,7 +602,7 @@ export interface PanchangResponse {
   ritu?: { en: string; hi: string } | null;
   ayana?: { en: string; hi: string } | null;
   samvat?: { vikram: number; shaka: number } | null;
-  samvatsara?: string;
+  samvatsara?: string; samvatsaraHi?: string;
   bhadra?: boolean;
   panchak?: {
     active: boolean;
@@ -1378,7 +1378,7 @@ export interface BirthPanchang {
   karana: { name: string; hi?: string };
   masa?: { amanta: BiText; purnimanta: BiText } | null;
   samvat?: { vikram: number; shaka: number };
-  samvatsara?: string;
+  samvatsara?: string; samvatsaraHi?: string;
 }
 export interface Naamakshar { syllable: string; nakshatra: string; pada: number; note: BiText }
 export interface VedicReadingResponse {
@@ -1558,6 +1558,7 @@ export const askNameQuestion = (input: { question: string; names?: (string | Nam
   post<NameAskResponse>('/api/name-ask', { ...input, lang: apiLang });
 
 export interface NameSuggestionsResponse extends NameEngineResponse {
+  otherNames?: NameItem[]; proposedName?: string; verdict?: "exact" | "related" | "different" | "unknown";
   naamakshar?: Naamakshar | null;
   moonSign?: string | null;
   syllable: string;
@@ -1568,7 +1569,7 @@ export interface NameSuggestionsResponse extends NameEngineResponse {
   scope?: 'pada' | 'rashi' | string;
 }
 export const getNameSuggestions = (
-  input: KundliInput & { gender?: string; candidate?: string; scope?: 'pada' | 'rashi'; origin?: string; theme?: string; lengthPref?: string },
+  input: KundliInput & { gender?: string; candidate?: string; scope?: 'pada' | 'rashi' | 'patrika'; origin?: string; theme?: string; lengthPref?: string },
 ) => post<NameSuggestionsResponse>('/api/name-suggestions', { ...input, lang: apiLang });
 
 // backward-compat aliases for the old explorer shape

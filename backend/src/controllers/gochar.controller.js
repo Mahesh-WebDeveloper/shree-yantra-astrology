@@ -9,6 +9,7 @@ exports.createGochar = asyncHandler(async (req, res) => {
     return res.status(400).json({ error: 'Chahiye: dob (DD-MM-YYYY), tob (HH:MM), tz (+05:30), aur (place YA lat+lng)' });
   }
   const result = await getGochar({ lat, lng, dob, tob, tz, place });
+  if (req.body.report === true) return res.json(result);
   let explanation = null;
   try {
     explanation = await ai.generateGocharExplanation({

@@ -1,3 +1,4 @@
+const { navamsaSign } = require('../utils/localEphemeris');
 const { getKundli } = require('./vedastro.service');
 
 const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
@@ -27,6 +28,7 @@ const mod12 = (n) => ((n % 12) + 12) % 12;
 const signName = (i) => SIGNS[mod12(i)];
 const signIndex = (sign) => SIGN_IDX[sign] == null ? null : SIGN_IDX[sign];
 const numberOf = (value) => {
+  if (value == null || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 };
@@ -57,7 +59,10 @@ function d30Sign(idx, deg) {
 
 function divisionalSign(code, planet) {
   if (code === 'D1' || code === 'MOON') return planet.sign || null;
-  if (code === 'D9' && planet.navamsaSign) return planet.navamsaSign;
+  if (code === 'D9') {
+    const longitude = numberOf(planet.nirayanaLongitude);
+    return longitude === null ? planet.navamsaSign || null : navamsaSign(longitude);
+  }
 
   const idx = signIndex(planet.sign);
   const deg = degreeInSign(planet.nirayanaLongitude);
@@ -71,7 +76,6 @@ function divisionalSign(code, planet) {
     case 'D3': return signName(idx + [0, 4, 8][partIndex(deg, 3)]);
     case 'D4': return signName(idx + [0, 3, 6, 9][partIndex(deg, 4)]);
     case 'D7': return signName((isOddSign(idx) ? idx : idx + 6) + partIndex(deg, 7));
-    case 'D9': return signName(idx + (signMode(idx) === 0 ? 0 : signMode(idx) === 1 ? 8 : 4) + partIndex(deg, 9));
     case 'D10': return signName((isOddSign(idx) ? idx : idx + 8) + partIndex(deg, 10));
     case 'D12': return signName(idx + partIndex(deg, 12));
     case 'D16': return signName((signMode(idx) === 0 ? 0 : signMode(idx) === 1 ? 4 : 8) + partIndex(deg, 16));
@@ -115,14 +119,17 @@ function divisionalAscendant(code, data) {
 
 function chartFor(meta, kundli) {
   const data = kundli.data || {};
-  const planets = toChartPlanets(meta.code, data.planets || []);
+  const placements = toChartPlanets(meta.code, data.planets || []);
   const ascendantSign = divisionalAscendant(meta.code, data);
+  const planets = placements.map(p => ({
+    ...p, house: ascendantSign ? 'House' + ((signIndex(p.sign) - signIndex(ascendantSign) + 12) % 12 + 1) : null,
+  }));
   return {
     ...meta,
     ascendantSign,
     planets,
     calculation: meta.code === 'D9'
-      ? 'Navamsha signs use direct chart data when available; otherwise calculated from sidereal longitude.'
+      ? 'Navamsha signs and houses are derived from the sidereal longitudes of this birth chart.'
       : 'Calculated from sidereal planetary longitude and user birth details.',
   };
 }

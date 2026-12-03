@@ -301,7 +301,7 @@ function computeTraditionalPhala(chart) {
     pair('Manushya gana gives a balanced, practical and goal-oriented temperament — a healthy mix of ideals and worldly ambition.',
       'मनुष्य गण संतुलित, व्यावहारिक और लक्ष्य-केंद्रित स्वभाव देता है — आदर्श और सांसारिक महत्वाकांक्षा का अच्छा मेल।'),
     pair('Rakshasa gana gives a determined, intense temperament with strong intuition and willpower (not "evil") — decisive and fearless under pressure.',
-      'राक्षस गण दृढ़, गहन स्वभाव देता है, प्रबल अंतर्ज्ञान और इच्छाशक्ति के साथ (यह "बुरा" नहीं है) — दबाव में निर्णायक और निर्भीक।'),
+      'राक्षस गण को परंपरा में दृढ़ इच्छाशक्ति से जोड़ते हैं। जब मन किसी बात पर टिक जाए, तो कठिन घड़ी में भी अपने निर्णय पर बने रहना आपकी शक्ति हो सकती है।'),
   ];
   predictions.push({
     key: 'gana_nature',
@@ -332,7 +332,7 @@ function computeTraditionalPhala(chart) {
     title: pair(`Nadi — ${NADI_EN[nadiCode]}`, `नाड़ी — ${NADI_HI[nadiCode]}`),
     text: pair(
       `${NADI_EN[nadiCode]} nadi (${NADI_DOSHA[nadiCode]} constitution). Keep your ${NADI_DOSHA[nadiCode]} balanced through suitable diet, routine and rest for steady health.`,
-      `${NADI_HI[nadiCode]} नाड़ी (${NADI_DOSHA[nadiCode]} प्रकृति)। उपयुक्त आहार, दिनचर्या और विश्राम से अपने ${NADI_DOSHA[nadiCode]} को संतुलित रखें — स्वास्थ्य स्थिर रहेगा।`,
+      `${NADI_HI[nadiCode]} नाड़ी को परंपरा में ${["वात","पित्त","कफ"][nadiCode]} प्रकृति से जोड़ा जाता है। नाड़ी का विचार मुख्यतः कुंडली मिलान में किया जाता है।`,
     ),
     source: 'classical',
     strength: 'neutral',
@@ -498,7 +498,7 @@ function computeTraditionalPhala(chart) {
       title: pair('Bal-Arishta (infant care)', 'बाल-अरिष्ट (शिशु-देखभाल)'),
       text: pair(
         `Classical texts advise extra care in early childhood here (${balReasons.join(', ')}). Practically: do not leave the child alone near water or in lonely/twilight spots, keep up health check-ups, and treat this as a reminder for attentive care — not a fixed prophecy.`,
-        `यहाँ शास्त्र प्रारंभिक बाल्यावस्था में अतिरिक्त देखभाल की सलाह देते हैं (${balReasons.join(', ')})। व्यवहार में: बच्चे को जल के निकट या एकांत/संध्या-स्थानों में अकेला न छोड़ें, स्वास्थ्य-जाँच नियमित रखें, और इसे सतर्क देखभाल का स्मरण मानें — कोई निश्चित भविष्यवाणी नहीं।`),
+        `बचपन में परिवार का स्नेह और साथ सबसे बड़ा सहारा है। पानी के पास खेलते समय किसी बड़े का साथ रखें।`),
       source: 'classical',
       strength: 'caution',
     });

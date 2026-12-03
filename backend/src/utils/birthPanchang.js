@@ -8,16 +8,11 @@ const YOGA = ['Vishkambha', 'Priti', 'Ayushman', 'Saubhagya', 'Shobhana', 'Atiga
 const YOGA_HI = ['विष्कम्भ', 'प्रीति', 'आयुष्मान', 'सौभाग्य', 'शोभन', 'अतिगण्ड', 'सुकर्मा', 'धृति', 'शूल', 'गण्ड', 'वृद्धि', 'ध्रुव', 'व्याघात', 'हर्षण', 'वज्र', 'सिद्धि', 'व्यतीपात', 'वरीयान', 'परिघ', 'शिव', 'सिद्ध', 'साध्य', 'शुभ', 'शुक्ल', 'ब्रह्म', 'इन्द्र', 'वैधृति'];
 const KARANA_MOV = ['Bava', 'Balava', 'Kaulava', 'Taitila', 'Gara', 'Vanija', 'Vishti'];
 const KARANA_HI = { Bava: 'बव', Balava: 'बालव', Kaulava: 'कौलव', Taitila: 'तैतिल', Gara: 'गर', Vanija: 'वणिज', Vishti: 'विष्टि (भद्रा)', Kimstughna: 'किंस्तुघ्न', Shakuni: 'शकुनि', Chatushpada: 'चतुष्पाद', Naga: 'नाग' };
-const MASA = [
-  { en: 'Chaitra', hi: 'चैत्र' }, { en: 'Vaishakha', hi: 'वैशाख' }, { en: 'Jyeshtha', hi: 'ज्येष्ठ' }, { en: 'Ashadha', hi: 'आषाढ़' },
-  { en: 'Shravana', hi: 'श्रावण' }, { en: 'Bhadrapada', hi: 'भाद्रपद' }, { en: 'Ashwina', hi: 'आश्विन' }, { en: 'Kartika', hi: 'कार्तिक' },
-  { en: 'Margashirsha', hi: 'मार्गशीर्ष' }, { en: 'Pausha', hi: 'पौष' }, { en: 'Magha', hi: 'माघ' }, { en: 'Phalguna', hi: 'फाल्गुन' },
-];
 const SAMVATSARA = ['Prabhava', 'Vibhava', 'Shukla', 'Pramoda', 'Prajapati', 'Angirasa', 'Shrimukha', 'Bhava', 'Yuva', 'Dhata', 'Ishvara', 'Bahudhanya', 'Pramathi', 'Vikrama', 'Vrisha', 'Chitrabhanu', 'Svabhanu', 'Tarana', 'Parthiva', 'Vyaya', 'Sarvajit', 'Sarvadhari', 'Virodhi', 'Vikriti', 'Khara', 'Nandana', 'Vijaya', 'Jaya', 'Manmatha', 'Durmukhi', 'Hevilambi', 'Vilambi', 'Vikari', 'Sharvari', 'Plava', 'Shubhakrit', 'Shobhakrit', 'Krodhi', 'Vishvavasu', 'Parabhava', 'Plavanga', 'Kilaka', 'Saumya', 'Sadharana', 'Virodhikrit', 'Paridhavi', 'Pramadi', 'Ananda', 'Rakshasa', 'Nala', 'Pingala', 'Kalayukti', 'Siddharthi', 'Raudra', 'Durmati', 'Dundubhi', 'Rudhirodgari', 'Raktakshi', 'Krodhana', 'Akshaya'];
 const norm = (x) => ((x % 360) + 360) % 360;
 
 // sunLon, moonLon: sidereal degrees at birth; sunSignIdx: 0-11 (Aries=0); birthDate: Date
-function computeBirthPanchang(sunLon, moonLon, sunSignIdx, birthDate) {
+function computeBirthPanchang(sunLon, moonLon, sunSignIdx, birthDate, instant = birthDate) {
   if (sunLon == null || moonLon == null) return null;
   const nak = 360 / 27;
   const diff = norm(moonLon - sunLon);
@@ -40,21 +35,20 @@ function computeBirthPanchang(sunLon, moonLon, sunSignIdx, birthDate) {
   else kName = KARANA_MOV[(kIdx - 1) % 7];
 
   const gy = birthDate.getFullYear(); const gm = birthDate.getMonth();
-  const samvat = { vikram: gy + (gm >= 3 ? 57 : 56), shaka: gy - (gm >= 3 ? 78 : 79) };
+  const { masaFor } = require('../services/observance.service');
+  const masa = masaFor(instant, paksha);
+  // Chaitradi lunar reckoning. Near the Gregorian year boundary use
+  // the actual lunation, including an intercalary Chaitra.
+  const afterNewYear = gm > 3 || (gm >= 2 && /^(Chaitra|Vaishakha)/i.test(masa?.amanta?.en || ''));
+  const samvat = { vikram: gy + (afterNewYear ? 57 : 56), shaka: gy - (afterNewYear ? 78 : 79) };
   const samvatsara = SAMVATSARA[(((samvat.shaka + 11) % 60) + 60) % 60];
-  const isKrishna = paksha === 'Krishna';
-  // Amanta = Sun's sidereal sign; Purnimanta = same in Shukla, one ahead in Krishna paksha.
-  const masa = sunSignIdx == null ? null : {
-    amanta: MASA[sunSignIdx],
-    purnimanta: MASA[(sunSignIdx + (isKrishna ? 1 : 0)) % 12],
-  };
-
   return {
     tithi: { num: tithiNum, name: tName, hi: tHi, paksha, pakshaHi },
     nakshatra: { num: nakIdx + 1, name: NAKSHATRA[nakIdx], hi: NAK_HI[nakIdx], pada },
     yoga: { num: yogaIdx + 1, name: YOGA[yogaIdx], hi: YOGA_HI[yogaIdx] },
     karana: { name: kName, hi: KARANA_HI[kName] || kName },
     masa, samvat, samvatsara,
+    samvatsaraHi: 'प्रभव विभव शुक्ल प्रमोद प्रजापति अंगिरस श्रीमुख भाव युवा धाता ईश्वर बहुधान्य प्रमाथी विक्रम वृष चित्रभानु स्वभानु तारण पार्थिव व्यय सर्वजित सर्वधारी विरोधी विकृति खर नन्दन विजय जय मन्मथ दुर्मुख हेविलम्बी विलम्बी विकारी शार्वरी प्लव शुभकृत शोभकृत क्रोधी विश्वावसु पराभव प्लवंग कीलक सौम्य साधारण विरोधिकृत परिधावी प्रमादी आनन्द राक्षस नल पिंगल कालयुक्त सिद्धार्थी रौद्र दुर्मति दुन्दुभि रुधिरोद्गारी रक्ताक्षी क्रोधन अक्षय'.split(' ')[SAMVATSARA.indexOf(samvatsara)],
   };
 }
 

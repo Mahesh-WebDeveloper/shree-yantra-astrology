@@ -7,5 +7,5 @@ exports.createTransitForecast = asyncHandler(async (req, res) => {
   if (!dob || !tob || !tz || (place == null && (lat == null || lng == null))) {
     return res.status(400).json({ error: 'Chahiye: dob, tob, tz, aur (place YA lat+lng)' });
   }
-  res.json(await getTransitForecast({ lat, lng, dob, tob, tz, place, fromYear, toYear, lang }));
+  res.json(await getTransitForecast({ lat, lng, dob, tob, tz, place, fromYear, toYear, lang, skipAi: req.body.report === true }));
 });
