@@ -76,6 +76,7 @@ async function saveMessage(thread, user, senderRole, input) {
   let message = await messages().findOne({ _id });
   if (!message) {
     const record = {
+      ...(senderRole === 'user' ? { adminUnread: true } : {}),
       _id, thread: String(thread._id), sender: String(user._id), senderRole,
       requestId: input.requestId, body: input.body, createdAt: now, updatedAt: now,
       ...(input.file ? { attachment: await storeAttachment(input.file, _id, input.attachmentName) } : {}),
@@ -135,6 +136,22 @@ router.post('/support/messages', requireAuth, sendLimit, supportUpload, asyncHan
   notifySupportMessage(req.app.get('supportRealtime'), thread, 'user');
 }));
 
+router.get('/admin/support/unread', adminOnly, asyncHandler(async (_req, res) => {
+  res.json({ count: await messages().countDocuments({ adminUnread: true }) });
+}));
+
+router.post('/admin/support/threads/:id/read', adminOnly, asyncHandler(async (req, res) => {
+  const thread = objectId(req.params.id);
+  const last = await messages().findOne({ thread: reference(thread), _id: objectId(req.body.through) });
+  if (!thread || !last) return res.sendStatus(404);
+  const result = await messages().updateMany({
+    thread: reference(thread), adminUnread: true,
+    $or: [{ createdAt: { $lt: last.createdAt } }, { createdAt: last.createdAt, _id: { $lte: last._id } }],
+  }, { $unset: { adminUnread: '' } });
+  if (result.modifiedCount) req.app.get('supportRealtime')?.to('support:admins').emit('support:read');
+  res.sendStatus(204);
+}));
+
 router.get('/admin/support/threads', adminOnly, asyncHandler(async (req, res) => {
   const page = Math.max(1, Math.min(1000, Number.parseInt(req.query.page, 10) || 1));
   const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
@@ -147,7 +164,13 @@ router.get('/admin/support/threads', adminOnly, asyncHandler(async (req, res) =>
     filter,
     { projection: { user: 1, userName: 1, userEmail: 1, userPhone: 1, lastMessageAt: 1, lastMessagePreview: 1, lastSenderRole: 1 } }
   ).sort({ lastMessageAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize + 1).toArray();
-  res.json({ threads: rows.slice(0, pageSize), hasMore: rows.length > pageSize });
+  const visible = rows.slice(0, pageSize);
+  const counts = await messages().aggregate([
+    { $match: { adminUnread: true, thread: { $in: visible.flatMap(row => [row._id, String(row._id)]) } } },
+    { $group: { _id: { $toString: '$thread' }, count: { $sum: 1 } } },
+  ]).toArray();
+  const byThread = new Map(counts.map(row => [row._id, row.count]));
+  res.json({ threads: visible.map(row => ({ ...row, unread: byThread.get(String(row._id)) || 0 })), hasMore: rows.length > pageSize });
 }));
 
 router.get('/admin/support/threads/:id', adminOnly, asyncHandler(async (req, res) => {

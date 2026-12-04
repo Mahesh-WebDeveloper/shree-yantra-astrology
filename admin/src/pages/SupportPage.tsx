@@ -9,7 +9,10 @@ import { EmptyState, ErrorState, LoadingPanel } from '@/components/DataState'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+import { SupportCount } from '@/layouts/AdminLayout'
+
 type Thread = {
+  unread?: number
   user: string
   _id: string
   userName?: string
@@ -99,7 +102,7 @@ export default function SupportPage() {
     <div className="space-y-5">
       <header className="flex items-center gap-3">
         <div className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><MessageCircle className="size-5" /></div>
-        <h1 className="text-2xl font-semibold tracking-tight">Support Inbox</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Support Inbox</h1><SupportCount />
       </header>
       <div className="grid min-h-[min(72vh,620px)] gap-4 lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
         <section aria-label="Conversations" className={cn('flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card', selected && 'hidden lg:flex')}>
@@ -119,11 +122,12 @@ export default function SupportPage() {
                   {inbox.data.threads.map(thread => (
                     <li key={thread._id}>
                       <button type="button" onClick={() => setSelected(thread)} aria-pressed={selected?._id === thread._id}
-                        className={cn('flex w-full items-start gap-3 px-4 py-3.5 text-left hover:bg-muted/50', selected?._id === thread._id && 'bg-primary/10')}>
+                        className={cn('flex w-full items-start gap-3 px-4 py-3.5 text-left hover:bg-muted/50', !!thread.unread && 'border-l-4 border-primary bg-primary/10', selected?._id === thread._id && 'bg-primary/10')}>
                         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{(thread.userName || 'U').charAt(0).toUpperCase()}</span>
                         <span className="min-w-0 flex-1 space-y-1">
                         <span className="flex items-start justify-between gap-3">
                           <span className="min-w-0 truncate text-sm font-semibold">{thread.userName || thread.userPhone || thread.userEmail || 'App user'}</span>
+                          {!!thread.unread && <span className="rounded-full bg-primary px-2 text-xs font-bold text-primary-foreground">{thread.unread}</span>}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {thread.lastSenderRole === 'admin' && 'Support: '}{thread.lastMessagePreview || 'Attachment'}
@@ -156,6 +160,22 @@ function Conversation({ thread, onBack, typing, onType }: { typing: boolean; onT
   const client = useQueryClient()
   const threadKey = ['support-thread', thread._id]
   const query = useQuery({ queryKey: threadKey, queryFn: () => readMessages(thread._id), refetchInterval: 10_000 })
+  const through = query.data?.messages[0]?.id
+  const acknowledged = useRef('')
+  useEffect(() => {
+    if (!through) return
+    const acknowledge = () => {
+      if (document.hidden || acknowledged.current === through) return
+      void apiClient.post(`/admin/support/threads/${thread._id}/read`, { through }).then(() => {
+        acknowledged.current = through
+        void client.invalidateQueries({ queryKey: inboxKey })
+        void client.invalidateQueries({ queryKey: ['support-unread'] })
+      }).catch(() => {})
+    }
+    acknowledge()
+    document.addEventListener('visibilitychange', acknowledge)
+    return () => document.removeEventListener('visibilitychange', acknowledge)
+  }, [through, thread._id, query.dataUpdatedAt, client])
   const [older, setOlder] = useState<Message[]>([])
   const [olderCursor, setOlderCursor] = useState<string | null | undefined>()
   const [loadingOlder, setLoadingOlder] = useState(false)

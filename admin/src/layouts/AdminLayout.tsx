@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { io } from 'socket.io-client'
 import { apiClient, getStoredToken } from '@/api/client'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -84,6 +85,14 @@ function SidebarBrand({ collapsed }: { collapsed: boolean }) {
   )
 }
 
+export function SupportCount() {
+  const { data } = useQuery({
+    queryKey: ['support-unread'], refetchInterval: 15000, staleTime: 3000,
+    queryFn: async () => (await apiClient.get<{ count: number }>('/admin/support/unread')).data,
+  })
+  return data?.count ? <span aria-label={`${data.count} unread messages`} className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">{data.count}</span> : null
+}
+
 function SidebarNav({
   collapsed,
   onClose,
@@ -114,6 +123,7 @@ function SidebarNav({
           >
             <Icon className="size-4 shrink-0" />
             {!collapsed ? <span className="truncate">{item.label}</span> : null}
+            {item.to === '/support' && <SupportCount />}
           </NavLink>
         )
       })}
@@ -245,17 +255,25 @@ function TopBar({
 }
 
 function SupportAlerts() {
+  const client = useQueryClient()
   const [threads, setThreads] = useState<string[]>([])
   useEffect(() => {
     const token = getStoredToken()
     if (!token) return
     const origin = new URL(apiClient.defaults.baseURL || '/api', window.location.origin).origin
     const socket = io(origin, { auth: { token }, transports: ['websocket', 'polling'], tryAllTransports: true })
+    const refresh = () => {
+      void client.invalidateQueries({ queryKey: ['support-unread'] })
+      void client.invalidateQueries({ queryKey: ['support-inbox'] })
+    }
+    socket.on('connect', refresh)
+    socket.on('support:read', refresh)
     socket.on('support:message', (id: string, role: string) => {
+      refresh()
       if (role === 'user') setThreads(current => current.includes(id) ? current : [...current, id])
     })
     return () => { socket.disconnect() }
-  }, [])
+  }, [client])
   if (!threads.length) return null
   const dismiss = () => setThreads(current => current.slice(1))
   return <aside className="flex items-center gap-3 rounded-xl border border-primary/30 bg-card p-3 mb-4">
