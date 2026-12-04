@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +35,14 @@ export function SupportChatScreen({ navigation }: any) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [before, setBefore] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const live = useRef<ReturnType<typeof io> | undefined>(undefined);
+  const [typing, setTyping] = useState(false);
+  const [dotCount, setDotCount] = useState(1);
+  useEffect(() => {
+    if (!typing) return;
+    const animation = setInterval(() => setDotCount(count => count % 3 + 1), 350);
+    return () => clearInterval(animation);
+  }, [typing]);
   const oldestPageLoaded = useRef(false);
   const loadLock = useRef(false);
   const refreshQueued = useRef(false);
@@ -78,8 +86,15 @@ export function SupportChatScreen({ navigation }: any) {
 
   useFocusEffect(useCallback(() => {
     void refresh();
-    const socket = token ? io(API_BASE || undefined, { auth: { token }, transports: ['websocket', 'polling'], tryAllTransports: true }) : undefined;
-    const refreshOnEvent = () => void refresh(true);
+    const socket = token ? io(API_BASE || undefined, { autoConnect: AppState.currentState === 'active', auth: { token }, transports: ['websocket', 'polling'], tryAllTransports: true }) : undefined;
+    live.current = socket;
+    let expiry: ReturnType<typeof setTimeout>;
+    socket?.on('support:typing', () => {
+      setTyping(true);
+      clearTimeout(expiry);
+      expiry = setTimeout(() => setTyping(false), 2000);
+    });
+    const refreshOnEvent = () => { setTyping(false); void refresh(true); };
     socket?.on('connect', refreshOnEvent);
     socket?.on('support:message', refreshOnEvent);
     const timer = setInterval(() => void refresh(), 10_000);
@@ -87,7 +102,7 @@ export function SupportChatScreen({ navigation }: any) {
       if (state === 'active') { socket?.connect(); void refresh(); }
       else if (state === 'background') socket?.disconnect();
     });
-    return () => { clearInterval(timer); subscription.remove(); socket?.disconnect(); };
+    return () => { live.current = undefined; clearTimeout(expiry); setTyping(false); clearInterval(timer); subscription.remove(); socket?.disconnect(); };
   }, [refresh, token]));
 
   const loadOlder = async () => {
@@ -217,6 +232,7 @@ export function SupportChatScreen({ navigation }: any) {
           <Text accessibilityRole="alert" style={{ color: theme.textSoft }}>{hi ? 'संदेश नहीं खुले। फिर कोशिश करें।' : 'Messages could not load. Tap to retry.'}</Text>
         </Pressable>}
         <View style={[styles.composerShell, { borderColor: theme.cardBorder, backgroundColor: theme.bgDeep }]}>
+          {typing && <Text style={{ color: theme.goldText }}>{hi ? 'सहायता टीम लिख रही है' : 'Support is typing'}{'.'.repeat(dotCount)}</Text>}
           {attachmentError && <Text accessibilityRole="alert" style={[styles.error, { color: theme.red }]}>
             {hi ? '5 MB तक की तस्वीर या PDF चुनें।' : 'Choose an image or PDF up to 5 MB.'}
           </Text>}
@@ -238,7 +254,7 @@ export function SupportChatScreen({ navigation }: any) {
               placeholder={hi ? 'अपना संदेश लिखें' : 'Write a message'}
               placeholderTextColor={theme.textMuted}
               multiline maxLength={4000} value={draft}
-              onChangeText={setDraft}
+              onChangeText={value => { setDraft(value); if (value.trim()) live.current?.volatile.emit('support:typing'); }}
               onFocus={() => list.current?.scrollToOffset({ offset: 0, animated: false })}
               style={[styles.input, { color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}
             />

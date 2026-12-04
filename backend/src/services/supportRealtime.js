@@ -27,14 +27,27 @@ function attachSupportRealtime(server) {
       return next(new Error('Sign in to support chat.'));
     }
   });
-  io.on('connection', socket => socket.join(socket.data.room));
+  io.on('connection', socket => {
+    const room = socket.data.room;
+    socket.join(room);
+    let lastTyping = 0;
+    socket.on('support:typing', target => {
+      if (Date.now() - lastTyping < 700) return;
+      lastTyping = Date.now();
+      if (room === adminRoom) {
+        if (typeof target === 'string' && /^[a-f0-9]{24}$/i.test(target)) io.to(roomFor(target)).volatile.emit('support:typing');
+      } else {
+        io.to(adminRoom).volatile.emit('support:typing', room.slice('support:user:'.length));
+      }
+    });
+  });
   return io;
 }
 
-function notifySupportMessage(io, thread) {
+function notifySupportMessage(io, thread, senderRole) {
   // Send a refresh hint only. Reading messages and files still requires HTTP authorization.
   io?.to(roomFor(thread.user)).emit('support:message');
-  io?.to(adminRoom).emit('support:message', String(thread._id));
+  io?.to(adminRoom).emit('support:message', String(thread._id), senderRole);
 }
 
-module.exports = { attachSupportRealtime, notifySupportMessage };
+module.exports = { roomFor, attachSupportRealtime, notifySupportMessage };

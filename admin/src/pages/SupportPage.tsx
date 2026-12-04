@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import type { FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Download, MessageCircle, Paperclip, Search, Send, X } from 'lucide-react'
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type Thread = {
+  user: string
   _id: string
   userName?: string
   userPhone?: string
@@ -43,7 +45,19 @@ async function readMessages(threadId: string, before?: string) {
 
 export default function SupportPage() {
   const client = useQueryClient()
+  const location = useLocation()
   const [selected, setSelected] = useState<Thread | null>(null)
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get('thread')
+    if (!id || !/^[a-f0-9]{24}$/i.test(id)) return
+    const abort = new AbortController()
+    void apiClient.get<{ thread: Thread }>(`/admin/support/threads/${id}`, { signal: abort.signal })
+      .then(({ data }) => { if (!abort.signal.aborted) setSelected(data.thread) })
+      .catch(() => {})
+    return () => abort.abort()
+  }, [location.search, location.key])
+  const live = useRef<ReturnType<typeof io> | null>(null)
+  const [typingUsers, setTypingUsers] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
@@ -58,11 +72,21 @@ export default function SupportPage() {
     if (!token) return
     const origin = new URL(apiClient.defaults.baseURL || '/api', window.location.origin).origin
     const socket = io(origin, { transports: ['websocket', 'polling'], tryAllTransports: true, auth: { token } })
+    live.current = socket
+    const timers = new Map<string, ReturnType<typeof setTimeout>>()
+    socket.on('support:typing', (user: string) => {
+      clearTimeout(timers.get(user))
+      setTypingUsers(current => new Set(current).add(user))
+      timers.set(user, setTimeout(() => {
+        setTypingUsers(current => { const next = new Set(current); next.delete(user); return next })
+        timers.delete(user)
+      }, 2000))
+    })
     socket.on('support:message', (threadId: string) => {
       void client.invalidateQueries({ queryKey: inboxKey })
       void client.invalidateQueries({ queryKey: ['support-thread', threadId] })
     })
-    return () => { socket.disconnect() }
+    return () => { timers.forEach(clearTimeout); live.current = null; socket.disconnect() }
   }, [client])
 
   const inbox = useQuery({
@@ -116,7 +140,7 @@ export default function SupportPage() {
             <Button variant="secondary" disabled={!inbox.data?.hasMore} onClick={() => setPage(value => value + 1)}>Next</Button>
           </div>}
         </section>
-        {selected ? <Conversation key={selected._id} thread={selected} onBack={() => setSelected(null)} /> :
+        {selected ? <Conversation key={selected._id} thread={selected} typing={typingUsers.has(selected.user)} onType={() => live.current?.volatile.emit('support:typing', selected.user)} onBack={() => setSelected(null)} /> :
           <div className="hidden place-items-center rounded-2xl border border-border bg-card p-6 lg:grid">
             <div className="grid justify-items-center gap-3 text-center">
               <MessageCircle className="size-8 text-primary" />
@@ -128,7 +152,7 @@ export default function SupportPage() {
   )
 }
 
-function Conversation({ thread, onBack }: { thread: Thread; onBack: () => void }) {
+function Conversation({ thread, onBack, typing, onType }: { typing: boolean; onType: () => void; thread: Thread; onBack: () => void }) {
   const client = useQueryClient()
   const threadKey = ['support-thread', thread._id]
   const query = useQuery({ queryKey: threadKey, queryFn: () => readMessages(thread._id), refetchInterval: 10_000 })
@@ -251,6 +275,7 @@ function Conversation({ thread, onBack }: { thread: Thread; onBack: () => void }
           ) : (message.hasImage || message.attachment) && <SupportAttachment message={message} />}
         </article>)}
       </div>
+      {typing && <p role="status" className="px-4 text-sm text-muted-foreground animate-pulse">User is typing…</p>}
       <form onSubmit={send} className="space-y-2 border-t border-border p-3">
         {attachment && <div className="flex max-w-full items-center gap-2 rounded-lg bg-muted p-2 text-sm">
           <Paperclip className="size-4 shrink-0" />
@@ -260,7 +285,7 @@ function Conversation({ thread, onBack }: { thread: Thread; onBack: () => void }
         {attachmentError && <p role="alert" className="text-sm text-destructive">Choose a JPG, PNG, WebP or PDF up to 5 MB.</p>}
         <label className="sr-only" htmlFor="support-reply">Reply to conversation</label>
         <textarea id="support-reply" maxLength={4000} rows={2} value={draft}
-          onChange={event => setDraft(event.target.value)} placeholder="Write a reply"
+          onChange={event => { setDraft(event.target.value); if (event.target.value.trim()) onType() }} placeholder="Write a reply"
           className="block w-full resize-y rounded-lg border border-border bg-background p-3 text-sm" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <input ref={fileInput} type="file" className="hidden" aria-label="Choose attachment" accept={allowedTypes.join(',')}

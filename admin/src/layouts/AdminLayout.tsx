@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { io } from 'socket.io-client'
+import { apiClient, getStoredToken } from '@/api/client'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   Bell,
@@ -242,6 +244,28 @@ function TopBar({
   )
 }
 
+function SupportAlerts() {
+  const [threads, setThreads] = useState<string[]>([])
+  useEffect(() => {
+    const token = getStoredToken()
+    if (!token) return
+    const origin = new URL(apiClient.defaults.baseURL || '/api', window.location.origin).origin
+    const socket = io(origin, { auth: { token }, transports: ['websocket', 'polling'], tryAllTransports: true })
+    socket.on('support:message', (id: string, role: string) => {
+      if (role === 'user') setThreads(current => current.includes(id) ? current : [...current, id])
+    })
+    return () => { socket.disconnect() }
+  }, [])
+  if (!threads.length) return null
+  const dismiss = () => setThreads(current => current.slice(1))
+  return <aside className="flex items-center gap-3 rounded-xl border border-primary/30 bg-card p-3 mb-4">
+    <Bell aria-hidden className="size-5 text-primary" />
+    <span role="status" className="flex-1 text-sm">New support message{threads.length > 1 && ` · ${threads.length} conversations`}</span>
+    <NavLink className="text-sm font-semibold text-primary" to={`/support?thread=${threads[0]}`} onClick={dismiss}>Open chat</NavLink>
+    <button aria-label="Dismiss support alert" onClick={dismiss}><X className="size-4" /></button>
+  </aside>
+}
+
 export function AdminLayout() {
   const { user, logout } = useAuth()
   const { theme, setTheme } = useTheme()
@@ -280,6 +304,7 @@ export function AdminLayout() {
             />
 
             <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-x-hidden px-3 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:overflow-y-auto lg:pb-8">
+              <SupportAlerts />
               <Outlet />
             </main>
           </div>

@@ -221,6 +221,8 @@ async function pushToAudience(n) {
   return res;
 }
 
+exports.pushToAudience = pushToAudience;
+
 exports.send = asyncHandler(async (req, res) => {
   ensureObjectId(req.params.id);
   const notification = await Notification.findById(req.params.id);

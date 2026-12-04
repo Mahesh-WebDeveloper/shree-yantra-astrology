@@ -6,7 +6,9 @@ const requireAuth = require('../middleware/auth');
 const requireAdmin = require('../middleware/admin');
 const asyncHandler = require('../middleware/asyncHandler');
 const { root: attachmentsRoot, supportUpload, storeAttachment, attachmentFile } = require('../services/supportAttachments');
-const { notifySupportMessage } = require('../services/supportRealtime');
+const Notification = require('../models/Notification');
+const { pushToAudience } = require('../controllers/notifications.controller');
+const { roomFor, notifySupportMessage } = require('../services/supportRealtime');
 
 const router = express.Router();
 const adminOnly = [requireAuth, requireAdmin];
@@ -100,6 +102,18 @@ async function saveMessage(thread, user, senderRole, input) {
   return publicMessage(message);
 }
 
+async function alertUserOfReply(message, userId, io) {
+  const id = objectId(message.id);
+  const title = 'सहायता टीम का जवाब';
+  const body = 'अपना जवाब पढ़ने के लिए सहायता चैट खोलें।';
+  const result = await Notification.updateOne({ _id: id }, { $setOnInsert: {
+    title, body, audience: 'user', type: 'account', targetUserId: userId, sentAt: new Date(),
+  } }, { upsert: true });
+  if (result.upsertedCount && !io?.sockets.adapter.rooms.get(roomFor(userId))?.size) {
+    await pushToAudience({ _id: id, title, body, audience: 'user', type: 'account', targetUserId: userId });
+  }
+}
+
 router.get('/support/messages', requireAuth, asyncHandler(async (req, res) => {
   const thread = await threads().findOne({ user: reference(req.user._id) });
   res.json(await listMessages(thread, req.query.before));
@@ -118,7 +132,7 @@ router.post('/support/messages', requireAuth, sendLimit, supportUpload, asyncHan
   }
   const message = await saveMessage(thread, user, 'user', input);
   res.status(201).json({ message });
-  notifySupportMessage(req.app.get('supportRealtime'), thread);
+  notifySupportMessage(req.app.get('supportRealtime'), thread, 'user');
 }));
 
 router.get('/admin/support/threads', adminOnly, asyncHandler(async (req, res) => {
@@ -131,7 +145,7 @@ router.get('/admin/support/threads', adminOnly, asyncHandler(async (req, res) =>
   }
   const rows = await threads().find(
     filter,
-    { projection: { userName: 1, userEmail: 1, userPhone: 1, lastMessageAt: 1, lastMessagePreview: 1, lastSenderRole: 1 } }
+    { projection: { user: 1, userName: 1, userEmail: 1, userPhone: 1, lastMessageAt: 1, lastMessagePreview: 1, lastSenderRole: 1 } }
   ).sort({ lastMessageAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize + 1).toArray();
   res.json({ threads: rows.slice(0, pageSize), hasMore: rows.length > pageSize });
 }));
@@ -139,7 +153,8 @@ router.get('/admin/support/threads', adminOnly, asyncHandler(async (req, res) =>
 router.get('/admin/support/threads/:id', adminOnly, asyncHandler(async (req, res) => {
   const thread = await threads().findOne({ _id: objectId(req.params.id) });
   if (!thread) return res.sendStatus(404);
-  res.json(await listMessages(thread, req.query.before));
+  const { _id, user, userName, userPhone, userEmail, lastMessageAt, lastSenderRole } = thread;
+  res.json({ ...await listMessages(thread, req.query.before), thread: { _id, user, userName, userPhone, userEmail, lastMessageAt, lastSenderRole } });
 }));
 
 router.post('/admin/support/threads/:id/messages', adminOnly, sendLimit, supportUpload, asyncHandler(async (req, res) => {
@@ -148,7 +163,9 @@ router.post('/admin/support/threads/:id/messages', adminOnly, sendLimit, support
   if (!thread) return res.sendStatus(404);
   const message = await saveMessage(thread, req.user, 'admin', input);
   res.status(201).json({ message });
-  notifySupportMessage(req.app.get('supportRealtime'), thread);
+  const io = req.app.get('supportRealtime');
+  notifySupportMessage(io, thread, 'admin');
+  void alertUserOfReply(message, thread.user, io).catch(err => console.error('Support reply alert failed', err.message));
 }));
 
 async function sendAttachment(req, res, admin, next) {
