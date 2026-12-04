@@ -1,11 +1,12 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
-const path = require('node:path');
 const { createHash } = require('node:crypto');
 const requireAuth = require('../middleware/auth');
 const requireAdmin = require('../middleware/admin');
 const asyncHandler = require('../middleware/asyncHandler');
+const { root: attachmentsRoot, supportUpload, storeAttachment, attachmentFile } = require('../services/supportAttachments');
+const { notifySupportMessage } = require('../services/supportRealtime');
 
 const router = express.Router();
 const adminOnly = [requireAuth, requireAdmin];
@@ -20,7 +21,6 @@ const objectId = value => mongoose.isObjectIdOrHexString(value) ? new mongoose.T
 // The original support collections stored references as strings. Read both
 // formats so the inbox can also open conversations with BSON references.
 const reference = id => ({ $in: [String(id), objectId(id)] });
-const attachmentsRoot = path.resolve(__dirname, '../../uploads/support');
 const pageSize = 40;
 
 router.use(['/support', '/admin/support'], (_req, res, next) => {
@@ -28,26 +28,30 @@ router.use(['/support', '/admin/support'], (_req, res, next) => {
   next();
 });
 
-const publicMessage = message => ({
-  id: String(message._id),
-  body: message.body || '',
-  senderRole: message.senderRole,
-  createdAt: message.createdAt,
-  hasImage: !!imageFile(message),
-});
-
-function imageFile(message) {
-  // Old records store relative upload URLs. Read only a single permitted image filename.
-  return /^\/uploads\/support\/([\w.-]+\.(?:jpe?g|png|gif|webp))$/i.exec(message?.attachment?.url || '')?.[1];
+function publicMessage(message) {
+  const file = attachmentFile(message);
+  const hasImage = !!file && !/\.pdf$/i.test(file);
+  return {
+    id: String(message._id),
+    body: message.body || '',
+    senderRole: message.senderRole,
+    createdAt: message.createdAt,
+    requestId: message.requestId,
+    hasImage,
+    attachment: file ? {
+      name: message.attachment.fileName || file,
+      type: hasImage ? 'image' : 'pdf',
+    } : undefined,
+  };
 }
 
 function messageInput(req) {
   const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
   const requestId = req.body?.requestId;
-  if (!body || body.length > 4000 || typeof requestId !== 'string' || !/^[\w-]{12,80}$/.test(requestId)) {
-    throw Object.assign(new Error('Enter a message between 1 and 4000 characters.'), { status: 400 });
+  if ((!body && !req.file) || body.length > 4000 || typeof requestId !== 'string' || !/^[\w-]{12,80}$/.test(requestId)) {
+    throw Object.assign(new Error('Enter a message or attach a file.'), { status: 400 });
   }
-  return { body, requestId };
+  return { body, requestId, file: req.file, attachmentName: req.body?.attachmentName };
 }
 
 async function listMessages(thread, before) {
@@ -66,12 +70,16 @@ async function listMessages(thread, before) {
 async function saveMessage(thread, user, senderRole, input) {
   const now = new Date();
   const key = createHash('sha256').update([thread._id, user._id, senderRole, input.requestId].join(':')).digest('hex');
-  const record = {
-    _id: objectId(key.slice(0, 24)), thread: String(thread._id), sender: String(user._id),
-    senderRole, body: input.body, createdAt: now, updatedAt: now,
-  };
-  await messages().updateOne({ _id: record._id }, { $setOnInsert: record }, { upsert: true });
-  const message = await messages().findOne({ _id: record._id });
+  const _id = objectId(key.slice(0, 24));
+  let message = await messages().findOne({ _id });
+  if (!message) {
+    const record = {
+      _id, thread: String(thread._id), sender: String(user._id), senderRole,
+      requestId: input.requestId, body: input.body, createdAt: now, updatedAt: now,
+      ...(input.file ? { attachment: await storeAttachment(input.file, _id, input.attachmentName) } : {}),
+    };
+    message = await messages().findOneAndUpdate({ _id }, { $setOnInsert: record }, { upsert: true, returnDocument: 'after' });
+  }
   await threads().updateOne({
     _id: thread._id,
     $or: [
@@ -83,7 +91,7 @@ async function saveMessage(thread, user, senderRole, input) {
     $set: {
       lastMessageAt: message.createdAt,
       lastMessageId: message._id,
-      lastMessagePreview: message.body.slice(0, 180),
+      lastMessagePreview: message.body.slice(0, 180) || message.attachment?.fileName || 'Attachment',
       lastSenderRole: message.senderRole,
       updatedAt: message.createdAt,
       ...(senderRole === 'user' ? { status: 'open' } : {}),
@@ -97,7 +105,7 @@ router.get('/support/messages', requireAuth, asyncHandler(async (req, res) => {
   res.json(await listMessages(thread, req.query.before));
 }));
 
-router.post('/support/messages', requireAuth, sendLimit, asyncHandler(async (req, res) => {
+router.post('/support/messages', requireAuth, sendLimit, supportUpload, asyncHandler(async (req, res) => {
   const input = messageInput(req);
   const user = req.user;
   let thread = await threads().findOne({ user: reference(user._id) });
@@ -108,13 +116,21 @@ router.post('/support/messages', requireAuth, sendLimit, asyncHandler(async (req
     } }, { upsert: true });
     thread = await threads().findOne({ _id: user._id, user: reference(user._id) });
   }
-  res.status(201).json({ message: await saveMessage(thread, user, 'user', input) });
+  const message = await saveMessage(thread, user, 'user', input);
+  res.status(201).json({ message });
+  notifySupportMessage(req.app.get('supportRealtime'), thread);
 }));
 
 router.get('/admin/support/threads', adminOnly, asyncHandler(async (req, res) => {
   const page = Math.max(1, Math.min(1000, Number.parseInt(req.query.page, 10) || 1));
+  const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  const filter = { lastMessageAt: { $exists: true } };
+  if (query) {
+    const search = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = ['userName', 'userEmail', 'userPhone'].map(field => ({ [field]: search }));
+  }
   const rows = await threads().find(
-    { lastMessageAt: { $exists: true } },
+    filter,
     { projection: { userName: 1, userEmail: 1, userPhone: 1, lastMessageAt: 1, lastMessagePreview: 1, lastSenderRole: 1 } }
   ).sort({ lastMessageAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize + 1).toArray();
   res.json({ threads: rows.slice(0, pageSize), hasMore: rows.length > pageSize });
@@ -126,18 +142,25 @@ router.get('/admin/support/threads/:id', adminOnly, asyncHandler(async (req, res
   res.json(await listMessages(thread, req.query.before));
 }));
 
-router.post('/admin/support/threads/:id/messages', adminOnly, sendLimit, asyncHandler(async (req, res) => {
+router.post('/admin/support/threads/:id/messages', adminOnly, sendLimit, supportUpload, asyncHandler(async (req, res) => {
   const input = messageInput(req);
   const thread = await threads().findOne({ _id: objectId(req.params.id) });
   if (!thread) return res.sendStatus(404);
-  res.status(201).json({ message: await saveMessage(thread, req.user, 'admin', input) });
+  const message = await saveMessage(thread, req.user, 'admin', input);
+  res.status(201).json({ message });
+  notifySupportMessage(req.app.get('supportRealtime'), thread);
 }));
 
-async function sendImage(req, res, admin, next) {
+async function sendAttachment(req, res, admin, next) {
   const message = await messages().findOne({ _id: objectId(req.params.id) });
-  const file = imageFile(message);
+  const file = attachmentFile(message);
   if (!file || (!admin && !await threads().findOne({ _id: objectId(message.thread), user: reference(req.user._id) }))) {
     return res.sendStatus(404);
+  }
+  if (/\.pdf$/i.test(file)) {
+    if (req.path.endsWith('/image')) return res.sendStatus(404);
+    res.attachment(message.attachment.fileName || 'support.pdf');
+    res.type('application/octet-stream');
   }
   res.sendFile(file, { root: attachmentsRoot, dotfiles: 'deny', cacheControl: false }, error => {
     if (error && !res.headersSent) {
@@ -147,7 +170,9 @@ async function sendImage(req, res, admin, next) {
   });
 }
 
-router.get('/support/messages/:id/image', requireAuth, asyncHandler((req, res, next) => sendImage(req, res, false, next)));
-router.get('/admin/support/messages/:id/image', adminOnly, asyncHandler((req, res, next) => sendImage(req, res, true, next)));
+router.get(['/support/messages/:id/attachment', '/support/messages/:id/image'], requireAuth,
+  asyncHandler((req, res, next) => sendAttachment(req, res, false, next)));
+router.get(['/admin/support/messages/:id/attachment', '/admin/support/messages/:id/image'], adminOnly,
+  asyncHandler((req, res, next) => sendAttachment(req, res, true, next)));
 
 module.exports = router;

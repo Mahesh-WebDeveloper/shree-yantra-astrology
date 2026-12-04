@@ -1145,13 +1145,27 @@ export type SupportMessage = {
   senderRole: 'user' | 'admin';
   createdAt: string;
   hasImage: boolean;
+  requestId?: string;
+  attachment?: { name: string; type: 'image' | 'pdf' };
 };
+
+export type SupportUpload = { uri: string; name: string; mimeType: string };
 
 export const getSupportMessages = (before?: string) =>
   get<{ messages: SupportMessage[]; next: string | null }>('/api/support/messages' + (before ? '?before=' + encodeURIComponent(before) : ''));
 
-export const sendSupportMessage = (body: string, requestId: string) =>
-  post<{ message: SupportMessage }>('/api/support/messages', { body, requestId }, 'POST', 15_000, true);
+export function sendSupportMessage(body: string, requestId: string, attachment?: SupportUpload) {
+  const path = '/api/support/messages';
+  if (!attachment) return post<{ message: SupportMessage }>(path, { body, requestId }, 'POST', 15_000, true);
+  const form = new FormData();
+  form.append('body', body);
+  form.append('requestId', requestId);
+  form.append('attachmentName', attachment.name);
+  form.append('attachment', { uri: attachment.uri, name: attachment.name, type: attachment.mimeType } as any);
+  return requestJson<{ message: SupportMessage }>(path, async signal => fetch(`${API_BASE}${path}`, {
+    method: 'POST', headers: await requestHeaders(), signal, body: form,
+  }), 0, 60_000);
+}
 export const deleteNotification = (id: string) => del<{ ok: boolean; unreadCount: number }>(`/api/notifications/${id}`);
 export const clearAllNotifications = () => del<{ ok: boolean; unreadCount: number }>('/api/notifications');
 // register this device's Expo push token so the server can send push notifications

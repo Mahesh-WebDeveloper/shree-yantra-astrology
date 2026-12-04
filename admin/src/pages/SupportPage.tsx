@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { MessageCircle, Send } from 'lucide-react'
-import { apiClient } from '@/api/client'
+import { ArrowLeft, Download, MessageCircle, Paperclip, Search, Send, X } from 'lucide-react'
+import { io } from 'socket.io-client'
+import { apiClient, getStoredToken } from '@/api/client'
 import { EmptyState, ErrorState, LoadingPanel } from '@/components/DataState'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -23,10 +24,14 @@ type Message = {
   senderRole: 'user' | 'admin'
   createdAt: string
   hasImage: boolean
+  requestId?: string
+  attachment?: { name: string; type: 'image' | 'pdf' }
 }
 
 type MessagePage = { messages: Message[]; next: string | null }
+type Outgoing = Message & { requestId: string; file: File | null; state: 'sending' | 'failed' }
 const inboxKey = ['support-inbox']
+const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 const timestamp = (date: string) => new Date(date).toLocaleString('en-IN', {
   month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 })
@@ -37,12 +42,33 @@ async function readMessages(threadId: string, before?: string) {
 }
 
 export default function SupportPage() {
+  const client = useQueryClient()
   const [selected, setSelected] = useState<Thread | null>(null)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    const timer = setTimeout(() => { setQuery(search.trim()); setPage(1) }, 280)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
+    const token = getStoredToken()
+    if (!token) return
+    const origin = new URL(apiClient.defaults.baseURL || '/api', window.location.origin).origin
+    const socket = io(origin, { transports: ['websocket', 'polling'], tryAllTransports: true, auth: { token } })
+    socket.on('support:message', (threadId: string) => {
+      void client.invalidateQueries({ queryKey: inboxKey })
+      void client.invalidateQueries({ queryKey: ['support-thread', threadId] })
+    })
+    return () => { socket.disconnect() }
+  }, [client])
+
   const inbox = useQuery({
-    queryKey: [...inboxKey, page],
-    queryFn: async () => (await apiClient.get<{ threads: Thread[]; hasMore: boolean }>('/admin/support/threads', { params: { page } })).data,
-    refetchInterval: 12_000,
+    queryKey: [...inboxKey, page, query],
+    queryFn: async () => (await apiClient.get<{ threads: Thread[]; hasMore: boolean }>('/admin/support/threads', { params: { page, q: query } })).data,
+    refetchInterval: 10_000,
   })
 
   return (
@@ -51,54 +77,79 @@ export default function SupportPage() {
         <div className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><MessageCircle className="size-5" /></div>
         <h1 className="text-2xl font-semibold tracking-tight">Support Inbox</h1>
       </header>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)]">
-        <section aria-label="Conversations" className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="grid min-h-[min(72vh,620px)] gap-4 lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
+        <section aria-label="Conversations" className={cn('flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card', selected && 'hidden lg:flex')}>
+          <header className="space-y-3 border-b border-border p-4">
+            <h2 className="font-semibold">Conversations</h2>
+            <label className="flex items-center gap-2 rounded-xl border border-border bg-background px-3">
+              <Search className="size-4 shrink-0 text-muted-foreground" />
+              <input className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" aria-label="Search conversations"
+                placeholder="Name, email or phone" maxLength={80} value={search} onChange={event => setSearch(event.target.value)} />
+            </label>
+          </header>
+          <div className="max-h-[58vh] flex-1 overflow-y-auto">
           {inbox.isPending ? <LoadingPanel label="Loading conversations" /> :
             inbox.isError && !inbox.data ? <ErrorState message="Could not load conversations." onRetry={() => void inbox.refetch()} /> :
-              !inbox.data?.threads.length ? <EmptyState title="No support messages yet." /> :
+              !inbox.data?.threads.length ? <EmptyState title={query ? 'No matching conversations.' : 'No support messages yet.'} /> :
                 <ul className="divide-y divide-border">
                   {inbox.data.threads.map(thread => (
                     <li key={thread._id}>
                       <button type="button" onClick={() => setSelected(thread)} aria-pressed={selected?._id === thread._id}
-                        className={cn('block w-full space-y-1 px-4 py-3 text-left hover:bg-muted/50', selected?._id === thread._id && 'bg-primary/10')}>
+                        className={cn('flex w-full items-start gap-3 px-4 py-3.5 text-left hover:bg-muted/50', selected?._id === thread._id && 'bg-primary/10')}>
+                        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{(thread.userName || 'U').charAt(0).toUpperCase()}</span>
+                        <span className="min-w-0 flex-1 space-y-1">
                         <span className="flex items-start justify-between gap-3">
-                          <span className="min-w-0 break-words font-semibold">{thread.userName || thread.userPhone || thread.userEmail || 'App user'}</span>
-                          <time className="shrink-0 text-xs text-muted-foreground" dateTime={thread.lastMessageAt}>{timestamp(thread.lastMessageAt)}</time>
+                          <span className="min-w-0 truncate text-sm font-semibold">{thread.userName || thread.userPhone || thread.userEmail || 'App user'}</span>
                         </span>
-                        <span className="block truncate text-sm text-muted-foreground">
+                        <span className="block truncate text-xs text-muted-foreground">
                           {thread.lastSenderRole === 'admin' && 'Support: '}{thread.lastMessagePreview || 'Attachment'}
+                        </span>
+                        <time className="block text-xs text-muted-foreground" dateTime={thread.lastMessageAt}>{timestamp(thread.lastMessageAt)}</time>
                         </span>
                       </button>
                     </li>
                   ))}
                 </ul>}
+          </div>
           {(page > 1 || inbox.data?.hasMore) && <div className="flex justify-between border-t border-border p-3">
             <Button variant="secondary" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Previous</Button>
             <Button variant="secondary" disabled={!inbox.data?.hasMore} onClick={() => setPage(value => value + 1)}>Next</Button>
           </div>}
         </section>
-        {selected ? <Conversation key={selected._id} thread={selected} /> : <EmptyState title="Select a conversation to read and reply." />}
+        {selected ? <Conversation key={selected._id} thread={selected} onBack={() => setSelected(null)} /> :
+          <div className="hidden place-items-center rounded-2xl border border-border bg-card p-6 lg:grid">
+            <div className="grid justify-items-center gap-3 text-center">
+              <MessageCircle className="size-8 text-primary" />
+              <p className="text-sm text-muted-foreground">Select a conversation to read and reply.</p>
+            </div>
+          </div>}
       </div>
     </div>
   )
 }
 
-function Conversation({ thread }: { thread: Thread }) {
+function Conversation({ thread, onBack }: { thread: Thread; onBack: () => void }) {
   const client = useQueryClient()
   const threadKey = ['support-thread', thread._id]
-  const query = useQuery({ queryKey: threadKey, queryFn: () => readMessages(thread._id), refetchInterval: 12_000 })
+  const query = useQuery({ queryKey: threadKey, queryFn: () => readMessages(thread._id), refetchInterval: 10_000 })
   const [older, setOlder] = useState<Message[]>([])
   const [olderCursor, setOlderCursor] = useState<string | null | undefined>()
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [olderError, setOlderError] = useState(false)
   const [draft, setDraft] = useState('')
-  const [sending, setSending] = useState(false)
-  const [sendError, setSendError] = useState(false)
-  const pending = useRef<{ body: string; requestId: string } | null>(null)
+  const [attachment, setAttachment] = useState<File | null>(null)
+  const [attachmentError, setAttachmentError] = useState(false)
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([])
+  const sendingIds = useRef(new Set<string>())
+  const fileInput = useRef<HTMLInputElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const pinnedToBottom = useRef(true)
   const cursor = olderCursor === undefined ? query.data?.next : olderCursor
-  const rows = [...new Map([...older, ...(query.data?.messages || [])].map(message => [message.id, message])).values()]
+  const confirmed = [...older, ...(query.data?.messages || [])]
+  const sentIds = new Set(confirmed.filter(message => message.senderRole === 'admin').map(message => message.requestId))
+  const rows = [...new Map<string, Message | Outgoing>(
+    [...confirmed, ...outgoing.filter(message => !sentIds.has(message.requestId))].map(message => [message.id, message]),
+  ).values()]
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
   const newestId = rows.at(-1)?.id
 
@@ -121,38 +172,58 @@ function Conversation({ thread }: { thread: Thread }) {
     }
   }
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const body = draft.trim()
-    if (!body || sending) return
-    if (pending.current?.body !== body) pending.current = { body, requestId: crypto.randomUUID() }
-    setSending(true)
-    setSendError(false)
+  async function deliver(item: Outgoing) {
+    if (sendingIds.current.has(item.requestId)) return
+    sendingIds.current.add(item.requestId)
+    setOutgoing(current => [...current.filter(message => message.id !== item.id), { ...item, state: 'sending' }])
     try {
-      const { data } = await apiClient.post<{ message: Message }>(`/admin/support/threads/${thread._id}/messages`, pending.current)
-      pinnedToBottom.current = true
+      let payload: FormData | { body: string; requestId: string } = { body: item.body, requestId: item.requestId }
+      if (item.file) {
+        payload = new FormData()
+        payload.append('body', item.body)
+        payload.append('requestId', item.requestId)
+        payload.append('attachmentName', item.file.name)
+        payload.append('attachment', item.file)
+      }
+      const { data } = await apiClient.post<{ message: Message }>(`/admin/support/threads/${thread._id}/messages`, payload,
+        { timeout: item.file ? 60_000 : 15_000 })
       client.setQueryData<MessagePage>(threadKey, previous => ({
         messages: [data.message, ...(previous?.messages || [])],
         next: previous?.next ?? null,
       }))
-      setDraft('')
-      pending.current = null
+      setOutgoing(current => current.filter(message => message.id !== item.id))
       void client.invalidateQueries({ queryKey: inboxKey })
       void client.invalidateQueries({ queryKey: threadKey })
     } catch {
-      setSendError(true)
+      setOutgoing(current => current.map(message => message.id === item.id ? { ...message, state: 'failed' } : message))
     } finally {
-      setSending(false)
+      sendingIds.current.delete(item.requestId)
     }
   }
 
+  function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const body = draft.trim()
+    if (!body && !attachment) return
+    const requestId = crypto.randomUUID()
+    pinnedToBottom.current = true
+    void deliver({ id: requestId, requestId, body, createdAt: new Date().toISOString(), senderRole: 'admin',
+      hasImage: !!attachment?.type.startsWith('image/'), file: attachment, state: 'sending' })
+    setDraft('')
+    setAttachment(null)
+    setAttachmentError(false)
+  }
+
   return (
-    <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
-      <header className="border-b border-border px-4 py-3">
-        <h2 className="break-words font-semibold">{thread.userName || 'App user'}</h2>
-        <p className="break-all text-sm text-muted-foreground">{[thread.userPhone, thread.userEmail].filter(Boolean).join(' · ')}</p>
+    <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card">
+      <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+        <Button type="button" variant="ghost" className="lg:hidden" aria-label="Back to conversations" onClick={onBack}><ArrowLeft className="size-5" /></Button>
+        <div className="min-w-0">
+          <h2 className="break-words font-semibold">{thread.userName || 'App user'}</h2>
+          <p className="break-all text-sm text-muted-foreground">{[thread.userPhone, thread.userEmail].filter(Boolean).join(' · ')}</p>
+        </div>
       </header>
-      <div ref={viewport} className="h-[min(58vh,610px)] min-h-56 space-y-3 overflow-y-auto p-4" aria-label="Messages"
+      <div ref={viewport} className="h-[min(56dvh,650px)] min-h-52 space-y-3 overflow-y-auto bg-muted/25 p-4" aria-label="Messages"
         onScroll={event => {
           const element = event.currentTarget
           pinnedToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
@@ -171,37 +242,62 @@ function Conversation({ thread }: { thread: Thread }) {
             <time dateTime={message.createdAt}>{timestamp(message.createdAt)}</time>
           </div>
           {message.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>}
-          {message.hasImage && <SupportImage id={message.id} />}
+          {'state' in message ? (
+            <>
+              {!!message.file && <p className="break-all text-xs text-muted-foreground">{message.file.name}</p>}
+              {message.state === 'failed' ? <Button type="button" variant="secondary" onClick={() => void deliver(message)}>Retry reply</Button> :
+                <span className="text-xs text-muted-foreground" role="status">Sending…</span>}
+            </>
+          ) : (message.hasImage || message.attachment) && <SupportAttachment message={message} />}
         </article>)}
       </div>
       <form onSubmit={send} className="space-y-2 border-t border-border p-3">
+        {attachment && <div className="flex max-w-full items-center gap-2 rounded-lg bg-muted p-2 text-sm">
+          <Paperclip className="size-4 shrink-0" />
+          <span className="flex-1 truncate">{attachment.name}</span>
+          <Button type="button" variant="ghost" aria-label="Remove attachment" onClick={() => setAttachment(null)}><X className="size-4" /></Button>
+        </div>}
+        {attachmentError && <p role="alert" className="text-sm text-destructive">Choose a JPG, PNG, WebP or PDF up to 5 MB.</p>}
         <label className="sr-only" htmlFor="support-reply">Reply to conversation</label>
-        <textarea id="support-reply" maxLength={4000} rows={3} value={draft} disabled={sending}
-          onChange={event => { setDraft(event.target.value); setSendError(false) }} placeholder="Write a reply"
+        <textarea id="support-reply" maxLength={4000} rows={2} value={draft}
+          onChange={event => setDraft(event.target.value)} placeholder="Write a reply"
           className="block w-full resize-y rounded-lg border border-border bg-background p-3 text-sm" />
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {sendError && <p role="alert" className="text-sm text-destructive">Could not send the reply. Try again.</p>}
-          <Button type="submit" disabled={!draft.trim() || sending}><Send className="size-4" /> {sending ? 'Sending…' : 'Send reply'}</Button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <input ref={fileInput} type="file" className="hidden" aria-label="Choose attachment" accept={allowedTypes.join(',')}
+            onChange={event => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (!file) return
+              const valid = file.size <= 5 * 1024 * 1024 && allowedTypes.includes(file.type)
+              setAttachmentError(!valid)
+              if (valid) setAttachment(file)
+            }} />
+          <Button type="button" variant="ghost" onClick={() => fileInput.current?.click()}><Paperclip className="size-4" /> Attach file</Button>
+          <Button type="submit" disabled={!draft.trim() && !attachment}><Send className="size-4" /> Send reply</Button>
         </div>
       </form>
     </section>
   )
 }
 
-function SupportImage({ id }: { id: string }) {
+function SupportAttachment({ message }: { message: Message }) {
   const [url, setUrl] = useState('')
   const [unavailable, setUnavailable] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
     let objectUrl = ''
-    void apiClient.get<Blob>(`/admin/support/messages/${id}/image`, { responseType: 'blob', signal: controller.signal })
+    void apiClient.get<Blob>(`/admin/support/messages/${message.id}/attachment`, { responseType: 'blob', signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return
         objectUrl = URL.createObjectURL(data)
         setUrl(objectUrl)
       }).catch(() => { if (!controller.signal.aborted) setUnavailable(true) })
     return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl) }
-  }, [id])
-  if (unavailable) return <p className="text-xs text-muted-foreground">Older image unavailable.</p>
-  return url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Support attachment" className="max-h-64 rounded-lg object-contain" /></a> : null
+  }, [message.id])
+  if (unavailable) return <p className="text-xs text-muted-foreground">Attachment unavailable.</p>
+  if (!url) return <p className="text-xs text-muted-foreground">Loading attachment…</p>
+  if (message.hasImage) return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Support attachment" className="max-h-64 rounded-lg object-contain" /></a>
+  return <a className="inline-flex items-center gap-2 break-all text-sm text-primary underline" href={url} download={message.attachment?.name || 'attachment.pdf'}>
+    <Download className="size-4 shrink-0" /> {message.attachment?.name || 'Download PDF'}
+  </a>
 }

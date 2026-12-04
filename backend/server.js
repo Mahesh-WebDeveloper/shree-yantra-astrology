@@ -4,6 +4,7 @@ const connectDB = require('./src/config/db');
 const env = require('./src/config/env');
 const Settings = require('./src/models/Settings');
 const payments = require('./src/services/payment.service');
+const { attachSupportRealtime } = require('./src/services/supportRealtime');
 
 // ── Production safety guards: refuse to boot with insecure defaults ──
 if (env.isProd) {
@@ -50,6 +51,8 @@ process.on('uncaughtException', (err) => console.error('💥 uncaughtException:'
       console.log(`🛠  Dashboard: http://localhost:${env.port}/dashboard.html`);
       console.log(`❤️  Health:    http://localhost:${env.port}/api/health`);
     });
+    const supportRealtime = attachSupportRealtime(server);
+    app.set('supportRealtime', supportRealtime);
     if (env.payments.enabled && !env.payments.sandbox) {
       const renewalTimer = setInterval(() => {
         payments.reconcileDueSubscriptions().catch((error) =>
@@ -57,7 +60,7 @@ process.on('uncaughtException', (err) => console.error('💥 uncaughtException:'
       }, 2 * 60 * 1000);
       renewalTimer.unref();
     }
-    const shutdown = (sig) => { console.log(`\n${sig} received — shutting down…`); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 8000); };
+    const shutdown = (sig) => { console.log(`\n${sig} received — shutting down…`); supportRealtime.close(() => process.exit(0)); setTimeout(() => process.exit(0), 8000); };
     ['SIGTERM', 'SIGINT'].forEach((s) => process.on(s, () => shutdown(s)));
   } catch (e) {
     console.error('Startup failed:', e.message);
