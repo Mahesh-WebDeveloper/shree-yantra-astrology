@@ -328,7 +328,12 @@ function Conversation({ thread, onBack, typing, onType }: { typing: boolean; onT
 function SupportAttachment({ message }: { message: Message }) {
   const [url, setUrl] = useState('')
   const [unavailable, setUnavailable] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const name = message.attachment?.name || 'Support attachment'
   useEffect(() => {
+    setUnavailable(false)
+    setUrl('')
     const controller = new AbortController()
     let objectUrl = ''
     void apiClient.get<Blob>(`/admin/support/messages/${message.id}/attachment`, { responseType: 'blob', signal: controller.signal })
@@ -338,10 +343,24 @@ function SupportAttachment({ message }: { message: Message }) {
         setUrl(objectUrl)
       }).catch(() => { if (!controller.signal.aborted) setUnavailable(true) })
     return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl) }
-  }, [message.id])
-  if (unavailable) return <p className="text-xs text-muted-foreground">Attachment unavailable.</p>
+  }, [message.id, attempt])
+  if (unavailable) return <p className="text-xs text-muted-foreground">Attachment unavailable. <button className="underline" onClick={() => setAttempt(n => n + 1)}>Retry</button></p>
   if (!url) return <p className="text-xs text-muted-foreground">Loading attachment…</p>
-  if (message.hasImage) return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Support attachment" className="max-h-64 rounded-lg object-contain" /></a>
+  if (message.hasImage || message.attachment?.type === 'image') return <>
+    <button type="button" aria-label={`Enlarge ${name}`} onClick={() => dialog.current?.showModal()}
+      className="block cursor-zoom-in overflow-hidden rounded-lg focus-visible:ring-2">
+      <img src={url} alt={name} onError={() => setUnavailable(true)} className="max-h-56 max-w-full object-contain" />
+    </button>
+    <dialog ref={dialog} aria-label={name}
+      className="m-auto w-fit max-w-[96vw] overflow-hidden rounded-xl bg-card p-0 text-foreground shadow-xl backdrop:bg-black/80"
+      onClick={event => { if (event.target === dialog.current) dialog.current?.close() }}>
+      <div className="flex items-center justify-between gap-3 px-4 py-2">
+        <span className="min-w-0 truncate text-sm">{name}</span>
+        <Button type="button" variant="ghost" aria-label="Close image" onClick={() => dialog.current?.close()}><X /></Button>
+      </div>
+      <img src={url} alt={name} className="block max-h-[78dvh] max-w-[95vw] object-contain" />
+    </dialog>
+  </>
   return <a className="inline-flex items-center gap-2 break-all text-sm text-primary underline" href={url} download={message.attachment?.name || 'attachment.pdf'}>
     <Download className="size-4 shrink-0" /> {message.attachment?.name || 'Download PDF'}
   </a>

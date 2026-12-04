@@ -21,7 +21,10 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   // HTTP-only deploy → drop "upgrade-insecure-requests" (it would force the admin panel's
   // same-origin asset/API requests to https, which isn't served → blank page).
-  contentSecurityPolicy: { useDefaults: true, directives: { 'upgrade-insecure-requests': null } },
+  contentSecurityPolicy: { useDefaults: true, directives: {
+    'upgrade-insecure-requests': null,
+    'img-src': ["'self'", 'data:', req => /^\/admin(?:\/|$)/.test(req.path) ? 'blob:' : ''],
+  } },
 }));
 const defaultCorsOrigins = [
   env.admin.origin,
