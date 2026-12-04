@@ -1138,6 +1138,20 @@ export const getNotifications = () => get<{ notifications: AppNotification[]; un
 export const getUnreadCount = () => get<{ unreadCount: number }>('/api/notifications/unread-count');
 export const markNotificationRead = (id: string) => post<{ notification: AppNotification }>(`/api/notifications/${id}/read`, {}, 'PATCH');
 export const markAllNotificationsRead = () => post<{ ok: boolean; unreadCount: number }>('/api/notifications/read-all', {}, 'PATCH');
+
+export type SupportMessage = {
+  id: string;
+  body: string;
+  senderRole: 'user' | 'admin';
+  createdAt: string;
+  hasImage: boolean;
+};
+
+export const getSupportMessages = (before?: string) =>
+  get<{ messages: SupportMessage[]; next: string | null }>('/api/support/messages' + (before ? '?before=' + encodeURIComponent(before) : ''));
+
+export const sendSupportMessage = (body: string, requestId: string) =>
+  post<{ message: SupportMessage }>('/api/support/messages', { body, requestId }, 'POST', 15_000, true);
 export const deleteNotification = (id: string) => del<{ ok: boolean; unreadCount: number }>(`/api/notifications/${id}`);
 export const clearAllNotifications = () => del<{ ok: boolean; unreadCount: number }>('/api/notifications');
 // register this device's Expo push token so the server can send push notifications

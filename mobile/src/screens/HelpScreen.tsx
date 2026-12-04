@@ -81,7 +81,7 @@ export function HelpScreen({ navigation }: any) {
     if (key === 'email') {
       Linking.openURL(`mailto:${supportEmail}?subject=Support%20Request`).catch(() => dialog('Email support', supportEmail));
     } else {
-      dialog(hi ? 'लाइव चैट' : 'Live Chat', hi ? 'हम आपको हमारी सहायता टीम से जोड़ रहे हैं — एक मिनट में कोई सदस्य जुड़ जाएगा। 🌟' : 'Connecting you to our cosmic support team — a guide will join within a minute. 🌟');
+      navigation.navigate('SupportChat');
     }
   };
 
@@ -89,10 +89,10 @@ export function HelpScreen({ navigation }: any) {
     <Page title={hi ? 'सहायता' : 'Help'} onBack={() => { hTap(); navigation.goBack(); }}>
       <Card contentStyle={{ alignItems: 'center', paddingVertical: 22 }}>
         <View style={[styles.pill, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.08)' : 'rgba(176,115,22,0.07)' }]}>
-          <Text style={[styles.pillText, { color: theme.goldText }]}>{hi ? 'सहायता 24×7' : 'SUPPORT 24×7'}</Text>
+          <Text style={[styles.pillText, { color: theme.goldText }]}>{hi ? 'सहायता' : 'SUPPORT'}</Text>
         </View>
         <Text style={[styles.h2, { color: theme.goldText }]}>{hi ? 'हम आपकी कैसे मदद करें?' : 'How can we help?'}</Text>
-        <Text style={[styles.sub, { color: theme.textMuted }]}>{hi ? 'हमारी टीम एक घंटे के भीतर उत्तर देती है।' : 'Our cosmic team responds within an hour.'}</Text>
+        <Text style={[styles.sub, { color: theme.textMuted }]}>{hi ? 'अपना सवाल हमारी सहायता टीम को भेजें।' : 'Send your question to our support team.'}</Text>
       </Card>
 
       <View style={styles.quick}>

@@ -108,6 +108,7 @@ export function RootNavigator() {
       <Stack.Screen name="ManageSubscription" getComponent={() => require('../screens/ManageSubscriptionScreen').ManageSubscriptionScreen} />
       <Stack.Screen name="BillingOptions" getComponent={() => require('../screens/BillingOptionsScreen').BillingOptionsScreen} />
       <Stack.Screen name="Help" getComponent={() => require('../screens/HelpScreen').HelpScreen} />
+      <Stack.Screen name="SupportChat" getComponent={() => require('../screens/SupportChatScreen').SupportChatScreen} />
       <Stack.Screen name="Subscribe" options={{ gestureEnabled: false }} getComponent={() => require('../screens/SubscribeNowScreen').SubscribeNowScreen} />
       <Stack.Screen name="Payment" getComponent={() => require('../screens/PaymentScreen').PaymentScreen} />
       {/* Activation is a celebratory landing → fade through, no back-swipe. */}

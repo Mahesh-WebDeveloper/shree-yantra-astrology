@@ -18,6 +18,7 @@ const MediaPage = lazy(() => import('@/pages/MediaPage'))
 const MediaEditorPage = lazy(() => import('@/pages/MediaEditorPage'))
 const PlansPage = lazy(() => import('@/pages/PlansPage'))
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'))
+const SupportPage = lazy(() => import('@/pages/SupportPage'))
 const AppConfigPage = lazy(() => import('@/pages/AppConfigPage'))
 const FaqPage = lazy(() => import('@/pages/FaqPage'))
 const FaqEditorPage = lazy(() => import('@/pages/FaqEditorPage'))
@@ -83,6 +84,7 @@ export function App() {
                 <Route path="plans" element={<PlansPage />} />
                 <Route path="subscriptions" element={<SubscriptionsPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="support" element={<SupportPage />} />
                 <Route path="app-config" element={<AppConfigPage />} />
                 <Route path="pages" element={<ScreensPage />} />
                 <Route path="pages/edit/:page" element={<ScreenEditorPage />} />

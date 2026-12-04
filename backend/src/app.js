@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 const path = require('path');
 
 const routes = require('./routes');
+const supportRoutes = require('./routes/support');
 const env = require('./config/env');
 const { notFound, errorHandler, sanitizeResponses } = require('./middleware/errorHandler');
 const requestContext = require('./middleware/requestContext');
@@ -64,6 +65,16 @@ app.use(requestContext);                   // correlation IDs + API metrics
 app.use(morgan(env.isProd ? 'combined' : 'dev'));     // request logging
 
 // --- uploaded files (profile pics) static serve ---
+app.use('/uploads', (req, res, next) => {
+  let uploadPath;
+  try {
+    uploadPath = path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/'));
+  } catch {
+    return res.sendStatus(400);
+  }
+  if (/^\/support(?:\/|$)/i.test(uploadPath)) return res.sendStatus(404);
+  next();
+});
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 
 // abuse se bachao (per IP rate limit)
@@ -73,6 +84,7 @@ app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 120 }));
 app.use('/api', sanitizeResponses);
 
 // --- API routes ---
+app.use('/api', supportRoutes);
 app.use('/api', routes);
 
 // --- chhota admin dashboard (free/paid toggle) ---
