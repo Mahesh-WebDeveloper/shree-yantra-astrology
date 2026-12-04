@@ -44,7 +44,7 @@ const calendarDate = (dob: string) => {
 const timeLabel = (time: string, hi: boolean) => {
   const [hour, minute] = time.split(':').map(Number);
   if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59) return '';
-  return hi ? `${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? 'सुबह' : hour < 17 ? 'दोपहर' : hour < 20 ? 'शाम' : 'रात'}`
+  return hi ? `${hour < 12 ? 'सुबह' : hour < 17 ? 'दोपहर' : hour < 20 ? 'शाम' : 'रात'} ${hour % 12 || 12}:${pad(minute)}`
     : `${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`;
 };
 const tx = (text: { en: string; hi: string } | null | undefined, lang: 'en' | 'hi') => (text ? (lang === 'hi' ? text.hi : text.en) : '');
@@ -525,7 +525,7 @@ export function BrihatKundliScreen({ navigation }: any) {
         dialog(L('Place of birth', 'जन्म स्थान'), L('Choose your birth place from the suggestions.', 'सुझावों में से अपना जन्म स्थान चुनें।'));
         return;
       }
-      const offset = selected === birthLocation ? tz : '+05:30';
+      const offset = tz;
       const person = { name: personName.trim(), dob, tob, tz: offset, place: selected.description || place.trim() };
       const report = await getBrihatKundli({ dob, tob, tz: offset, place: person.place, lat: selected.lat, lng: selected.lng });
       setBirthLocation(selected);
@@ -569,6 +569,9 @@ export function BrihatKundliScreen({ navigation }: any) {
   const report = result?.report;
   const s = report?.summary;
   const charts = report?.data.varga?.data.charts?.filter(item => item.ascendantSign && item.planets.length) || [];
+  const chartOrder = ['D1', 'MOON', 'D9'];
+  const orderedCharts = [...charts.filter(item => chartOrder.includes(item.code)).sort((a, b) => chartOrder.indexOf(a.code) - chartOrder.indexOf(b.code)),
+    ...charts.filter(item => !chartOrder.includes(item.code))];
   const chart = charts.find(item => item.code === chartCode) || charts[0];
   const panchang = report?.data.reading?.birthPanchang;
   const birthDateLabel = (value: string) => calendarDate(value)?.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -609,9 +612,17 @@ export function BrihatKundliScreen({ navigation }: any) {
                     <Text style={[styles.choiceValue, { color: theme.text }]}>{value || L('Choose', 'चुनें')}</Text>
                   </Pressable>)}
               </View>
-              <BirthPlaceField label={L('Birth place', 'जन्म स्थान')} value={place}
+              {birthLocation && place ? <Pressable accessibilityRole="button" accessibilityLabel={L('Change birth place', 'जन्म स्थान बदलें')}
+                onPress={() => setBirthLocation(null)} style={[styles.selectedPlace, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+                <Feather name="map-pin" size={19} color={theme.goldText} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.metricLabel, { color: theme.textSoft }]}>{L('Birth place', 'जन्म स्थान')}</Text>
+                  <Text style={[styles.choiceValue, { color: theme.text, marginTop: 4 }]}>{place}</Text>
+                </View>
+                <Feather name="edit-2" size={17} color={theme.goldText} />
+              </Pressable> : <BirthPlaceField label={L('Birth place', 'जन्म स्थान')} value={place}
                 onChangeText={value => { setPlace(value); setBirthLocation(null); setTz('+05:30'); }}
-                onSelect={setBirthLocation} placeholder={L('Search your village or city', 'अपना गाँव या शहर खोजें')} />
+                onSelect={setBirthLocation} placeholder={L('Search your village or city', 'अपना गाँव या शहर खोजें')} />}
             </View>}
           {!profileLoading && <GoldButton label={busy ? L('Preparing your report…', 'रिपोर्ट बन रही है…') : L('Create my report', 'मेरी कुंडली बनाएँ')} onPress={generate}
             icon={busy ? <ActivityIndicator size="small" color={theme.buttonInk} /> : <Feather name="arrow-right" size={17} color={theme.buttonInk} />} />}
@@ -650,7 +661,7 @@ export function BrihatKundliScreen({ navigation }: any) {
           {chart && <ShellCard>
             <Text style={[styles.blockTitle, { color: theme.text }]}>{L('Your charts', 'कुंडली चक्र')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }} contentContainerStyle={{ gap: 8 }}>
-              {charts.map(item => <Pressable key={item.code} accessibilityRole="tab" accessibilityState={{ selected: chart.code === item.code }}
+              {orderedCharts.map(item => <Pressable key={item.code} accessibilityRole="tab" accessibilityState={{ selected: chart.code === item.code }}
                 onPress={() => setChartCode(item.code)} style={[styles.smallChip, { borderColor: chart.code === item.code ? theme.gold2 : theme.cardBorder }]}>
                 <Text style={{ color: chart.code === item.code ? theme.goldText : theme.textSoft }}>{L(item.name, item.nameHi || item.code)}</Text>
               </Pressable>)}
@@ -720,6 +731,7 @@ const styles = StyleSheet.create({
   iconAction: { width: 44, height: 44, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   editLink: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 44, marginTop: 7 },
   formFields: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  selectedPlace: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1, borderRadius: 15 },
   formChoice: { flexGrow: 1, flexBasis: 116, borderWidth: 1, borderRadius: 15, padding: 12, gap: 5 },
   choiceValue: { fontFamily: fonts.interSemi, fontSize: 14 },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
