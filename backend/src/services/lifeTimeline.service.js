@@ -36,12 +36,12 @@ function placementOf(lord, planets) {
   return { house, sign: p.sign, dignity, nature };
 }
 
-async function getLifeTimeline(input) {
+async function getLifeTimeline(input, kundli) {
   const { lang } = input;
   const skipAi = !!input.skipAi;
   const birth = { lat: input.lat, lng: input.lng, dob: input.dob, tob: input.tob, tz: input.tz, place: input.place };
 
-  const k = await getKundli(birth);
+  const k = kundli ?? await getKundli(birth);
   const d = (k && k.data) || {};
   const planets = (d.planets || []).filter((p) => p.sign).map((p) => ({ planet: p.planet, sign: p.sign, house: p.house }));
   const moon = (d.planets || []).find((p) => p.planet === 'Moon');
@@ -55,7 +55,7 @@ async function getLifeTimeline(input) {
   const birthDate = birthInstant(input.dob, input.tob, input.tz || '+05:30');
   const now = new Date();
 
-  const vim = computeVimshottari(nakIdx + 1, fraction, birthDate, now);
+  const vim = computeVimshottari(nakIdx + 1, fraction, birthDate, now, { includeWindows: true });
 
   // har period me lord ki placement (proof) + nature jodo
   vim.periods.forEach((p) => {

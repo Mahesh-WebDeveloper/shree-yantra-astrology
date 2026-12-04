@@ -65,8 +65,9 @@ function computeVimshottari(moonNakshatra, fraction, birthDate, now, { includeWi
     const toD = new Date(birthDate.getTime() + p.toAge * MS_YEAR);
     p.fromYear = fromD.getFullYear();
     p.toYear = toD.getFullYear();
-    p.current = nowAge >= p.fromAge && nowAge < p.toAge;
-    p.past = nowAge >= p.toAge;
+    const endAge = p.trueStartAge + p.fullYears;
+    p.current = nowAge >= Math.max(0, p.trueStartAge) && nowAge < endAge;
+    p.past = nowAge >= endAge;
     p.antardashas = antardashas(p.lord, p.fullYears, p.trueStartAge);
     if (includeWindows) {
       p.start = atAge(p.trueStartAge);

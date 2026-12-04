@@ -15,12 +15,12 @@ const NAK_ARC = 360 / 27;
 const VIM_LORDS = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
 const houseNum = (h) => { const m = String(h || '').match(/\d+/); return m ? Number(m[0]) : null; };
 
-async function getReading(input) {
+async function getReading(input, kundli) {
   const { lang } = input;
   const skipAi = !!input.skipAi;
   const birth = { lat: input.lat, lng: input.lng, dob: input.dob, tob: input.tob, tz: input.tz, place: input.place };
 
-  const k = await getKundli(birth);
+  const k = kundli ?? await getKundli(birth);
   const d = (k && k.data) || {};
   const planets = d.planets || [];
 

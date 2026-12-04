@@ -4,16 +4,16 @@ const { getKundli, getGochar } = require('./vedastro.service');
 const { computeRemedies } = require('../utils/remedies');
 const ai = require('./ai.service');
 
-async function getRemedies(input) {
+async function getRemedies(input, kundli, gocharResult) {
   const { lang } = input;
   const skipAi = !!input.skipAi;
   const birth = { lat: input.lat, lng: input.lng, dob: input.dob, tob: input.tob, tz: input.tz, place: input.place };
 
-  const k = await getKundli(birth);
+  const k = kundli ?? await getKundli(birth);
   const d = (k && k.data) || {};
 
   let sadeSati = { active: false, dhaiya: false, phase: null, phaseHi: null };
-  try { const g = await getGochar(birth); if (g && g.sadeSati) sadeSati = g.sadeSati; } catch (_) { /* gochar optional */ }
+  try { const g = gocharResult ? (await gocharResult).value : await getGochar(birth, k); if (g && g.sadeSati) sadeSati = g.sadeSati; } catch (_) { /* gochar optional */ }
 
   const remedies = computeRemedies({
     ascendant: d.ascendant || null,

@@ -10,13 +10,13 @@ const SIGN_IDX = SIGN_ORDER.reduce((a, s, i) => { a[s] = i; return a; }, {});
 const houseFrom = (signName, moonIdx) => { const si = SIGN_IDX[signName]; return (si == null || moonIdx == null) ? null : (((si - moonIdx) % 12) + 12) % 12 + 1; };
 const JUP_GOOD = [2, 5, 7, 9, 11];
 
-async function getTransitForecast(input) {
+async function getTransitForecast(input, kundli) {
   let { lat, lng, place, tz, lang } = input;
   const skipAi = !!input.skipAi;
   tz = tz || '+05:30';
   const birth = { lat, lng, dob: input.dob, tob: input.tob, tz, place };
 
-  const k = await getKundli(birth);
+  const k = kundli ?? await getKundli(birth);
   const d = (k && k.data) || {};
   const moonSign = d.moonSign;
   const moonIdx = moonSign != null ? SIGN_IDX[moonSign] : null;

@@ -1,7 +1,7 @@
 'use strict';
 
-const { getKundli, getDasha, getYoga, getGochar } = require('./vedastro.service');
-const { getVargaCharts } = require('./varga.service');
+const { getKundli, getDasha, getGochar } = require('./vedastro.service');
+const { chartsFromKundli } = require('./varga.service');
 const { getReading } = require('./reading.service');
 const { getLifeTimeline } = require('./lifeTimeline.service');
 const { getRemedies } = require('./remedies.service');
@@ -101,6 +101,9 @@ function activeDashaFrom(timeline, dasha) {
       fromYear: current.fromYear,
       toYear: current.toYear,
       nature: current.nature,
+      start: current.start,
+      end: current.end,
+      antardasha: current.antardashas?.find(period => period.current) || null,
       phala: current.phala || null,
     };
   }
@@ -108,53 +111,13 @@ function activeDashaFrom(timeline, dasha) {
   return first ? { lord: first.lord, start: first.start, end: first.end, durationText: first.durationText } : null;
 }
 
-function pickPredictions(reading, domainKey) {
-  const list = Array.isArray(reading && reading.predictions) ? reading.predictions : [];
-  const keyMap = {
-    marriage: ['marriage', 'relationship', 'venus', '7th'],
-    career: ['career', 'work', 'status', 'profession', '10th'],
-    finance: ['finance', 'wealth', 'money', '2nd', '11th'],
-    health: ['health', 'vitality', '6th', 'lagna'],
-    children: ['children', 'creativity', '5th'],
-    property: ['property', 'home', 'comfort', '4th'],
-    family: ['family', 'parents', 'roots', '2nd', '12th'],
-  };
-  const needles = keyMap[domainKey] || [];
-  const scored = list
-    .map((p) => {
-      const hay = `${p.key || ''} ${p.category || ''} ${p.title && p.title.en || ''} ${p.text && p.text.en || ''}`.toLowerCase();
-      const score = needles.reduce((n, s) => n + (hay.includes(s) ? 1 : 0), 0);
-      return { p, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 2)
-    .map((x) => x.p);
-  return scored;
-}
-
-function buildDomains({ reading, timeline, transitForecast }) {
-  const current = timeline && Array.isArray(timeline.periods) ? timeline.periods.find((p) => p.current) : null;
-  const favorableYears = transitForecast && Array.isArray(transitForecast.years)
-    ? transitForecast.years
-      .filter((y) => y.guru && y.guru.kind === 'good')
-      .slice(0, 4)
-      .map((y) => y.year)
-    : [];
-
-  return DOMAIN_CONFIG.map((domain) => {
-    const predictions = pickPredictions(reading, domain.key);
-    return {
-      ...domain,
-      summary: predictions[0] ? predictions[0].text : null,
-      supportingPredictions: predictions,
-      timing: {
-        currentDashaLord: current ? current.lord : null,
-        currentDashaNature: current ? current.nature : null,
-        favorableYears,
-      },
-      confidence: predictions.length ? 'calculated' : 'needs-deeper-rules',
-    };
+function buildDomains({ reading }) {
+  const categories = { career: 'career', finance: 'wealth' };
+  const predictions = reading?.predictions || [];
+  return DOMAIN_CONFIG.map(domain => {
+    const match = predictions.find(item => categories[domain.key] && item.category === categories[domain.key]);
+    return { ...domain, summary: match?.text || null, supportingPredictions: match ? [match] : [],
+      confidence: match ? 'calculated' : 'unavailable' };
   });
 }
 
@@ -231,24 +194,21 @@ async function getBrihatKundli(input) {
   const birth = { lat: input.lat, lng: input.lng, dob: input.dob, tob: input.tob, tz: input.tz, place: input.place };
   const lang = input.lang;
 
-  const kundliResult = await settle('kundli', () => getKundli(birth));
-  if (!kundliResult.ok) {
-    const error = new Error(kundliResult.error);
-    error.status = 502;
-    throw error;
-  }
-  const kundli = kundliResult.value;
-  const nowY = new Date().getFullYear();
+  const kundli = await getKundli(birth);
+  const location = kundli.data.location;
+  const resolvedBirth = { ...birth, lat: location.Latitude, lng: location.Longitude };
+  const nowY = new Date(Date.now() + eph.parseTzMin(birth.tz) * 60000).getUTCFullYear();
 
+  const gocharTask = settle('gochar', () => getGochar(resolvedBirth, kundli));
   const [vargaResult, dashaResult, yogaResult, readingResult, timelineResult, remediesResult, gocharResult, transitResult] = await Promise.all([
-    settle('varga', () => getVargaCharts(birth)),
-    settle('dasha', () => getDasha(birth)),
-    settle('yoga', () => getYoga(birth)),
-    settle('reading', () => getReading({ ...birth, lang, skipAi: true })),
-    settle('timeline', () => getLifeTimeline({ ...birth, lang, skipAi: true })),
-    settle('remedies', () => getRemedies({ ...birth, lang, skipAi: true })),
-    settle('gochar', () => getGochar(birth)),
-    settle('transitForecast', () => getTransitForecast({ ...birth, lang, skipAi: true, fromYear: nowY, toYear: nowY + 4 })),
+    settle('varga', () => chartsFromKundli(kundli)),
+    settle('dasha', () => getDasha(resolvedBirth, kundli)),
+    settle('yoga', () => ({ yogas: kundli.data.yogas || [] })),
+    settle('reading', () => getReading({ ...resolvedBirth, lang, skipAi: true }, kundli)),
+    settle('timeline', () => getLifeTimeline({ ...resolvedBirth, lang, skipAi: true }, kundli)),
+    settle('remedies', () => getRemedies({ ...resolvedBirth, lang, skipAi: true }, kundli, gocharTask)),
+    gocharTask,
+    settle('transitForecast', () => getTransitForecast({ ...resolvedBirth, lang, skipAi: true, fromYear: nowY, toYear: nowY + 4 }, kundli)),
   ]);
 
   const optional = {
@@ -394,10 +354,11 @@ async function getBrihatKundli(input) {
     // time context
     const localMin = bh * 60 + bmin;
     const civil = new Date(by, bm - 1, bd, 12);
-    const sunrise = eph.riseSetMinutes('Sun', civil, input.lat, input.lng, tzMin, 1);
-    const sunset = eph.riseSetMinutes('Sun', civil, input.lat, input.lng, tzMin, -1);
-    const sr = sunrise == null ? 360 : sunrise;
-    const ss = sunset == null ? 1080 : sunset;
+    const sunrise = eph.riseSetMinutes('Sun', civil, resolvedBirth.lat, resolvedBirth.lng, tzMin, 1);
+    const sunset = eph.riseSetMinutes('Sun', civil, resolvedBirth.lat, resolvedBirth.lng, tzMin, -1);
+    if (sunrise == null || sunset == null) throw new Error('Sunrise or sunset unavailable');
+    const sr = sunrise;
+    const ss = sunset;
     let weekday = civil.getDay();
     if (localMin < sr) weekday = (weekday + 6) % 7;
     const weekdayLord = WEEKDAY_LORD[weekday];
@@ -445,7 +406,7 @@ async function getBrihatKundli(input) {
       doshas: data.doshas || [],
     },
     accuracy: {
-      calculation: 'high',
+      calculation: 'astronomical',
       engine: 'Real astronomical planetary positions + Lahiri ayanamsa + exact birth coordinates',
       requires: [
         'Exact birth time',

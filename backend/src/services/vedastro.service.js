@@ -473,14 +473,14 @@ async function loadKundli({ cacheKey, input, location, stdTime, birthDate, ayan,
 
 // ── Vimshottari Dasha (current + upcoming Mahadashas) ──
 const pad2 = (n) => (n < 10 ? '0' : '') + n;
-async function getDasha(input) {
+async function getDasha(input, kundli) {
   const { dob, tob, tz } = input;
   if (!dob || !tob) throw Object.assign(new Error('dob (DD-MM-YYYY) aur tob (HH:MM) chahiye'), { status: 400 });
   const ayan = env.vedastro.ayanamsa;
 
   // Reuse the birth Moon convention from Kundli without requiring another
   // provider request for Lahiri.
-  const chart = isLahiri(ayan) ? null : await getKundli({ ...input, tz: tz || '+05:30' });
+  const chart = kundli ?? (isLahiri(ayan) ? null : await getKundli({ ...input, tz: tz || '+05:30' }));
   const moonLongitude = chart?.data.planets.find(planet => planet.planet === 'Moon')?.nirayanaLongitude;
   return { ayanamsa: ayan, source: 'local-vimshottari', ...localDasha({ dob, tob, tz: tz || '+05:30' }, moonLongitude) };
 }
@@ -1226,7 +1226,7 @@ async function getLahiriTransitSnapshot(now, location, tz) {
   });
 }
 
-async function getGochar(input) {
+async function getGochar(input, kundli) {
   let { lat, lng, dob, tob, tz, place } = input;
   tz = tz || '+05:30';
   if ((lat == null || lng == null) && place) {
@@ -1238,7 +1238,7 @@ async function getGochar(input) {
   const location = { Name: place || 'Place', Latitude: Number(lat), Longitude: Number(lng) };
 
   // natal Moon + Lagna (getKundli — forever cached)
-  const natal = await getKundli({ lat, lng, dob, tob, tz, place });
+  const natal = kundli ?? await getKundli({ lat, lng, dob, tob, tz, place });
   const nd = (natal && natal.data) || {};
   const natalMoonSign = nd.moonSign || null;
   const natalAsc = nd.ascendant || null;

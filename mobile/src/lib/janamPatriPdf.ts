@@ -28,7 +28,7 @@ const HPOS: Record<number, [number, number]> = {
 
 const planetAbbr = (p: string, hi: boolean) => (hi ? PLANET_ABBR_HI[p] : PLANET_ABBR[p]) || p.slice(0, 2);
 // SVG chart string for any style (north/south/east) — for the PDF
-function svgChart(title: string, planets: ApiPlanet[], ascendant: string | null | undefined, hi = false): string {
+export function svgChart(title: string, planets: ApiPlanet[], ascendant: string | null | undefined, hi = false): string {
   const byHouse: Record<number, string[]> = {};
   (planets || []).forEach((p) => {
     const si = SIGN_LIST.indexOf(p.sign || '');

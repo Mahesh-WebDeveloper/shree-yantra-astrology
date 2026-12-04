@@ -1,6 +1,8 @@
 // Builds a Vedic-themed Brihat Kundli (बृहत कुंडली) HTML for expo-print → PDF.
 // Pure string builder — fed by the /api/brihat-kundli aggregator response.
 import { BrihatKundliResponse } from './api';
+import { svgChart } from './janamPatriPdf';
+import { aDosha, aYoga, aYogaDetail } from '../i18n/astro';
 
 export interface BrihatPdfPerson { name?: string; gender?: string; dob: string; tob: string; place: string; lang?: 'en' | 'hi' }
 
@@ -46,6 +48,22 @@ export function buildBrihatHtml(person: BrihatPdfPerson, report: BrihatKundliRes
   const s = report.summary || {};
   const planets = (report.data?.kundli?.data?.planets || []).filter((x) => x.sign);
 
+  const charts = (report.data?.varga?.data.charts || []).filter(chart => ['D1', 'D9', 'MOON'].includes(chart.code) && chart.ascendantSign);
+  const chartsHtml = section(pickLang(hi, 'Birth charts', 'कुंडली चक्र'),
+    charts.map(chart => svgChart(hi ? chart.nameHi || chart.code : chart.name, chart.planets, chart.ascendantSign, hi)).join(''));
+  const birth = report.data?.reading?.birthPanchang;
+  const birthPanchangHtml = birth ? section(pickLang(hi, 'Panchang at birth', 'जन्म का पंचांग'), '<p>' + [
+    hi ? birth.tithi.pakshaHi + ' ' + birth.tithi.hi : birth.tithi.paksha + ' ' + birth.tithi.name,
+    hi ? birth.nakshatra.hi + ' · चरण ' + birth.nakshatra.pada : birth.nakshatra.name + ' · Pada ' + birth.nakshatra.pada,
+    hi ? birth.yoga.hi : birth.yoga.name,
+    hi ? birth.karana.hi : birth.karana.name,
+  ].map(esc).join(' · ') + '</p>') : '';
+  const transitBody = (report.data?.transitForecast?.years || []).map(year => `<tr><td>${year.year}</td><td>${esc(signName(year.shani.sign, hi))} ${esc(hi ? year.shani.eventHi : year.shani.event)}</td><td>${esc(signName(year.guru.sign, hi))}</td></tr>`);
+  const transitHtml = transitBody.length ? section(pickLang(hi, 'Saturn and Jupiter on 1 July', '1 जुलाई को शनि और गुरु की स्थिति'),
+    table(pickLang(hi, '<tr><th>Year</th><th>Saturn</th><th>Jupiter</th></tr>', '<tr><th>वर्ष</th><th>शनि</th><th>गुरु</th></tr>'), transitBody)) : '';
+  const readingHtml = (report.domains || []).filter(domain => domain.summary)
+    .map(domain => section(esc(tr(domain.title)), '<p>' + esc(tr(domain.summary).replace(/\s*\((?:classical|BPHS|Phaldeepika|Mansagari)\)/gi, '')) + '</p>')).join('');
+
   // ── Avakhada Chakra ──
   const a = report.avakhada;
   const avRows = a ? [
@@ -72,9 +90,9 @@ export function buildBrihatHtml(person: BrihatPdfPerson, report: BrihatKundliRes
 
   const yogas = report.data?.yoga?.yogas || [];
   const doshas = s.doshas || [];
-  const ydBody = `${doshas.length ? `<div class="detailbox">${doshas.map((d: any) => `<div><b>${esc(hi ? (d.nameHi || d.name) : d.name)}:</b> ${statusText(hi, !!d.present)}</div>`).join('')}</div>` : ''}${yogas.length ? `<ul>${yogas.slice(0, 14).map((y) => {
-    const yn = hi ? ((y as any).nameHi || String(y.name || '').replace(/Yoga$/i, 'योग')) : y.name;
-    const yd = hi ? ((y as any).descriptionHi || y.description || '') : (y.description || '');
+  const ydBody = `${doshas.length ? `<div class="detailbox">${doshas.map((d: any) => `<div><b>${esc(hi ? (d.nameHi || aDosha(d.name, 'hi')) : d.name)}:</b> ${statusText(hi, !!d.present)}</div>`).join('')}</div>` : ''}${yogas.length ? `<ul>${yogas.slice(0, 14).map((y) => {
+    const yn = hi ? ((y as any).nameHi || aYoga(y.name, 'hi')) : y.name;
+    const yd = hi ? ((y as any).descriptionHi || aYogaDetail(y.description, 'hi') || '') : (y.description || '');
     return `<li><b>${esc(yn)}</b>${yd ? ' — ' + esc(yd) : ''}</li>`;
   }).join('')}</ul>` : ''}`;
   const ydHtml = (yogas.length || doshas.length) ? section(pickLang(hi, 'Yogas and Doshas', 'योग और दोष'), ydBody) : '';
@@ -188,6 +206,7 @@ export function buildBrihatHtml(person: BrihatPdfPerson, report: BrihatKundliRes
   .explain-only { border-style:solid; background:#fff8e6; }
   .table-section { overflow:visible; }
   .foot { text-align:center; color:#7a5a1e; font-size:10.5px; margin:0; border-top:1px dashed #c89d32; padding-top:10px; line-height:1.45; }
+.chartbox{display:inline-block;vertical-align:top;text-align:center;width:32%;break-inside:avoid}.chartbox svg{width:100%;height:auto}.ctitle{font-weight:700}
 </style></head>
 <body><div class="page-border" aria-hidden="true"></div><main class="patri">
 <section class="pdf-section cover">
@@ -205,6 +224,8 @@ export function buildBrihatHtml(person: BrihatPdfPerson, report: BrihatKundliRes
   </div>
   <div class="calcnote"><b>${pickLang(hi, 'Calculation Basis', 'गणना का आधार')}:</b> ${hi ? 'वास्तविक ग्रह-स्थितियां, लाहिड़ी अयनांश और शास्त्रीय ज्योतिषीय संकेत। व्याख्याएं पारंपरिक संकेत हैं, निश्चित परिणाम नहीं।' : esc(eng) + '. ' + esc(report.accuracy?.note || 'Astronomical values are computed; interpretations are traditional indications, not guaranteed outcomes.')}</div>
 </section>
+  ${chartsHtml}
+  ${birthPanchangHtml}
   ${reportScopeHtml}
   ${readingGuideHtml}
   ${avHtml}
@@ -221,6 +242,8 @@ export function buildBrihatHtml(person: BrihatPdfPerson, report: BrihatKundliRes
   ${numExplainHtml}
   ${jHtml}
   ${jExplainHtml}
+  ${transitHtml}
+  ${readingHtml}
   ${vHtml}
   ${vExplainHtml}
   ${kpHtml}
