@@ -58,7 +58,7 @@ export function HelpScreen({ navigation }: any) {
   const dialog = useDialog();
   const { config } = useAppConfig();
   const hi = useLang().lang === 'hi';
-  const supportEmail = config.support?.email || 'support@shreeyantra.app';
+  const supportEmail = config.support?.email || 'shreeyantraapp@gmail.com';
   const [openFaq, setOpenFaq] = useState(0); // first open by default (matches web)
 
   // FAQ admin-panel se (fallback static)

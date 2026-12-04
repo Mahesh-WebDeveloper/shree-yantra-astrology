@@ -199,7 +199,7 @@ async function run() {
 
   const cfg = await AppConfig.getGlobal();
   let changed = false;
-  if (!cfg.support || !cfg.support.email) { cfg.support = { email: 'support@shreeyantra.app', phone: '+91 90000 00000' }; changed = true; }
+  if (!cfg.support || !cfg.support.email) { cfg.support = { email: 'shreeyantraapp@gmail.com', phone: '+91 90000 00000' }; changed = true; }
   if (!cfg.onboardingSlides || cfg.onboardingSlides.length === 0) {
     cfg.onboardingSlides = [
       { title: 'Discover Your Cosmic Path', subtitle: 'Personalised Vedic horoscopes & kundli analysis.', order: 0, isActive: true },

@@ -15,7 +15,7 @@ const SCR_KEY = 'sy.screens';
 const FALLBACK: AppConfigData = {
   onboardingSlides: [],
   homeBanners: [],
-  support: { email: 'support@shreeyantra.app', phone: '' },
+  support: { email: 'shreeyantraapp@gmail.com', phone: '' },
   branding: { appName: 'Shree Yantra', tagline: 'Astrology', logoUrl: '' },
   appVersion: '1.0.0',
   featureFlags: {},
