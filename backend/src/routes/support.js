@@ -17,6 +17,9 @@ const sendLimit = rateLimit({
 const threads = () => mongoose.connection.collection('supportthreads');
 const messages = () => mongoose.connection.collection('supportmessages');
 const objectId = value => mongoose.isObjectIdOrHexString(value) ? new mongoose.Types.ObjectId(value) : null;
+// The original support collections stored references as strings. Read both
+// formats so the inbox can also open conversations with BSON references.
+const reference = id => ({ $in: [String(id), objectId(id)] });
 const attachmentsRoot = path.resolve(__dirname, '../../uploads/support');
 const pageSize = 40;
 
@@ -49,7 +52,7 @@ function messageInput(req) {
 
 async function listMessages(thread, before) {
   if (!thread) return { messages: [], next: null };
-  const filter = { thread: thread._id };
+  const filter = { thread: reference(thread._id) };
   if (before !== undefined) {
     const cursor = await messages().findOne({ ...filter, _id: objectId(before) });
     if (!cursor) throw Object.assign(new Error('Message page not found.'), { status: 404 });
@@ -64,7 +67,7 @@ async function saveMessage(thread, user, senderRole, input) {
   const now = new Date();
   const key = createHash('sha256').update([thread._id, user._id, senderRole, input.requestId].join(':')).digest('hex');
   const record = {
-    _id: objectId(key.slice(0, 24)), thread: thread._id, sender: user._id,
+    _id: objectId(key.slice(0, 24)), thread: String(thread._id), sender: String(user._id),
     senderRole, body: input.body, createdAt: now, updatedAt: now,
   };
   await messages().updateOne({ _id: record._id }, { $setOnInsert: record }, { upsert: true });
@@ -90,20 +93,20 @@ async function saveMessage(thread, user, senderRole, input) {
 }
 
 router.get('/support/messages', requireAuth, asyncHandler(async (req, res) => {
-  const thread = await threads().findOne({ user: req.user._id });
+  const thread = await threads().findOne({ user: reference(req.user._id) });
   res.json(await listMessages(thread, req.query.before));
 }));
 
 router.post('/support/messages', requireAuth, sendLimit, asyncHandler(async (req, res) => {
   const input = messageInput(req);
   const user = req.user;
-  let thread = await threads().findOne({ user: user._id });
+  let thread = await threads().findOne({ user: reference(user._id) });
   if (!thread) {
     await threads().updateOne({ _id: user._id }, { $setOnInsert: {
-      user: user._id, userName: user.name, userEmail: user.email, userPhone: user.phone,
+      user: String(user._id), userName: user.name, userEmail: user.email, userPhone: user.phone,
       status: 'open', createdAt: new Date(),
     } }, { upsert: true });
-    thread = await threads().findOne({ _id: user._id, user: user._id });
+    thread = await threads().findOne({ _id: user._id, user: reference(user._id) });
   }
   res.status(201).json({ message: await saveMessage(thread, user, 'user', input) });
 }));
@@ -133,7 +136,7 @@ router.post('/admin/support/threads/:id/messages', adminOnly, sendLimit, asyncHa
 async function sendImage(req, res, admin, next) {
   const message = await messages().findOne({ _id: objectId(req.params.id) });
   const file = imageFile(message);
-  if (!file || (!admin && !await threads().findOne({ _id: message.thread, user: req.user._id }))) {
+  if (!file || (!admin && !await threads().findOne({ _id: objectId(message.thread), user: reference(req.user._id) }))) {
     return res.sendStatus(404);
   }
   res.sendFile(file, { root: attachmentsRoot, dotfiles: 'deny', cacheControl: false }, error => {
