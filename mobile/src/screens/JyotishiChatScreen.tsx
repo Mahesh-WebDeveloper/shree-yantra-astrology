@@ -164,7 +164,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       setHistory(turns => retryId ? turns.map(turn => turn.id === retryId ? pending : turn) : [pending, ...turns]);
       if (!retryId) listRef.current?.scrollToOffset({ offset: 0, animated: false });
       try {
-        const response = await askAiAstrologer({ ...birth, question: text, previous });
+        const response = await askAiAstrologer({ ...birth, question: text, previous, appLanguage: hi ? 'hi' : 'en' });
         track('ai_ask', undefined, { length: text.length });
         setHistory((turns) => turns.map((turn) => turn.id === id
           ? { ...turn, response, loading: false, animateReply: true, error: undefined } : turn));

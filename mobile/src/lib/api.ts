@@ -979,8 +979,8 @@ export interface AiAstrologerResponse {
   basis?: DailyPrediction['basis'];
   contextForChat?: Record<string, any>;
 }
-export const askAiAstrologer = (input: KundliInput & { name?: string; question: string; previous?: { question: string; answer: string }[] }) =>
-  post<AiAstrologerResponse>('/api/ai/ask-astrologer', { ...input, lang: apiLang }, 'POST', 50000);
+export const askAiAstrologer = (input: KundliInput & { appLanguage?: "hi" | "en"; name?: string; question: string; previous?: { question: string; answer: string }[] }) =>
+  post<AiAstrologerResponse>('/api/ai/ask-astrologer', { ...input, lang: input.appLanguage ?? apiLang, appLanguage: input.appLanguage ?? apiLang }, 'POST', 50000);
 
 // ── User app-data sync (jaap counts, bookmarks, progress, samagri, prefs) ──
 // Server source-of-truth; PUT partial patch bhejta hai aur server MERGE karke

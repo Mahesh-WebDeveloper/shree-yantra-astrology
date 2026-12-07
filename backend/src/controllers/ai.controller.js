@@ -61,7 +61,7 @@ exports.askAstrologer = asyncHandler(async (req, res) => {
 
   const { dob, tob, tz, place, lat, lng } = birth;
   const response = await ai.askAstrologer({ dob, tob, tz, place, lat, lng, question,
-    gender: birth.gender, name: req.user?.name || req.body.name, lang: req.body.lang, previous: req.body.previous }, req.user?._id);
+    gender: birth.gender, name: req.user?.name || req.body.name, lang: (req.body.appLanguage ?? req.body.lang) === 'hi' ? 'hi' : 'en', previous: req.body.previous }, req.user?._id);
 
   // save history — best-effort, jawab kabhi block/fail na ho
   if (req.user) {

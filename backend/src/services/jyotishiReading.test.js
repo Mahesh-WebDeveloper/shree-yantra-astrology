@@ -83,13 +83,13 @@ test('sani spelling and its timing follow-up get the calculated answer even afte
   const stale = [{ question, answer: 'शनि तुला में हैं।' }];
   for (const q of [question, 'aur kab tak?']) {
     const reply = await read({ ...birth, question: q }, stale, at, ['D1']);
-    assert.match(reply.answer, /Dhaiya chal rahi hai/);
-    assert.match(reply.answer, /kareeb 3 June 2027 tak/);
-    assert.match(reply.answer, /20 October 2027/);
-    assert.match(reply.answer, /23 February 2028/);
+    assert.match(reply.answer, /ढैय्या चल रही है/);
+    assert.match(reply.answer, /करीब 3 जून 2027 तक/);
+    assert.match(reply.answer, /20 अक्तूबर 2027|20 अक्टूबर 2027/);
+    assert.match(reply.answer, /23 फ़रवरी 2028|23 फरवरी 2028/);
     assert.doesNotMatch(reply.answer, /तुला|मीन|क्रमांक|भाव|गोचर|29 मार्च 2025/);
-    assert.match(reply.vedastroBasis.join(' '), /Pisces.*house 8/);
-    assert.match(reply.sections[0].text, /29 March 2025/);
+    assert.match(reply.vedastroBasis.join(' '), /मीन.*भाव 8/);
+    assert.match(reply.sections[0].text, /29 मार्च 2025/);
   }
   assert.equal(fetch.mock.callCount(), 0);
 });
