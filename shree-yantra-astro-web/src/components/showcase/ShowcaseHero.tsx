@@ -120,7 +120,7 @@ export function ShowcaseHero() {
             transition={{ delay: 0.34, duration: 0.6 }}
             className="mt-4 text-center text-[13px] font-semibold text-[var(--sy-gold-strong)] lg:text-left"
           >
-            {hi ? '₹1 में 7 दिन का प्रीमियम ट्रायल' : '7-day premium trial at just ₹1'}
+            {hi ? '₹1 में 1 दिन का प्रीमियम ट्रायल' : '1-day premium trial at just ₹1'}
           </motion.p>
 
           <motion.div

@@ -21,6 +21,22 @@ test('birth time changes the natal houses, while transits use the time of the qu
   assert.equal(Object.keys(morning.facts).filter(k => k.startsWith('now_')).length, 9);
 });
 
+test('Mahesh has distinct career and marriage evidence across the mahadasha boundary', async t => {
+  t.mock.method(Kundli, 'findOne', async () => null);
+  const f = await readingFacts({ name: 'Mahesh', gender: 'Male', dob: '19-04-2005', tob: '22:00', tz: '+05:30',
+    place: 'Agolai, Jodhpur', lat: 26.285, lng: 72.635 }, new Date('2026-12-07T06:00:00Z'), 'career', ['D10']);
+  assert.equal(f.identity.age, 21);
+  assert.equal(f.placements.Sun.sign, 'Aries');
+  assert.equal(f.placements.Sun.house, 'House6');
+  assert.equal(f.placements.Sun.dignity, 'exalted');
+  assert.equal(f.houses[7].sign, 'Taurus');
+  assert.equal(f.navamsha.lagna, 'Scorpio');
+  assert.equal(f.timeline.currentAntar.lord, 'Ketu');
+  assert.equal(f.timeline.currentAntar.end, f.timeline.nextMaha.start);
+  assert.equal(f.timeline.nextMaha.start.slice(0,10), '2027-03-28');
+  assert.deepEqual(f.timeline.nextAntars.map(a => [a.maha, a.lord]), [['Sun','Sun'], ['Sun','Moon']]);
+});
+
 test('paid quota failure and invalid evidence preserve the turn through fallback; failed routes cool down', async t => {
   const oldPaid = process.env.CHAT_GEMINI_PAID_API_KEY;
   const original = { ...env.ai };
@@ -39,13 +55,14 @@ test('paid quota failure and invalid evidence preserve the turn through fallback
     const key = opts.headers['x-goog-api-key'] || opts.headers.Authorization;
     routes.push(key);
     const body = JSON.parse(opts.body);
-    assert.equal(body.contents?.[0].parts[0].text || body.messages?.[1].content, prompt);
+    const messages = body.contents?.map(t => [t.role, t.parts[0].text]) || body.messages.slice(1).map(t => [t.role, t.content]);
+    assert.deepEqual(messages, [['user', 'When?'], [body.contents ? 'model' : 'assistant', 'In this period.'], ['user', prompt]]);
     if (key === 'test-paid') return new Response('', { status: 429 });
     if (key === 'test-spare') return Response.json({ candidates: [{ finishReason: 'STOP',
       content: { parts: [{ text: JSON.stringify({ ...reply, fact_ids: ['invented'] }) }] } }] });
     return Response.json({ choices: [{ message: { content: JSON.stringify(reply) } }] });
   });
-  const ask = () => generateChatReply('system', prompt, out => shape(out, facts, 'Why?', false));
+  const ask = () => generateChatReply('system', prompt, out => shape(out, facts, 'Why?', false), [{ question: 'When?', answer: 'In this period.' }]);
   assert.deepEqual((await ask()).vedastroBasis, [facts.dasha]);
   assert.deepEqual((await ask()).vedastroBasis, [facts.dasha]);
   assert.deepEqual(routes, ['test-paid', 'test-spare', 'Bearer test-backup', 'Bearer test-backup']);
@@ -66,13 +83,13 @@ test('sani spelling and its timing follow-up get the calculated answer even afte
   const stale = [{ question, answer: 'शनि तुला में हैं।' }];
   for (const q of [question, 'aur kab tak?']) {
     const reply = await read({ ...birth, question: q }, stale, at, ['D1']);
-    assert.match(reply.answer, /ढैय्या चल रही है/);
-    assert.match(reply.answer, /करीब 3 जून 2027 तक/);
-    assert.match(reply.answer, /20 अक्तूबर 2027|20 अक्टूबर 2027/);
-    assert.match(reply.answer, /23 फ़रवरी 2028|23 फरवरी 2028/);
+    assert.match(reply.answer, /Dhaiya chal rahi hai/);
+    assert.match(reply.answer, /kareeb 3 June 2027 tak/);
+    assert.match(reply.answer, /20 October 2027/);
+    assert.match(reply.answer, /23 February 2028/);
     assert.doesNotMatch(reply.answer, /तुला|मीन|क्रमांक|भाव|गोचर|29 मार्च 2025/);
-    assert.match(reply.vedastroBasis.join(' '), /मीन.*भाव 8/);
-    assert.match(reply.sections[0].text, /29 मार्च 2025/);
+    assert.match(reply.vedastroBasis.join(' '), /Pisces.*house 8/);
+    assert.match(reply.sections[0].text, /29 March 2025/);
   }
   assert.equal(fetch.mock.callCount(), 0);
 });

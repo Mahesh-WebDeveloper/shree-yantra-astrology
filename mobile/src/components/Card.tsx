@@ -45,12 +45,6 @@ export function Card({ children, style, contentStyle, padded = true, radius = ra
           contentStyle,
         ]}
       >
-        <View
-          style={[
-            styles.topGlow,
-            { backgroundColor: theme.isDark ? 'rgba(252,232,168,0.45)' : 'rgba(15,23,42,0.10)' },
-          ]}
-        />
         {children}
       </View>
     </LinearGradient>
@@ -66,12 +60,5 @@ const styles = StyleSheet.create({
   },
   card: {
     overflow: 'hidden',
-  },
-  topGlow: {
-    position: 'absolute',
-    top: 0,
-    left: '14%',
-    right: '14%',
-    height: 1,
   },
 });

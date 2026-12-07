@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import { BrandLogo } from '../components/BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated, Easing, ScrollView } from 'react-native';
@@ -24,12 +25,14 @@ const LANGS: { code: Choice; glyph: string; title: string; native: string; line:
 
 // A glowing gold mandala medallion with the language's script glyph in the centre.
 function ScriptMedallion({ glyph, active, theme }: { glyph: string; active: boolean; theme: Theme }) {
+  const reduced = useReducedMotion();
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduced) return;
     const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 16000, easing: Easing.linear, useNativeDriver: true }));
     a.start();
     return () => a.stop();
-  }, [spin]);
+  }, [spin, reduced]);
   const rot = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const palette = onboardingPalette(theme);
   const gold = palette.gold;
@@ -60,7 +63,7 @@ function ScriptMedallion({ glyph, active, theme }: { glyph: string; active: bool
 function LangCard({ item, active, onPress, theme, anim }: { item: (typeof LANGS)[number]; active: boolean; onPress: () => void; theme: Theme; anim: Animated.Value }) {
   const palette = onboardingPalette(theme);
   const { glyph, title, native, line } = item;
-  const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [26, 0] });
+  const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] });
   const border = active ? onboardingGold : ([palette.line, palette.line] as const);
   return (
     <Animated.View style={{ opacity: anim, transform: [{ translateY }] }}>
@@ -101,17 +104,26 @@ export function LanguageSelectScreen({ navigation, route }: any) {
   const isSettings = route?.params?.mode === 'settings';
   const next: string = route?.params?.next || 'PhoneAuth';
 
+  const reduced = useReducedMotion();
   const fade = useRef(new Animated.Value(0)).current;
   const cardAnims = useRef(LANGS.map(() => new Animated.Value(0))).current;
   const railRef = useRef<ScrollView>(null);
 
   useEffect(() => {
-    Animated.timing(fade, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    Animated.stagger(
-      130,
-      cardAnims.map((a) => Animated.spring(a, { toValue: 1, useNativeDriver: true, damping: 14, stiffness: 130 }))
-    ).start();
-  }, [fade, cardAnims]);
+    if (reduced) {
+      fade.setValue(1);
+      cardAnims.forEach(value => value.setValue(1));
+      return;
+    }
+    const entrance = Animated.parallel([
+      Animated.timing(fade, { toValue: 1, duration: 280, useNativeDriver: true }),
+      Animated.stagger(72, cardAnims.map(value => Animated.timing(value, {
+        toValue: 1, duration: 330, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+      }))),
+    ]);
+    entrance.start();
+    return () => entrance.stop();
+  }, [fade, cardAnims, reduced]);
 
   const pick = (c: Choice, _idx: number) => {
     setChoice(c);

@@ -426,6 +426,8 @@ export interface OtpRequestResponse {
   expiresInSeconds?: number;
 }
 export interface VerifyOtpResponse { token: string; user: AuthUser; isNew: boolean; profileComplete: boolean }
+export const truecallerLogin = (input: { code: string; verifier: string }) =>
+  post<VerifyOtpResponse>('/api/auth/truecaller', input);
 export const requestOtp = (phone: string, lang: 'en' | 'hi') =>
   post<OtpRequestResponse>('/api/auth/send-otp', { mobile: phone, lang });
 export const resendOtp = (phone: string, requestId: string, lang: 'en' | 'hi') =>

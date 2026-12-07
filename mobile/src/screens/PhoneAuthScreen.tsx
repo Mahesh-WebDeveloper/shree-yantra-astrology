@@ -15,13 +15,15 @@ import { useTheme } from '../theme/ThemeProvider';
 import { onboardingGold, onboardingHeading, onboardingInk, onboardingPalette } from '../theme/onboarding';
 import { fonts } from '../theme/tokens';
 import { hPress, hError, hSuccess, hTap } from '../lib/haptics';
-import { verifyMsg91WidgetSession, googleLogin } from '../lib/api';
+import { verifyMsg91WidgetSession, googleLogin, truecallerLogin, type VerifyOtpResponse } from '../lib/api';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import { initializeMsg91Widget, retryMsg91WidgetOtp, sendMsg91WidgetOtp, verifyMsg91WidgetOtp } from '../lib/msg91Widget';
 import { routeAfterSignIn, saveAuth } from '../lib/auth';
 import { secureGet, secureSet } from '../lib/secureStore';
 import { registerForPush } from '../lib/notifications';
 import { track } from '../lib/analytics';
 import { isIndianMobile, normalizeIndianMobile } from '../lib/indianPhone';
+import { normalizeOtpDigits, otpFromSms } from '../lib/otpAutofill';
 import { useT, useLang } from '../i18n/LanguageProvider';
 
 const PhoneIcon = ({ color }: { color: string }) => (
@@ -66,7 +68,11 @@ const COPY = {
 type Words = typeof COPY.en;
 type Palette = ReturnType<typeof onboardingPalette>;
 type Challenge = { digits: string; requestId: string; length: number; expires: number; resendAt: number };
-type Operation = 'send' | 'verify' | 'google';
+type Operation = 'send' | 'verify' | 'google' | 'truecaller';
+const truecaller = Platform.OS === 'android' && process.env.EXPO_PUBLIC_TRUECALLER_ENABLED === 'true' ? requireOptionalNativeModule<{
+  isAvailable(): Promise<boolean>;
+  authorize(language: string): Promise<{ code: string; verifier: string } | null>;
+}>('TruecallerLogin') : null;
 
 function CodeField({ label, palette, length, code, busy, onChange }: {
   label: string; palette: Palette; length: number; code: string; busy: boolean; onChange: (value: string) => void;
@@ -87,7 +93,7 @@ function CodeField({ label, palette, length, code, busy, onChange }: {
       <TextInput
         ref={input} value={code} onChangeText={onChange}
         accessibilityLabel={label} keyboardType="number-pad" maxLength={length}
-        textContentType="oneTimeCode" autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
+        textContentType={Platform.OS === 'ios' ? 'oneTimeCode' : undefined} autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
         importantForAutofill="yes" editable={!busy} autoFocus={code.length < length}
         onFocus={lift} caretHidden underlineColorAndroid="transparent" style={styles.otpCaptureInput}
       />
@@ -124,11 +130,13 @@ export function PhoneAuthScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
 
   const [phone, setPhone] = useState('');
+  const [canUseTruecaller, setCanUseTruecaller] = useState(false);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [code, setCode] = useState('');
   const [operation, setOperation] = useState<Operation | null>(null);
   const [error, setError] = useState('');
   const [invalid, setInvalid] = useState(false);
+  const [manualSmsEntry, setManualSmsEntry] = useState(false);
   const phoneRef = useRef<TextInput>(null);
   const phoneDigits = useRef('');
   const flight = useRef<Operation | null>(null);
@@ -148,41 +156,67 @@ export function PhoneAuthScreen({ navigation }: any) {
 
   const startSms = async (length: number) => {
     if (Platform.OS !== 'android') return;
+    setManualSmsEntry(false);
     let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
       const sms = require('@pushpendersingh/react-native-otp-verify');
       smsSubscription.current?.remove();
       const listener = sms.addSmsListener((event: { status?: string; message?: string }) => {
-        if (!active.current || smsSubscription.current !== listener || event.status !== 'success' || !event.message) return;
-        const value = sms.extractOtp(event.message, length);
+        if (!active.current || smsSubscription.current !== listener) return;
+        const value = event.status === 'success' && event.message ? otpFromSms(event.message, length) : null;
+        listener.remove();
+        smsSubscription.current = null;
         if (value) {
-          listener.remove();
-          smsSubscription.current = null;
           setCode((current) => current.length === length ? current : value);
-        }
+        } else setManualSmsEntry(true);
       });
       smsSubscription.current = listener;
       const starting = process.env.EXPO_PUBLIC_OTP_SMS_RETRIEVER_READY === 'true'
-        ? sms.startSmsRetriever()
+        ? sms.startSmsRetriever().catch(() => active.current && smsSubscription.current === listener ? sms.requestPhoneNumber() : undefined)
         : sms.requestPhoneNumber(); // Starts one-message Android SMS User Consent.
-      await Promise.race([starting, new Promise<void>((resolve) => { deadline = setTimeout(resolve, 1300); })]);
-    } catch { /* Keyboard suggestions and manual entry still work. */ }
+      // A fast SMS can arrive before Play services finishes registering on a cold start.
+      // Only continue early in manual-entry mode if the device cannot arm the listener.
+      await Promise.race([starting, new Promise<never>((_, reject) => { deadline = setTimeout(() => reject(new Error('SMS listener unavailable')), 8000); })]);
+    } catch {
+      if (active.current) setManualSmsEntry(true);
+    }
     finally { if (deadline) clearTimeout(deadline); }
   };
 
-  const finishOtpLogin = async (accessToken: string, digits: string) => {
-    const response = await verifyMsg91WidgetSession({ mobile: '+91' + digits, accessToken, lang });
+  const finishPhoneLogin = async (response: VerifyOtpResponse, digits: string | null, method: 'otp' | 'truecaller') => {
     if (!active.current) return;
     await saveAuth(response.token, response.user);
     if (!active.current) return;
     completed.current = true;
     clearSms();
-    void secureSet('sy.lastVerifiedPhone', digits).catch(() => {});
+    if (digits) void secureSet('sy.lastVerifiedPhone', digits).catch(() => {});
     void registerForPush();
-    track(response.isNew ? 'register' : 'login', undefined, { method: 'otp' });
+    track(response.isNew ? 'register' : 'login', undefined, { method });
     hSuccess();
     const nextScreen = routeAfterSignIn(response.user);
     navigation.replace(nextScreen, nextScreen === 'Subscribe' ? { authScreen: 'PhoneAuth' } : undefined);
+  };
+
+  const finishOtpLogin = async (accessToken: string, digits: string) =>
+    finishPhoneLogin(await verifyMsg91WidgetSession({ mobile: '+91' + digits, accessToken, lang }), digits, 'otp');
+
+  const onTruecaller = async () => {
+    if (!truecaller || !active.current || flight.current || completed.current) return;
+    flight.current = 'truecaller';
+    setOperation('truecaller');
+    setError('');
+    Keyboard.dismiss();
+    try {
+      const credentials = await truecaller.authorize(lang);
+      if (!credentials || !active.current) return;
+      const response = await truecallerLogin(credentials);
+      await finishPhoneLogin(response, normalizeIndianMobile(response.user.phone), 'truecaller');
+    } catch {
+      if (active.current) setError(hi ? 'Truecaller से लॉगिन पूरा नहीं हुआ। मोबाइल नंबर और OTP से जारी रखें।' : 'Truecaller sign-in didn’t finish. Continue with your phone number and OTP.');
+    } finally {
+      flight.current = null;
+      if (active.current) setOperation(null);
+    }
   };
 
   const send = async (digits: string, previous?: Challenge) => {
@@ -248,7 +282,18 @@ export function PhoneAuthScreen({ navigation }: any) {
   useEffect(() => {
     active.current = true;
     let current = true;
+    let useSimHint = !truecaller;
     void initializeMsg91Widget().catch(() => {});
+    if (truecaller) {
+      void truecaller.isAvailable().then(available => {
+        useSimHint = !available;
+        if (!current) return;
+        setCanUseTruecaller(available);
+        if (available && navigation.isFocused() && !phoneRef.current?.isFocused() && !flight.current && !completed.current) {
+          void onTruecaller();
+        }
+      }).catch(() => { useSimHint = true; });
+    }
     const timer = setTimeout(async () => {
       const previous = await secureGet('sy.lastVerifiedPhone').catch(() => null);
       if (!current || phoneDigits.current || flight.current || completed.current || navigation.isFocused?.() === false) return;
@@ -256,9 +301,9 @@ export function PhoneAuthScreen({ navigation }: any) {
       if (saved) {
         phoneDigits.current = saved;
         setPhone(saved);
-        return;
       }
-      if (Platform.OS !== 'android') return;
+      if (saved) return;
+      if (Platform.OS !== 'android' || !useSimHint) return;
       try {
         const picker = require('expo-phone-number-hint');
         if (!(await picker.isAvailableAsync()) || !current || phoneDigits.current || flight.current || phoneRef.current?.isFocused()) return;
@@ -400,7 +445,10 @@ export function PhoneAuthScreen({ navigation }: any) {
         {challenge ? (
           <View style={{ gap: 18, marginTop: 8 }}>
             <CodeField label={words.otpInput} palette={palette} code={code} length={challenge.length} busy={busy}
-              onChange={(value) => { setCode(value.replace(/\D/g, '').slice(0, challenge.length)); setError(''); }} />
+              onChange={(value) => { setCode(normalizeOtpDigits(value).replace(/\D/g, '').slice(0, challenge.length)); setError(''); }} />
+            {manualSmsEntry && !error && !code && <Text style={[styles.terms, { color: palette.muted }]}>
+              {hi ? 'SMS में आया कोड यहाँ डालें। पूरा कोड डालते ही पुष्टि हो जाएगी।' : 'Enter the code from your SMS. It will be verified automatically.'}
+            </Text>}
 
             {!!error && <Text accessibilityRole="alert" style={[styles.terms, { color: palette.danger }]}>{error}</Text>}
             <Pressable accessibilityRole="button" disabled={!canVerify} onPress={() => void verify(challenge, code)}
@@ -440,6 +488,19 @@ export function PhoneAuthScreen({ navigation }: any) {
             <Text style={[styles.dividerText, { color: palette.gold }]}>{t('auth.or', 'OR')}</Text>
             <View style={[styles.line, { backgroundColor: palette.line }]} />
           </View>
+          {!challenge && canUseTruecaller && (
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void onTruecaller()}
+              style={({ pressed }) => [styles.btnShadow, { marginBottom: 6 }, pressed && styles.pressed]}>
+              <LinearGradient colors={onboardingGold} style={[styles.primaryBtn, styles.truecallerBtn]}>
+                <PhoneIcon color={onboardingInk} />
+                <Text style={styles.primaryText}>
+                  {operation === 'truecaller'
+                    ? hi ? 'Truecaller से पुष्टि हो रही है…' : 'Verifying with Truecaller…'
+                    : hi ? 'Truecaller से जारी रखें' : 'Continue with Truecaller'}
+                </Text>
+              </LinearGradient>
+            </Pressable>
+          )}
           <Pressable key={theme.name} accessibilityRole="button" onPress={() => void onGoogle()} disabled={busy}
             android_ripple={{ color: palette.ripple }}
             style={({ pressed }) => [styles.altBtn, { borderColor: palette.line, backgroundColor: palette.panel }, pressed && { transform: [{ scale: 0.98 }] }]}>
@@ -473,13 +534,14 @@ const styles = StyleSheet.create({
   otpDigit: { fontFamily: fonts.interBold, fontSize: 22 },
   otpCaptureInput: {
     position: 'absolute', left: 0, right: 0, top: 8, height: 56,
-    zIndex: 2, opacity: 0.02, color: 'transparent', backgroundColor: 'transparent', fontSize: 22,
+    zIndex: 2, color: 'transparent', backgroundColor: 'transparent', fontSize: 22,
   },
 
   resend: { alignSelf: 'center', paddingVertical: 6 },
   resendText: { fontFamily: fonts.interMed, fontSize: 13 },
 
   altWrap: { marginTop: 'auto', paddingTop: 24 },
+  truecallerBtn: { flexDirection: 'row', gap: 10 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
   line: { flex: 1, height: 1 },
   dividerText: { fontFamily: fonts.cinzelSemi, fontSize: 11, letterSpacing: 2 },

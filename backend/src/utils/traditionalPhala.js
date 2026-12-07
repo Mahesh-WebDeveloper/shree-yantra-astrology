@@ -606,7 +606,7 @@ function computeTraditionalPhala(chart) {
   return { janma, predictions };
 }
 
-module.exports = { computeTraditionalPhala, NAKSHATRA_ATTRS, GANDMOOL_NAKSHATRAS };
+module.exports = { dignityOf, computeTraditionalPhala, NAKSHATRA_ATTRS, GANDMOOL_NAKSHATRAS };
 
 /* ====================================================================== */
 /* Self-test                                                              */

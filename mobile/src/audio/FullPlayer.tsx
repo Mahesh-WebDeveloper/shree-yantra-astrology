@@ -126,7 +126,7 @@ function PlayerControls({ narrow }: { narrow: boolean }) {
   );
 }
 
-export function PlayerSheet({ hasBottomNav }: { hasBottomNav: boolean }) {
+export function PlayerSheet({ hasBottomNav, hideDock = false }: { hasBottomNav: boolean; hideDock?: boolean }) {
   const { theme } = useTheme();
   const palette = libraryPalette(theme);
   const insets = useSafeAreaInsets();
@@ -159,7 +159,7 @@ export function PlayerSheet({ hasBottomNav }: { hasBottomNav: boolean }) {
   const outlineStyle = useAnimatedStyle(() => ({ opacity: 1 - sheetProgress.value }));
   const handleStyle = useAnimatedStyle(() => ({ top: 5 + (insets.top + 2) * sheetProgress.value }));
 
-  if (!track) return null;
+  if (!track || (hideDock && !expanded)) return null;
 
   return (
     <View pointerEvents={expanded ? 'auto' : 'box-none'} style={[StyleSheet.absoluteFill, styles.host]}

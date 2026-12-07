@@ -1,3 +1,4 @@
+import { useLaunchFlight } from '../components/LaunchFlight';
 import { BrandLogo } from '../components/BrandLogo';
 import { serviceSurfaces } from '../theme/serviceSurfaces';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -7,6 +8,10 @@ import Svg, { Path, Circle, Line, Polyline, Defs, RadialGradient, Stop, LinearGr
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts, radii } from '../theme/tokens';
 import { Screen } from '../components/Screen';
+import { HomeChatBubble } from '../components/HomeChatBubble';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NAV_CONTENT_HEIGHT } from '../navigation/CustomTabBar';
+import { usePlayer } from '../audio/PlayerProvider';
 import { BrandHeader } from '../components/BrandHeader';
 import { HomePremiumServices } from '../components/HomePremiumServices';
 import { GradientText } from '../components/GradientText';
@@ -28,7 +33,7 @@ const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 import {
   Ornament,
 } from '../components/icons/WelcomeArt';
-import { ServiceIcon, ServiceIconName } from '../components/icons/ServiceIcons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { rashiImage } from '../components/icons/rashiImages';
 import { naamRashi } from '../lib/naamRashi';
 import { aSign } from '../i18n/astro';
@@ -135,14 +140,14 @@ const BgZodiac = React.memo(function BgZodiac({ size, dark = true }: { size: num
 const JYOTHISHI_IMG = require('../../assets/jyothishi.png');
 
 type SvcTint = readonly [string, string, string];
-const SERVICES: { key: string; en: string; hi: string; subEn: string; subHi: string; icon: ServiceIconName; accent: string; route: string; tint: SvcTint; lightTint: SvcTint }[] = [
-  { key: 'horoscope', en: 'Rashifal · 12 Signs', hi: '12 राशियाँ', subEn: "Today's horoscope for every zodiac sign", subHi: 'हर राशि का आज का राशिफल', icon: 'zodiac', accent: '#e3b6f7', route: 'Predictions', tint: ['#6d3b8f', '#3a1f5e', '#1d0f38'], lightTint: ['#efdcff', '#f6ecff', '#fdf8ff'] },
-  { key: 'milan', en: 'Kundli Milan', hi: 'कुंडली मिलान', subEn: 'Match two kundlis for marriage (36 guna)', subHi: 'शादी के लिए 36 गुण मिलान और दोष जांच', icon: 'milan', accent: '#f5a3ba', route: 'KundliMatch', tint: ['#9c2f54', '#5e1c38', '#2c0e1f'], lightTint: ['#fbe1ec', '#fdeef4', '#fff8fb'] },
-  { key: 'chog', en: 'Choghadiya', hi: 'चौघड़िया', subEn: 'Find the good time for any work', subHi: 'किसी भी काम का शुभ समय', icon: 'clock', accent: '#84e8b4', route: 'Choghadiya', tint: ['#1e7a54', '#11543a', '#0a2c20'], lightTint: ['#daf2e4', '#ebfaf1', '#f5fdf9'] },
-  { key: 'muhurat', en: 'Shubh Muhurat', hi: 'शुभ मुहूर्त', subEn: 'Best day & time for griha pravesh, vivah…', subHi: 'शादी, गृह प्रवेश और नए काम के शुभ दिन', icon: 'calendar', accent: '#f3cd7e', route: 'Muhurat', tint: ['#9a6418', '#5c3a10', '#2e1d08'], lightTint: ['#fbeccf', '#fef5e2', '#fffbf2'] },
-  { key: 'baby', en: 'Child Name Finder', hi: 'शिशु के शुभ नाम', subEn: 'Lucky names with meaning for your child', subHi: 'अर्थ सहित बच्चे के सुंदर और शुभ नाम', icon: 'name', accent: '#8ce0e0', route: 'BabyNames', ...serviceSurfaces.baby },
-  { key: 'numerology', en: 'Numerology', hi: 'अंकशास्त्र', subEn: 'Mulank, Bhagyank, Lo Shu grid & lucky numbers', subHi: 'मूलांक, भाग्यांक और आपका शुभ अंक', icon: 'name', accent: '#cbb1f2', route: 'Numerology', ...serviceSurfaces.numerology },
-  { key: 'vastu', en: 'Vastu Shastra', hi: 'वास्तु शास्त्र', subEn: 'Home audit, corrections and Vastu map', subHi: 'घर और दुकान के लिए सही वास्तु उपाय', icon: 'vastu', accent: '#f0c65e', route: 'Vastu', ...serviceSurfaces.vastu },
+const SERVICES: { key: string; en: string; hi: string; subEn: string; subHi: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; accent: string; route: string; tint: SvcTint; lightTint: SvcTint }[] = [
+  { key: 'horoscope', en: 'Rashifal · 12 Signs', hi: '12 राशियाँ', subEn: "Today's horoscope for every zodiac sign", subHi: 'हर राशि का आज का राशिफल', icon: 'sun-compass', accent: '#e3b6f7', route: 'Predictions', tint: ['#6d3b8f', '#3a1f5e', '#1d0f38'], lightTint: ['#efdcff', '#f6ecff', '#fdf8ff'] },
+  { key: 'milan', en: 'Kundli Milan', hi: 'कुंडली मिलान', subEn: 'Match two kundlis for marriage (36 guna)', subHi: 'शादी के लिए 36 गुण मिलान और दोष जांच', icon: 'handshake-outline', accent: '#f5a3ba', route: 'KundliMatch', tint: ['#9c2f54', '#5e1c38', '#2c0e1f'], lightTint: ['#fbe1ec', '#fdeef4', '#fff8fb'] },
+  { key: 'chog', en: 'Choghadiya', hi: 'चौघड़िया', subEn: 'Find the good time for any work', subHi: 'किसी भी काम का शुभ समय', icon: 'sun-clock-outline', accent: '#84e8b4', route: 'Choghadiya', tint: ['#1e7a54', '#11543a', '#0a2c20'], lightTint: ['#daf2e4', '#ebfaf1', '#f5fdf9'] },
+  { key: 'muhurat', en: 'Shubh Muhurat', hi: 'शुभ मुहूर्त', subEn: 'Best day & time for griha pravesh, vivah…', subHi: 'शादी, गृह प्रवेश और नए काम के शुभ दिन', icon: 'calendar-star-outline', accent: '#f3cd7e', route: 'Muhurat', tint: ['#9a6418', '#5c3a10', '#2e1d08'], lightTint: ['#fbeccf', '#fef5e2', '#fffbf2'] },
+  { key: 'baby', en: 'Child Name Finder', hi: 'शिशु के शुभ नाम', subEn: 'Lucky names with meaning for your child', subHi: 'अर्थ सहित बच्चे के सुंदर और शुभ नाम', icon: 'baby-face-outline', accent: '#8ce0e0', route: 'BabyNames', ...serviceSurfaces.baby },
+  { key: 'numerology', en: 'Numerology', hi: 'अंकशास्त्र', subEn: 'Mulank, Bhagyank, Lo Shu grid & lucky numbers', subHi: 'मूलांक, भाग्यांक और आपका शुभ अंक', icon: 'numeric', accent: '#cbb1f2', route: 'Numerology', ...serviceSurfaces.numerology },
+  { key: 'vastu', en: 'Vastu Shastra', hi: 'वास्तु शास्त्र', subEn: 'Home audit, corrections and Vastu map', subHi: 'घर और दुकान के लिए सही वास्तु उपाय', icon: 'compass-rose', accent: '#f0c65e', route: 'Vastu', ...serviceSurfaces.vastu },
 ];
 
 const SERVICE_LIGHT_ACCENT: Record<string, string> = {
@@ -281,7 +286,7 @@ const ServiceTile = React.memo(function ServiceTile({ service, fullWidth, theme,
       <LinearGradient colors={[tint[1], tint[2]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={[styles.serviceTile, fullWidth && styles.serviceTileWide, { borderColor: accent + '61' }]}>
         <View style={[styles.serviceIcon, { backgroundColor: accent + '19', borderColor: accent + '52' }]}>
-          <ServiceIcon name={service.icon} color={accent} size={21} />
+          <MaterialCommunityIcons name={service.icon} color={accent} size={26} accessible={false} />
         </View>
         <View style={[styles.serviceCopy, fullWidth && styles.serviceCopyWide]}>
           <Text style={[styles.serviceTitle, { color: theme.text, fontFamily: hi ? fonts.devanagariBold : fonts.interSemi }]}>{title}</Text>
@@ -316,7 +321,11 @@ const AllServices = React.memo(function AllServices({ onNavigate }: { onNavigate
 });
 
 export function WelcomeScreen({ navigation }: any) {
+  const insets = useSafeAreaInsets();
+  const { track: playingTrack } = usePlayer();
+  const chatBubbleBottom = insets.bottom + NAV_CONTENT_HEIGHT + (playingTrack ? 76 : 12);
   const { theme } = useTheme();
+  const { homeLaidOut } = useLaunchFlight();
   const openMenu = () => openAppDrawer();
   const user = useCurrentUser();
   const firstName = (user?.name || 'Guest').trim().split(/\s+/)[0];
@@ -419,9 +428,16 @@ export function WelcomeScreen({ navigation }: any) {
 
   const openPanchang = useCallback(() => goNav('Panchang'), [goNav]);
   const openRashifal = useCallback(() => goNav('DailyPrediction'), [goNav]);
+  const openBubbleChat = useCallback(() => {
+    navigation.navigate('AiAstrologer', { focusComposer: true, fromHomeBubble: true });
+  }, [navigation]);
 
   return (
-    <Screen header={<BrandHeader showEmblem={false} onMenu={openMenu} onBell={() => navigation.navigate('Notifications')} />}>
+    <Screen
+      header={<BrandHeader showEmblem={false} onMenu={openMenu} onBell={() => navigation.navigate('Notifications')} />}
+      overlay={<HomeChatBubble bottom={chatBubbleBottom} onPress={openBubbleChat} />}
+      contentStyle={{ paddingBottom: chatBubbleBottom + 62 }}
+    >
 
       {/* Subtle stars over the black backdrop. */}
       {theme.isDark && (
@@ -445,7 +461,7 @@ export function WelcomeScreen({ navigation }: any) {
       )}
 
       {/* Logo block */}
-      <Animated.View style={[styles.logoBlock, rise(0)]}>
+      <View style={styles.logoBlock} onLayout={homeLaidOut}>
         <BrandLogo size={80} />
         <GradientText style={styles.brandTitle} colors={heroColors}>{(brand.appName || 'Shree Yantra').toUpperCase()}</GradientText>
         <View style={styles.brandSubRow}>
@@ -455,7 +471,7 @@ export function WelcomeScreen({ navigation }: any) {
           </View>
           <Ornament flip dark={theme.isDark} />
         </View>
-      </Animated.View>
+      </View>
 
       <Animated.View style={[styles.welcomeBlock, {
         backgroundColor: theme.isDark ? '#100d0e' : '#fffaf5',

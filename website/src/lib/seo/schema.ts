@@ -41,15 +41,7 @@ export function mobileApplicationSchema(): JsonLd {
     name: SITE_NAME,
     applicationCategory: 'LifestyleApplication',
     operatingSystem: 'Android',
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'INR',
-      description: 'Free download with optional in-app subscription. Pricing shown in app.',
-    },
-    downloadUrl: PLAY_STORE_URL,
-    installUrl: PLAY_STORE_URL,
-    softwareVersion: '[APP_VERSION — verify from Play Console]',
+    ...(import.meta.env.VITE_PLAY_STORE_LIVE === 'true' ? {downloadUrl: PLAY_STORE_URL, installUrl: PLAY_STORE_URL} : {}),
     image: DEFAULT_OG_IMAGE,
     description:
       'A Hindi-English Vedic astrology mobile app with personalised Kundli, location-based Panchang, Rashifal, Choghadiya, Muhurat, Kundli Milan, Vastu, Numerology and a spiritual library.',
@@ -61,7 +53,7 @@ export function mobileApplicationSchema(): JsonLd {
       'Kundli Milan',
       'Vastu and Numerology',
       'Sacred text reading and audio',
-      'AI-assisted explanations using chart, dasha and transit context',
+      'Interpretations using chart, dasha and transit context',
     ],
     author: organizationSchema(),
     ...(ANDROID_PACKAGE ? { identifier: ANDROID_PACKAGE } : {}),
@@ -130,8 +122,8 @@ export function articleSchema(opts: {
         url: absoluteUrl('/favicon.svg'),
       },
     },
-    datePublished: opts.datePublished || '[DATE — verify]',
-    dateModified: opts.dateModified || opts.datePublished || '[DATE — verify]',
+    datePublished: opts.datePublished,
+    dateModified: opts.dateModified || opts.datePublished,
     inLanguage: 'en',
   }
 }

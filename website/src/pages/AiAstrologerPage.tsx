@@ -32,7 +32,7 @@ export function AiAstrologerPage() {
   })
 
   return (
-    <FeaturePageShell route="/ai-astrologer" titleEn="Vedic AI Astrologer" titleHi="वैदिक AI ज्योतिषी">
+    <FeaturePageShell route="/ai-astrologer" titleEn="Vedic Astrologer" titleHi="वैदिक ज्योतिष मार्गदर्शन">
       <RequireAuth>
         <ProfileBirthHint />
         <SyField label={hi ? 'प्रश्न' : 'Your question'} className="mt-2">
@@ -59,7 +59,7 @@ export function AiAstrologerPage() {
         </GoldButton>
         <div className="mt-8 space-y-3">
           {mutation.isError ? (
-            <ErrorState message={hi ? 'AI उत्तर विफल' : 'AI answer failed'} onRetry={() => mutation.mutate()} />
+            <ErrorState message={hi ? 'उत्तर अभी उपलब्ध नहीं है।' : 'Please try your question again'} onRetry={() => mutation.mutate()} />
           ) : null}
           {mutation.data ? (
             <>

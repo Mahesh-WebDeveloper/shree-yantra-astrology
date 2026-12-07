@@ -122,10 +122,6 @@ export function GoldTimePicker({ visible, value, onConfirm, onCancel, lang = 'en
       <View style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} />
         <View style={styles.card}>
-          <View style={[styles.corner, { top: -1, left: -1, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 16 }]} />
-          <View style={[styles.corner, { top: -1, right: -1, borderTopWidth: 2, borderRightWidth: 2, borderTopRightRadius: 16 }]} />
-          <View style={[styles.corner, { bottom: -1, left: -1, borderBottomWidth: 2, borderLeftWidth: 2, borderBottomLeftRadius: 16 }]} />
-          <View style={[styles.corner, { bottom: -1, right: -1, borderBottomWidth: 2, borderRightWidth: 2, borderBottomRightRadius: 16 }]} />
 
           <Text style={styles.heading}>{lang === 'hi' ? 'जन्म समय चुनें' : 'SELECT TIME OF BIRTH'}</Text>
 
@@ -163,7 +159,6 @@ export function GoldTimePicker({ visible, value, onConfirm, onCancel, lang = 'en
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(2,3,10,0.78)', alignItems: 'center', justifyContent: 'center', padding: 26 },
   card: { width: '100%', maxWidth: 340, backgroundColor: PANEL, borderRadius: 16, borderWidth: 1, borderColor: LINE, padding: 18, paddingTop: 16 },
-  corner: { position: 'absolute', width: 16, height: 16, borderColor: GOLD },
 
   heading: { fontFamily: fonts.cinzel, fontSize: 12.5, letterSpacing: 2, color: GOLD_SOFT, textAlign: 'center', marginBottom: 8 },
   preview: { fontFamily: fonts.playfairBold, fontSize: 22, color: TEXT, textAlign: 'center', marginBottom: 14, letterSpacing: 1 },

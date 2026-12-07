@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <meta-data android:name="com.truecaller.android.sdk.ClientId" android:value="@string/shree_truecaller_client_id" />
+  </application>
+</manifest>

@@ -284,7 +284,7 @@ export const SHOWCASE_BIG_STATS: { value: LocalizedCopy; label: LocalizedCopy }[
   { value: { en: '65+', hi: '65+' }, label: { en: 'app screens', hi: 'ऐप स्क्रीन' } },
   { value: { en: '36', hi: '36' }, label: { en: 'guna milan', hi: 'गुण मिलान' } },
   { value: { en: '18', hi: '18' }, label: { en: 'Mahapuranas', hi: 'महापुराण' } },
-  { value: { en: '₹1', hi: '₹1' }, label: { en: '7-day trial', hi: '7 दिन ट्रायल' } },
+  { value: { en: '₹1', hi: '₹1' }, label: { en: '1-day trial', hi: '1 दिन ट्रायल' } },
 ]
 
 export const SHOWCASE_TESTIMONIALS: { name: string; place: LocalizedCopy; text: LocalizedCopy }[] = [
@@ -316,8 +316,8 @@ export const SHOWCASE_TESTIMONIALS: { name: string; place: LocalizedCopy; text: 
     name: 'Priya Iyer',
     place: { en: 'Chennai', hi: 'चेन्नई' },
     text: {
-      en: 'Finally an app with South Indian chart style. The AI astrologer answers with my chart context.',
-      hi: 'आखिरकार दक्षिण भारतीय शैली वाला ऐप मिला। AI ज्योतिषी मेरी कुंडली के संदर्भ में उत्तर देते हैं।',
+      en: 'Finally an app with South Indian chart style. The astrologer answers with my chart context.',
+      hi: 'आखिरकार दक्षिण भारतीय शैली वाला ऐप मिला। ज्योतिष मार्गदर्शन मेरी कुंडली के संदर्भ में उत्तर देते हैं।',
     },
   },
 ]
@@ -333,8 +333,8 @@ export const SHOWCASE_FAQ: { q: LocalizedCopy; a: LocalizedCopy }[] = [
   {
     q: { en: 'How do I start?', hi: 'शुरुआत कैसे करूँ?' },
     a: {
-      en: 'Install the app, verify your mobile with OTP, and start your 7-day trial at just ₹1. Add your birth details once — every reading becomes personal.',
-      hi: 'ऐप इंस्टॉल करें, OTP से मोबाइल नंबर की पुष्टि करें और सिर्फ ₹1 में 7 दिन का ट्रायल शुरू करें। जन्म विवरण एक बार जोड़ें — हर रीडिंग व्यक्तिगत बन जाती है।',
+      en: 'Install the app, verify your mobile with OTP, and start your 1-day trial at just ₹1. Add your birth details once — every reading becomes personal.',
+      hi: 'ऐप इंस्टॉल करें, OTP से मोबाइल जांचें और सिर्फ ₹1 में 1 दिन का ट्रायल शुरू करें। जन्म विवरण एक बार जोड़ें — हर रीडिंग व्यक्तिगत बन जाती है।',
     },
   },
   {
@@ -371,8 +371,8 @@ export const SHOWCASE_PREMIUM: { title: LocalizedCopy; body: LocalizedCopy }[] =
   {
     title: { en: 'Premium membership', hi: 'प्रीमियम सदस्यता' },
     body: {
-      en: 'Full readings, AI astrologer, reports and daily guidance unlock inside the mobile app.',
-      hi: 'पूरी रीडिंग, AI ज्योतिषी, रिपोर्ट और दैनिक मार्गदर्शन मोबाइल ऐप में खुलते हैं।',
+      en: 'Full readings, astrologer, reports and daily guidance unlock inside the mobile app.',
+      hi: 'पूरी रीडिंग, ज्योतिष मार्गदर्शन, रिपोर्ट और दैनिक मार्गदर्शन मोबाइल ऐप में खुलते हैं।',
     },
   },
   {

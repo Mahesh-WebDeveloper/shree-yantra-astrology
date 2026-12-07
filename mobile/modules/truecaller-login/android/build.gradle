@@ -1,0 +1,18 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+android {
+  namespace 'expo.modules.truecallerlogin'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+    resValue 'string', 'shree_truecaller_client_id', providers.environmentVariable('TRUECALLER_CLIENT_ID')
+      .orElse(providers.gradleProperty('shreeTruecallerClientId')).orElse('').get()
+  }
+}
+
+dependencies {
+  implementation 'com.truecaller.android.sdk:truecaller-sdk:3.2.1'
+}

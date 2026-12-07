@@ -52,7 +52,7 @@ export function RamayanSargaPage() {
                 explain.mutate(v.shloka)
               }}
             >
-              {hi ? 'AI व्याख्या' : 'AI explain'}
+              {hi ? 'व्याख्या' : 'Read the meaning'}
             </GoldButton>
             {explainKey === v.shloka && explain.data ? (
               <div className="mt-2 space-y-2 text-sm text-[var(--sy-text-soft)]">

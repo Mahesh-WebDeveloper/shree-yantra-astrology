@@ -1,3 +1,4 @@
+import { PlanetIcon } from '../components/PlanetIcon';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ActivityIndicator, Animated as RNAnimated, Easing, Modal, Pressable, StyleSheet, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
@@ -390,7 +391,7 @@ const Row = React.memo(function Row({ row, theme, last, alt }: { row: KRow; them
       ]}
     >
       <View style={[styles.glyph, { backgroundColor: palette.tile, borderColor: palette.line }]}>
-        <Text style={[styles.glyphText, { color: palette.gold }]}>{row.glyph}</Text>
+        <PlanetIcon planet={row.glyph} size={26} color={palette.gold} />
       </View>
       <View style={styles.planetInfo}>
         <Text style={[styles.planetName, isDevanagari(row.name) && styles.hindiBold, { color: palette.ink }]}>{row.name}</Text>
@@ -452,7 +453,7 @@ function GlancePanel({ items }: { items: { glyph: string; label: string; value: 
           ]}
         >
           <View style={[styles.glanceGlyph, { backgroundColor: index === 2 ? palette.purpleTile : palette.inset }]}>
-            <Text style={[styles.glanceGlyphText, { color: index === 2 ? palette.purple : palette.gold }]}>{it.glyph}</Text>
+            <PlanetIcon planet={it.glyph} size={22} color={index === 2 ? palette.purple : palette.gold} />
           </View>
           <Text style={[styles.glanceLabel, isDevanagari(it.label) && styles.hindiBold, { color: palette.muted }]}>{it.label}</Text>
           <Text style={[styles.glanceValue, isDevanagari(it.value) && styles.hindiBold, { color: palette.ink }]}>{it.value}</Text>
@@ -473,7 +474,7 @@ function DashaStrip({ lord, title, range, progress }: { lord: string; title: str
     <View style={[styles.dashaStrip, { borderColor: palette.line, backgroundColor: palette.card[0] }]}>
       <View style={styles.dashaStripTop}>
         <View style={[styles.dashaStripGlyph, { backgroundColor: palette.tile, borderColor: palette.line }]}>
-          <Text style={[styles.dashaStripGlyphText, { color: palette.gold }]}>{GLYPH[lord] || '✦'}</Text>
+          <PlanetIcon planet={lord} size={32} color={palette.gold} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.dashaEyebrow, { color: palette.gold }]}>{hi ? 'वर्तमान महादशा' : 'CURRENT MAHADASHA'}</Text>

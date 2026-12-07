@@ -1,5 +1,4 @@
 ﻿import { Link } from 'react-router-dom'
-import { SiteFooter } from '@/components/layout/SiteFooter'
 import { PLAY_STORE_URL } from '@/data/brandShowcase'
 import { LEGAL_CONTACT } from '@/data/legal'
 import { useLang } from '@/i18n/LangProvider'
@@ -92,7 +91,7 @@ export function HelpPage() {
           </Link>
         </div>
       </main>
-      <SiteFooter />
+
     </div>
   )
 }

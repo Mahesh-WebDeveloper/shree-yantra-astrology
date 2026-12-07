@@ -11,7 +11,7 @@ const NAV = [
   { href: '/#app-tour', en: 'Features', hi: 'सुविधाएँ' },
   { href: '/#how', en: 'How it works', hi: 'कैसे काम करता है' },
   { href: '/#trust', en: 'Why Shree Yantraa', hi: 'क्यों श्री यंत्रा' },
-  { href: '/#intelligence', en: 'AI + Vedic', hi: 'AI + वैदिक' },
+  { href: '/#intelligence', en: 'Vedic', hi: 'वैदिक' },
   { href: '/#faq', en: 'FAQ', hi: 'प्रश्नोत्तर' },
 ]
 

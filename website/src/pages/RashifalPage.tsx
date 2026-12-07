@@ -213,8 +213,8 @@ function SignsBody({
                     'पूरे वर्ष का गहन राशिफल तैयार हो रहा है…'
                   : 'Preparing your deep year-long rashifal…'
                 : hi ?
-                  'आपका विस्तृत राशिफल (AI) तैयार हो रहा है…'
-                : 'Preparing your detailed AI rashifal…'}
+                  'आपका विस्तृत राशिफल तैयार हो रहा है…'
+                : 'Preparing your detailed rashifal…'}
               </p>
               <Skeleton className="mt-4 h-32 rounded-xl" />
             </div>
@@ -222,7 +222,7 @@ function SignsBody({
             <SignRashifalBlock data={signRashifalQ.data} hi={hi} />
           : signRashifalQ.isError ?
             <ErrorState
-              message={hi ? 'विस्तृत AI राशिफल विफल।' : 'Detailed AI rashifal failed.'}
+              message={hi ? 'विस्तृत राशिफल विफल।' : 'Detailed rashifal failed.'}
               onRetry={() => signRashifalQ.refetch()}
             />
           : null}

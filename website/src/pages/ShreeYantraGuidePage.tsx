@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { SiteFooter } from '@/components/layout/SiteFooter'
 import { useLang } from '@/i18n/LangProvider'
 
 const UPDATED = '2026-08-10'
@@ -207,7 +206,7 @@ export function ShreeYantraGuidePage() {
             </p>
           </footer>
         </article>
-        <SiteFooter />
+
       </div>
   )
 }

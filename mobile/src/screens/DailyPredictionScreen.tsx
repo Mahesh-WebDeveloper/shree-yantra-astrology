@@ -53,12 +53,16 @@ function Chakra({ hi }: { hi:boolean }) {
     <ZodiacWheel size={124} dark={theme.isDark}/></Animated.View>
     <Text accessibilityLiveRegion="polite" style={[s.center,{color:theme.goldText,fontFamily:hi?fonts.devanagari:fonts.inter}]}>{messages[step]}</Text></View>;
 }
-export function DailyPredictionScreen({navigation}:any) {
+export function DailyPredictionScreen({navigation,route}:any) {
   const {theme}=useTheme(), {lang}=useLang(), hi=lang==='hi';
   const {width,fontScale}=useWindowDimensions();
   const compact=(width-32)/fontScale<380;
   const pref=useReadingPrefs();
   const [tab,setTab]=useState<RashifalPeriod>('daily');
+  const dailyReminderId = route.params?.dailyReminderId;
+  useEffect(() => {
+    if (dailyReminderId) setTab('daily');
+  }, [dailyReminderId]);
   const [retry,setRetry]=useState(0);
   const [result,setResult]=useState<{key:string; report?:PersonalRashifal; status?:number}>();
   const [saved,setSaved]=useState(false);
@@ -84,7 +88,7 @@ export function DailyPredictionScreen({navigation}:any) {
     <View style={s.stack}>
       <View accessibilityRole="tablist" style={[s.row,s.tabRail,{backgroundColor:theme.cardBg2,borderColor:theme.cardBorder}]}>{tabs.map(([id,h,e])=><Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:id===tab}}
         onPress={()=>{hSelect();setTab(id);}} style={[s.tab,{flexBasis:compact?'45%':'21%',backgroundColor:id===tab?theme.gold1:theme.cardBg,borderColor:theme.cardBorder}]}>
-        <Text style={{color:id===tab?theme.buttonInk:theme.text,fontFamily:hi?fonts.devanagariBold:fonts.interSemi,textAlign:'center'}}>{label(h,e)}</Text></Pressable>)}</View>
+        <Text style={{color:id===tab?theme.goldInk:theme.text,fontFamily:hi?fonts.devanagariBold:fonts.interSemi,textAlign:'center'}}>{label(h,e)}</Text></Pressable>)}</View>
       <ReadingBar {...pref} theme={theme} lang={lang}/>
       {status ? <View style={panel}><Text style={body}>{status===422?label('राशिफल के लिए जन्म की तारीख, समय और स्थान जोड़ें।','Add your birth date, time and place to see your reading.'):label('अभी आपकी रिपोर्ट तैयार नहीं हो पाई।','Your reading could not be prepared.')}</Text>
         {button(status===422?label('जन्म विवरण भरें','Edit birth details'):label('फिर कोशिश करें','Retry'),()=>status===422?navigation.navigate('EditProfile'):setRetry(n=>n+1))}</View>

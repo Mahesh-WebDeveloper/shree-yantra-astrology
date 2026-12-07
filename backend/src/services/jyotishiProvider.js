@@ -16,18 +16,25 @@ function routes() {
   ].filter(r => r.key);
 }
 
-async function request(route, system, prompt, timeout) {
+async function request(route, system, prompt, timeout, history, factKeys) {
   const { provider, model, key } = route;
   const gemini = provider === 'gemini';
   const url = gemini ? 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent' : route.url;
-  const config = { temperature: 0.45, maxOutputTokens: 850, responseMimeType: 'application/json' };
+  const turns = history.flatMap(({ question, answer }) => [
+    { role: 'user', content: question }, { role: 'assistant', content: answer },
+  ]);
+  const responseSchema = { type: 'OBJECT', properties: {
+    topic: { type: 'STRING', enum: ['reading','app','other'] }, reply: { type: 'STRING' },
+    fact_ids: { type: 'ARRAY', items: { type: 'STRING', ...(factKeys.length && { enum: factKeys }) } }, followUps: { type: 'ARRAY', items: { type: 'STRING' } },
+  }, required: ['topic','reply','fact_ids','followUps'] };
+  const config = { responseSchema, temperature: 0.65, maxOutputTokens: 1800, responseMimeType: 'application/json' };
   if (/^gemini-2\.5-flash(?:$|-lite$)/.test(model)) config.thinkingConfig = { thinkingBudget: 0 };
   const body = gemini ? {
     systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: config,
+    contents: [...turns.map(t => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })), { role: 'user', parts: [{ text: prompt }] }], generationConfig: config,
   } : {
-    model, temperature: 0.45, max_tokens: 850, response_format: { type: 'json_object' },
-    messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+    model, temperature: 0.45, max_tokens: 1800, response_format: { type: 'json_object' },
+    messages: [{ role: 'system', content: system }, ...turns, { role: 'user', content: prompt }],
   };
   const response = await fetch(url, {
     method: 'POST', signal: AbortSignal.timeout(timeout),
@@ -46,7 +53,7 @@ async function request(route, system, prompt, timeout) {
   return JSON.parse(content);
 }
 
-async function generateChatReply(system, prompt, validate) {
+async function generateChatReply(system, prompt, validate, history = [], factKeys = []) {
   const deadline = Date.now() + 30000;
   const available = routes().filter(r => (cooldown.get(r.key + r.model) || 0) <= Date.now());
   for (let i = 0; i < available.length; i++) {
@@ -58,7 +65,7 @@ async function generateChatReply(system, prompt, validate) {
     const timeout = Math.min(11000, Math.floor(remaining / Math.min(3, available.length - i)));
     let status = 502;
     try {
-      const reply = validate(await request(r, system, prompt, timeout));
+      const reply = validate(await request(r, system, prompt, timeout, history, factKeys));
       status = 200;
       return reply;
     } catch (err) {

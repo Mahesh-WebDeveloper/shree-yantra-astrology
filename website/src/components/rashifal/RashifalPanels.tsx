@@ -102,8 +102,8 @@ export function DailyPredictionPanel({
       <ErrorState
         message={
           hi ?
-            'AI राशिफल अभी तैयार नहीं हुआ। कनेक्शन जांचकर फिर कोशिश करें।'
-          : 'AI rashifal could not be generated yet. Check connection and retry.'
+            'राशिफल अभी तैयार नहीं हुआ। कनेक्शन जांचकर फिर कोशिश करें।'
+          : 'rashifal could not be generated yet. Check connection and retry.'
         }
         onRetry={onRetry}
       />
@@ -493,8 +493,7 @@ export function PeriodPredictionPanel({
 export function SignRashifalBlock({ data, hi }: { data: import('@/lib/api').SignRashifal; hi: boolean }) {
   return (
     <section className="sy-stat-tile">
-      <RashifalSectionTitle label={hi ? 'विस्तृत राशिफल (AI)' : 'Detailed rashifal (AI)'} />
-      {data.aiAssisted ? <span className="live-badge mb-3 inline-block">{hi ? 'AI सहायित' : 'AI assisted'}</span> : null}
+      <RashifalSectionTitle label={hi ? 'विस्तृत राशिफल' : 'Detailed rashifal'} />
       <p className="text-xs text-[var(--sy-accent)]">{data.range}</p>
       {data.headline ? <GradientText className="mt-2 block text-lg">{data.headline}</GradientText> : null}
       <div className="mt-4 space-y-3">

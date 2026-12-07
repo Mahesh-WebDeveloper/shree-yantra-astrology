@@ -25,6 +25,25 @@ export const stackSpec: TransitionPreset['transitionSpec'] = {
   close: { animation: 'timing', config: { duration: 270, easing: ACCELERATE } },
 };
 
+export const forChatExpansion: StackCardStyleInterpolator = ({ current, layouts }) => {
+  const { width, height } = layouts.screen;
+  const progress = current.progress;
+  // Anchor the incoming card at the lower-right, close to the Home launcher.
+  return {
+    cardStyle: {
+      opacity: progress.interpolate({ inputRange: [0, 0.28, 1], outputRange: [0, 1, 1] }),
+      transform: [
+        { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [width * 0.37, 0] }) },
+        { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height * 0.29, 0] }) },
+        { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.24, 1] }) },
+      ],
+    },
+    overlayStyle: {
+      opacity: progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, 0.32, 0.32] }),
+    },
+  };
+};
+
 /**
  * SHARED AXIS X — the recognisable Google "buttery" page change: the incoming
  * page slides in a short distance from the right while fading in; the outgoing

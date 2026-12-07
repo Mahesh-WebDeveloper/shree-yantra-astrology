@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { SiteFooter } from '@/components/layout/SiteFooter'
 import { CONTACT_EMAIL } from '@/lib/seo/config'
 import { useLang } from '@/i18n/LangProvider'
 
@@ -27,8 +26,8 @@ export function AboutPage() {
             </h2>
             <p className="mt-2">
               {hi
-                ? 'हम गणना (खगोलीय ग्रह स्थिति, लाहिरी अयनांश) और व्याख्या (मार्गदर्शन, AI स्पष्टीकरण) को अलग रखते हैं। ज्योतिषीय परिणाम परंपरागत विश्वास और सूचनात्मक मार्गदर्शन हैं — गारंटीकृत भविष्यवाणी नहीं।'
-                : 'We keep calculation (astronomical positions, Lahiri ayanamsa) separate from interpretation (guidance, AI explanations). Astrological outcomes are traditional beliefs and informational guidance — not guaranteed predictions.'}
+                ? 'हम गणना (खगोलीय ग्रह स्थिति, लाहिरी अयनांश) और व्याख्या (मार्गदर्शन, स्पष्टीकरण) को अलग रखते हैं। ज्योतिषीय परिणाम परंपरागत विश्वास और सूचनात्मक मार्गदर्शन हैं — गारंटीकृत भविष्यवाणी नहीं।'
+                : 'We keep calculation (astronomical positions, Lahiri ayanamsa) separate from interpretation (guidance, Explanations). Astrological outcomes are traditional beliefs and informational guidance — not guaranteed predictions.'}
             </p>
           </section>
           <section>
@@ -59,7 +58,7 @@ export function AboutPage() {
           <Link to="/disclaimer" className="text-[var(--sy-accent)] hover:underline">{hi ? 'अस्वीकरण' : 'Disclaimer'}</Link>
         </nav>
       </main>
-      <SiteFooter />
+
     </div>
   )
 }

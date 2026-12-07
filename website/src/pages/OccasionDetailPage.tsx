@@ -179,7 +179,7 @@ export function OccasionDetailPage() {
       ) : null}
 
       <div className="sy-stat-tile mt-6">
-        <p className="font-semibold text-[var(--sy-accent)]">{hi ? 'AI से पूछें' : 'Ask AI'}</p>
+        <p className="font-semibold text-[var(--sy-accent)]">{hi ? 'सवाल पूछें' : 'Ask a question'}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {suggestions.map((s) => (
             <button

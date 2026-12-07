@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { SiteFooter } from '@/components/layout/SiteFooter'
 import { FAQ_ITEMS, FEATURE_JOURNEYS, PLAY_STORE_URL, PRODUCT_SCREENS } from '@/data/brandShowcase'
 import { trackEvent } from '@/components/seo/GoogleAnalytics'
 import { useLang } from '@/i18n/LangProvider'
@@ -99,7 +98,7 @@ export function AppLandingPage() {
             </Link>
           </p>
         </main>
-        <SiteFooter />
+
       </div>
   )
 }

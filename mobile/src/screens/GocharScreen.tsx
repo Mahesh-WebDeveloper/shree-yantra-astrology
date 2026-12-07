@@ -1,3 +1,4 @@
+import { PlanetIcon } from '../components/PlanetIcon';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { Page } from '../components/Page';
@@ -14,7 +15,6 @@ import { getGochar, GocharResponse, TransitPlanet } from '../lib/api';
 import { useAutoScroll } from '../lib/useAutoScroll';
 
 const DEFAULT_BIRTH = { lat: 26.9124, lng: 75.7873, dob: '01-01-2000', tob: '06:42', tz: '+05:30', place: 'Jaipur' };
-const GLYPH: Record<string, string> = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jupiter: '♃', Venus: '♀', Saturn: '♄', Rahu: '☊', Ketu: '☋' };
 const MAJOR = ['Saturn', 'Jupiter', 'Rahu', 'Ketu'];
 
 const houseMeaning = (h: number | null | undefined, lang: 'en' | 'hi') => {
@@ -27,7 +27,7 @@ function TransitRow({ t, lang, theme, big }: { t: TransitPlanet; lang: 'en' | 'h
   return (
     <View style={[styles.tRow, { borderColor: theme.cardBorder }]}>
       <View style={[styles.glyphWrap, { borderColor: theme.gold2 + '66', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.10)' : 'rgba(244,195,74,0.12)' }]}>
-        <Text style={[styles.glyph, { color: theme.gold1 }]}>{GLYPH[t.planet] || '✦'}</Text>
+        <PlanetIcon planet={t.planet} size={30} color={theme.gold1} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[styles.tName, { color: theme.text }]}>

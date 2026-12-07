@@ -1,3 +1,4 @@
+import { PlanetIcon } from '../components/PlanetIcon';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { Page } from '../components/Page';
@@ -13,7 +14,6 @@ import { getLifeTimeline, LifeTimelineResponse, DashaPeriod } from '../lib/api';
 import { useAutoScroll } from '../lib/useAutoScroll';
 
 const DEFAULT_BIRTH = { dob: '01-01-2000', tob: '06:42', tz: '+05:30', place: 'Jaipur' };
-const GLYPH: Record<string, string> = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jupiter: '♃', Venus: '♀', Saturn: '♄', Rahu: '☊', Ketu: '☋' };
 const DIGNITY: Record<string, { en: string; hi: string }> = {
   exalted: { en: 'exalted', hi: 'उच्च' }, own: { en: 'own sign', hi: 'स्वगृही' },
   debilitated: { en: 'debilitated', hi: 'नीच' }, neutral: { en: 'neutral', hi: 'सम' },
@@ -44,7 +44,7 @@ function PeriodCard({ p, lang, theme }: { p: DashaPeriod; lang: 'en' | 'hi'; the
         opacity: p.past ? 0.7 : 1,
       }]}>
         <View style={styles.head}>
-          <Text style={[styles.glyph, { color: col }]}>{GLYPH[p.lord] || '✦'}</Text>
+          <PlanetIcon planet={p.lord} size={32} color={col} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.lord, { color: theme.text }]}>{planet} {lang === 'hi' ? 'महादशा' : 'Mahadasha'}</Text>
             <Text style={[styles.age, { color: theme.gold2 }]}>
@@ -71,6 +71,7 @@ function PeriodCard({ p, lang, theme }: { p: DashaPeriod; lang: 'en' | 'hi'; the
               <View style={{ marginTop: 8, gap: 5 }}>
                 {p.antardashas!.map((a, i) => (
                   <View key={i} style={[styles.antRow, a.current && { backgroundColor: col + '18', borderRadius: 6 }]}>
+                    <PlanetIcon planet={a.lord} size={18} color={theme.goldText} />
                     <Text style={[styles.antLord, { color: a.current ? col : theme.text }]}>{aPlanet(a.lord, lang)}{a.current ? (lang === 'hi' ? ' • अभी' : ' • now') : ''}</Text>
                     <Text style={[styles.antAge, { color: theme.textMuted }]}>{lang === 'hi' ? 'आयु' : 'age'} {Math.round(a.fromAge)}–{Math.round(a.toAge)} · {a.fromYear}–{a.toYear}</Text>
                   </View>
@@ -180,6 +181,6 @@ const styles = StyleSheet.create({
   antToggle: { borderWidth: 1, borderRadius: 999, paddingVertical: 6, alignItems: 'center' },
   antToggleTxt: { fontFamily: fonts.interSemi, fontSize: 11.5 },
   antRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 6 },
-  antLord: { fontFamily: fonts.interSemi, fontSize: 12.5 },
+  antLord: { flex: 1, marginHorizontal: 6, fontFamily: fonts.interSemi, fontSize: 12.5 },
   antAge: { fontFamily: fonts.inter, fontSize: 11 },
 });

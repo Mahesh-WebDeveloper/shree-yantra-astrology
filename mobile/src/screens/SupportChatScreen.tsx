@@ -261,7 +261,7 @@ export function SupportChatScreen({ navigation }: any) {
             <Pressable accessibilityRole="button" accessibilityLabel={hi ? 'संदेश भेजें' : 'Send message'}
               disabled={disabled} onPress={send}
               style={[styles.send, { backgroundColor: theme.gold2, opacity: disabled ? 0.5 : 1 }]}>
-              <Feather name="send" size={20} color={theme.buttonInk} />
+              <Feather name="send" size={20} color={theme.goldInk} />
             </Pressable>
           </View>
         </View>

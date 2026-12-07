@@ -7,13 +7,18 @@
  */
 import { useSyncExternalStore } from 'react';
 import { getUnreadCount, getAuthToken } from './api';
+import { getDailyReminderUnread, subscribeDailyReminderInbox } from './dailyReminderInbox';
 
 let unread = 0;
 let revision = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
-const getSnapshot = () => unread;
+const subscribe = (cb: () => void) => {
+  listeners.add(cb);
+  const unsubscribeLocal = subscribeDailyReminderInbox(cb);
+  return () => { listeners.delete(cb); unsubscribeLocal(); };
+};
+const getSnapshot = () => unread + getDailyReminderUnread();
 
 export function getUnread() { return unread; }
 

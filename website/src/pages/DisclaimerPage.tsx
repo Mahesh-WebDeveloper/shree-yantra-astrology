@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { SiteFooter } from '@/components/layout/SiteFooter'
 import { LEGAL_CONTACT } from '@/data/legal'
 import { useLang } from '@/i18n/LangProvider'
 
@@ -39,8 +38,8 @@ export function DisclaimerPage() {
             </li>
             <li>
               {hi
-                ? 'AI-जनित व्याख्याएँ आपकी कुंडली संदर्भ में सरलीकरण हैं; वे गणना का स्थान नहीं लेतीं।'
-                : 'AI-generated explanations simplify your chart context; they do not replace calculation.'}
+                ? 'कुंडली की व्याख्या परंपरा पर आधारित है। इसे किसी परिणाम की गारंटी न मानें।'
+                : 'Chart interpretations reflect a tradition and cannot guarantee a particular outcome.'}
             </li>
           </ul>
           <p>
@@ -62,7 +61,7 @@ export function DisclaimerPage() {
           </p>
         </div>
       </main>
-      <SiteFooter />
+
     </div>
   )
 }

@@ -355,7 +355,7 @@ export function KundliAppView({
                 <p className="text-sm text-[var(--sy-text-soft)]">
                   {hi ? (
                     <>
-                      AI अंतर्दृष्टि के लिए{' '}
+                      अंतर्दृष्टि के लिए{' '}
                       <Link to="/profile" className="text-[var(--sy-accent)] underline">
                         प्रोफ़ाइल
                       </Link>{' '}
@@ -363,7 +363,7 @@ export function KundliAppView({
                     </>
                   ) : (
                     <>
-                      For AI insights,{' '}
+                      For insights,{' '}
                       <Link to="/profile" className="text-[var(--sy-accent)] underline">
                         sign in with OTP
                       </Link>{' '}

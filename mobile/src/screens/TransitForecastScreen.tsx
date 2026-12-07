@@ -1,3 +1,4 @@
+import { PlanetIcon } from '../components/PlanetIcon';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { Page } from '../components/Page';
@@ -35,10 +36,12 @@ function YearRow({ y, lang, theme }: { y: TransitYear; lang: 'en' | 'hi'; theme:
           {y.current && <View style={[styles.nowPill, { backgroundColor: theme.gold1 }]}><Text style={[styles.nowTxt, !theme.isDark && { color: theme.goldInk }]}>{lang === 'hi' ? 'अभी' : 'NOW'}</Text></View>}
         </View>
         <View style={styles.planRow}>
-          <Text style={[styles.pl, { color: kindColor(sat.kind) }]}>♄ {lang === 'hi' ? 'शनि' : 'Saturn'}: <Text style={{ color: theme.textSoft }}>{satSign}</Text>{satEvent ? `  · ${satEvent}` : ''}</Text>
+          <PlanetIcon planet="Saturn" size={20} color={theme.goldText} />
+          <Text style={[styles.pl, { color: kindColor(sat.kind) }]}>{lang === 'hi' ? 'शनि' : 'Saturn'}: <Text style={{ color: theme.textSoft }}>{satSign}</Text>{satEvent ? `  · ${satEvent}` : ''}</Text>
         </View>
         <View style={styles.planRow}>
-          <Text style={[styles.pl, { color: kindColor(jup.kind) }]}>♃ {lang === 'hi' ? 'गुरु' : 'Jupiter'}: <Text style={{ color: theme.textSoft }}>{jupSign}</Text>{jupEvent ? `  · ${jupEvent}` : ''}</Text>
+          <PlanetIcon planet="Jupiter" size={20} color={theme.goldText} />
+          <Text style={[styles.pl, { color: kindColor(jup.kind) }]}>{lang === 'hi' ? 'गुरु' : 'Jupiter'}: <Text style={{ color: theme.textSoft }}>{jupSign}</Text>{jupEvent ? `  · ${jupEvent}` : ''}</Text>
         </View>
         {!!y.note && <Text style={[styles.note, { color: theme.textSoft }]}>{y.note}</Text>}
       </View>
@@ -115,7 +118,7 @@ const styles = StyleSheet.create({
   year: { fontFamily: fonts.cinzelXBold, fontSize: 18 },
   nowPill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   nowTxt: { fontFamily: fonts.interBold, fontSize: 10, color: '#1a1200', letterSpacing: 0.5 },
-  planRow: { marginTop: 6 },
-  pl: { fontFamily: fonts.interSemi, fontSize: 12.5, lineHeight: 18 },
+  planRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
+  pl: { flex: 1, fontFamily: fonts.interSemi, fontSize: 12.5, lineHeight: 18 },
   note: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, marginTop: 8 },
 });

@@ -16,10 +16,12 @@ interface Props {
   scrollRef?: React.RefObject<ScrollView | null>;
   /** rendered FIXED above the scroll (e.g. BrandHeader) so it stays put while content scrolls */
   header?: React.ReactNode;
+  /** A control anchored to the screen, outside the scroll content. */
+  overlay?: React.ReactNode;
 }
 
 /** Page wrapper: theme nebula backdrop + safe area + optional scroll + fixed header. */
-export function Screen({ children, scroll = true, contentStyle, tabPadding = true, header, scrollRef }: Props) {
+export function Screen({ children, scroll = true, contentStyle, tabPadding = true, header, overlay, scrollRef }: Props) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -61,6 +63,7 @@ export function Screen({ children, scroll = true, contentStyle, tabPadding = tru
       ) : (
         <View style={[styles.flex, padded]}>{children}</View>
       )}
+      {overlay}
     </View>
   );
 }

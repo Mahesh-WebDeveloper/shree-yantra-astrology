@@ -19,8 +19,8 @@ const ITEMS: Item[] = [
     id: 'who',
     q: { hi: 'ज्योतिषी सुविधा उत्तर कैसे तैयार करती है?', en: 'How does the Jyotishi feature prepare an answer?' },
     a: {
-      hi: 'यह एआई-सहायित सुविधा आपकी सहेजी हुई जन्म जानकारी, कुंडली, दशा और ग्रहों की मौजूदा चाल के आधार पर उत्तर तैयार करती है। इसका उद्देश्य जटिल ज्योतिषीय जानकारी को सरल भाषा में समझाना है। इसे निश्चित भविष्यवाणी या चिकित्सकीय, कानूनी अथवा वित्तीय सलाह न मानें।',
-      en: 'This AI-assisted feature uses your saved birth details, chart, dasha and current transits to prepare a personalised response. It is intended to explain complex astrology clearly and should not be treated as a guaranteed prediction or as medical, legal or financial advice.',
+      hi: 'यह स्वचालित सुविधा आपकी सहेजी हुई जन्म जानकारी, कुंडली, दशा और ग्रहों की मौजूदा चाल के आधार पर उत्तर तैयार करती है। इसका उद्देश्य जटिल ज्योतिषीय जानकारी को सरल भाषा में समझाना है। इसे निश्चित भविष्यवाणी या चिकित्सकीय, कानूनी अथवा वित्तीय सलाह न मानें।',
+      en: 'This automated feature uses your saved birth details, chart, dasha and current transits to prepare a personalised response. It is intended to explain complex astrology clearly and should not be treated as a guaranteed prediction or as medical, legal or financial advice.',
     },
   },
   {
@@ -51,8 +51,8 @@ const ITEMS: Item[] = [
     id: 'pricing',
     q: { hi: 'सदस्यता कैसे काम करती है?', en: 'How does the subscription work?' },
     a: {
-      hi: 'ऐप डाउनलोड करना निःशुल्क है, लेकिन प्रीमियम सुविधाओं के लिए सक्रिय सदस्यता आवश्यक है। वर्तमान में ₹1 में 7 दिन का ट्रायल उपलब्ध है। ट्रायल के बाद लागू योजना, अवधि और शुल्क भुगतान से पहले ऐप में दिखाए जाते हैं।',
-      en: 'The app is free to download, while premium features require an active subscription. A 7-day trial is currently available for ₹1. The applicable plan, duration and price after the trial are shown before payment.',
+      hi: 'ऐप डाउनलोड करना निःशुल्क है, लेकिन प्रीमियम सुविधाओं के लिए सक्रिय सदस्यता आवश्यक है। वर्तमान में ₹1 में 1 दिन का ट्रायल उपलब्ध है। ट्रायल के बाद लागू योजना, अवधि और शुल्क भुगतान से पहले ऐप में दिखाए जाते हैं।',
+      en: 'The app is free to download, while premium features require an active subscription. A 1-day trial is currently available for ₹1. The applicable plan, duration and price after the trial are shown before payment.',
     },
   },
   {

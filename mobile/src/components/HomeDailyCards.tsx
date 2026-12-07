@@ -10,6 +10,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radii } from '../theme/tokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { ServiceIcon, type ServiceIconName } from './icons/ServiceIcons';
+import { GlassReflection } from './GlassReflection';
 import { SunArt } from './icons/WelcomeArt';
 
 function Arrow({ color }: { color: string }) {
@@ -126,6 +127,7 @@ export const HomePanchangCard = React.memo(function HomePanchangCard({ panchang,
         style={({ pressed }) => [styles.card, { backgroundColor: tile, borderColor: accent + '55' }, pressed && styles.pressed]}>
         <LinearGradient colors={theme.isDark ? ['#392614', '#21170e', '#17110c'] : ['#fff0da', '#fff7e9', '#fffaf5']}
           start={{ x: 0.95, y: 0 }} end={{ x: 0.1, y: 1 }} style={styles.surface}>
+          <GlassReflection accent={accent} dark={theme.isDark} />
           <View style={styles.panchangArc} pointerEvents="none" importantForAccessibility="no-hide-descendants">
             <Svg width={166} height={166} viewBox="0 0 166 166" fill="none">
               <Circle cx={83} cy={83} r={81} stroke={accent} strokeOpacity={0.22} />
@@ -199,6 +201,7 @@ export const HomeRashifalCard = React.memo(function HomeRashifalCard({ predictio
         <LinearGradient colors={gradient}
           start={{ x: 1, y: 0 }} end={{ x: 0.12, y: 1 }}
           style={styles.surface}>
+          <GlassReflection accent={accent} dark={theme.isDark} />
           <View style={styles.header}>
             <View style={styles.rashifalCopy}>
               <Text style={[styles.meta, { color: accent, fontFamily: hi ? fonts.devanagariBold : fonts.interSemi }]}>{date}</Text>

@@ -74,7 +74,7 @@ export function ShowcaseDownload() {
             <StoreButtons size="lg" />
           </div>
           <p className="relative mt-4 text-[13px] font-semibold text-[var(--sy-gold-strong)]">
-            {hi ? '₹1 में 7 दिन का ट्रायल — कभी भी रद्द करें' : '7-day trial at ₹1 — cancel anytime'}
+            {hi ? '₹1 में 1 दिन का ट्रायल — कभी भी रद्द करें' : '1-day trial at ₹1 — cancel anytime'}
           </p>
         </motion.div>
       </div>

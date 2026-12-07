@@ -69,7 +69,7 @@ export const APP_SCREENS: Record<AppScreenId, AppScreen> = {
   home_services: {
     id: 'home_services',
     src: homeServices,
-    alt: { en: 'App service cards — kundli, rashifal and AI astrologer', hi: 'ऐप सेवा कार्ड — कुंडली, राशिफल, AI' },
+    alt: { en: 'App service cards — kundli, rashifal and astrologer', hi: 'ऐप सेवा कार्ड — कुंडली, राशिफल, मार्गदर्शन' },
     crop: TAB_CROP,
   },
   choghadiya: {
@@ -105,7 +105,7 @@ export const APP_SCREENS: Record<AppScreenId, AppScreen> = {
   ai: {
     id: 'ai',
     src: ai,
-    alt: { en: 'AI Vedic astrologer — ask questions from your chart', hi: 'AI वैदिक ज्योतिषी — कुंडली से पूछें' },
+    alt: { en: 'Vedic astrologer — ask questions from your chart', hi: 'वैदिक ज्योतिषी — कुंडली से पूछें' },
     crop: INNER_CROP,
   },
   muhurat: {

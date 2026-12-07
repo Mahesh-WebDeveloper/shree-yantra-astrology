@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#151016"
+      "backgroundColor": "#0B090A"
     },
     "assetBundlePatterns": [
       "assets/**/*"
@@ -54,7 +54,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#151016",
+          "backgroundColor": "#0B090A",
           "image": "./assets/splash.png",
           "imageWidth": 168
         }

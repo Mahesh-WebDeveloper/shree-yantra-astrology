@@ -98,17 +98,6 @@ function SubField({ icon, label, value, onChangeText, placeholder, chevron, keyb
   );
 }
 
-function CornerBrackets() {
-  return (
-    <>
-      <View style={[styles.corner, { top: -1, left: -1, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 14 }]} />
-      <View style={[styles.corner, { top: -1, right: -1, borderTopWidth: 2, borderRightWidth: 2, borderTopRightRadius: 14 }]} />
-      <View style={[styles.corner, { bottom: -1, left: -1, borderBottomWidth: 2, borderLeftWidth: 2, borderBottomLeftRadius: 14 }]} />
-      <View style={[styles.corner, { bottom: -1, right: -1, borderBottomWidth: 2, borderRightWidth: 2, borderBottomRightRadius: 14 }]} />
-    </>
-  );
-}
-
 const BADGES = [
   { Icon: Shield, title: '100% Secure', sub: 'Your data is safe with us' },
   { Icon: StarI, title: 'Accurate Prediction', sub: 'Based on Vedic Astrology' },
@@ -266,8 +255,6 @@ export function SubscribeNowScreen({ navigation, route }: any) {
         {/* PANEL */}
         <View style={styles.panel}>
           <LinearGradient colors={PANEL_GRAD} style={styles.panelBg} />
-          <CornerBrackets />
-          <View style={styles.panelInner} pointerEvents="none" />
           <View style={styles.form}>
             <Text style={styles.trialHead}>
               {trialEligible === null ? (hi ? 'प्लान की जानकारी नहीं मिल सकी' : 'Could not load your plan') : trialEligible
@@ -333,8 +320,6 @@ const styles = StyleSheet.create({
 
   panel: { position: 'relative', padding: 16, paddingTop: 22, paddingBottom: 24, borderWidth: 1, borderColor: C.line, borderRadius: 16, overflow: 'hidden' },
   panelBg: { ...StyleSheet.absoluteFillObject },
-  panelInner: { position: 'absolute', top: 6, left: 6, right: 6, bottom: 6, borderWidth: 1, borderColor: 'rgba(245,199,86,0.18)', borderRadius: 12 },
-  corner: { position: 'absolute', width: 18, height: 18, borderColor: C.gold300, zIndex: 2 },
 
   form: { gap: 12 },
   planLine: { fontFamily: fonts.interSemi, fontSize: 14, color: C.gold200, textAlign: 'center', letterSpacing: 0.3, marginBottom: 2 },

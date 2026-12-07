@@ -3,6 +3,12 @@ const auth = require('../services/auth.service');
 const Settings = require('../models/Settings');
 const payments = require('../services/payment.service');
 
+exports.truecaller = asyncHandler(async (req, res) => {
+  const { user, token, isNew, profileComplete } = await auth.loginWithTruecaller(req.body || {});
+  if (!isNew) await payments.refreshUserEntitlement(user);
+  res.json({ token, user: user.toPublic(), isNew, profileComplete });
+});
+
 // GET /api/auth/config — app ko batata hai kaun se login methods dikhane hain
 exports.config = asyncHandler(async (req, res) => {
   const s = await Settings.getGlobal();

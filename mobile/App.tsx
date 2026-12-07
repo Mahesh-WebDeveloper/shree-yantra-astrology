@@ -1,3 +1,4 @@
+import { LaunchFlight } from './src/components/LaunchFlight';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Alert, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -20,9 +21,9 @@ import { markActivityStale } from './src/lib/networkActivity';
 import { AppConfigProvider } from './src/context/AppConfigProvider';
 import { LanguageProvider } from './src/i18n/LanguageProvider';
 import { initAnalytics, trackScreen } from './src/lib/analytics';
-import { addTapListener, addReceivedListener, registerForPush } from './src/lib/notifications';
+import { addTapListener, addReceivedListener, registerForPush, syncDeliveredDailyReminders } from './src/lib/notifications';
 import { checkSession, getAuthToken, getMe, setSessionRevokedHandler, setSubscriptionRequiredHandler } from './src/lib/api';
-import { clearAuth, hasPremiumAccess, routeAfterSignIn, updateStoredUser } from './src/lib/auth';
+import { clearAuth, getStoredUser, hasPremiumAccess, routeAfterSignIn, updateStoredUser } from './src/lib/auth';
 import { refreshUnread, bumpUnread } from './src/lib/notificationStore';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -39,6 +40,7 @@ function Root() {
   const [fontsLoaded, fontError] = useAppFonts();
   const [routeName, setRouteName] = useState<string | undefined>();
   const lastRouteRef = useRef<string | undefined>(undefined);
+  const pendingDailyReminder = useRef<{ dailyReminderId: string } | null>(null);
 
   const [waited, setWaited] = useState(false);
   useEffect(() => {
@@ -107,6 +109,19 @@ function Root() {
   // push token with the backend. Fresh logins register from PhoneAuth after saveAuth.
   useEffect(() => {
     const unsub = addTapListener(async (screen, params) => {
+      if (screen === 'DailyPrediction' && typeof params?.dailyReminderId === 'string') {
+        const route = currentRouteName();
+        if (!route || route === 'Splash') {
+          pendingDailyReminder.current = params;
+        } else {
+          const token = getAuthToken();
+          const user = token ? await getStoredUser() : null;
+          if (token && token === getAuthToken() && routeAfterSignIn(user) === 'Main' && navigationRef.isReady()) {
+            navigationRef.navigate('DailyPrediction', params);
+          }
+        }
+        return;
+      }
       const token = getAuthToken();
       if (!navigationRef.isReady() || currentRouteName() === 'Splash') return;
       if (!token) { resetTo('PhoneAuth'); return; }
@@ -120,9 +135,19 @@ function Root() {
       } catch { /* A notification cannot grant access when the session check fails. */ }
     });
     // a push arriving while the app is open bumps the live badge instantly
-    const unsubRecv = addReceivedListener(() => bumpUnread(1));
-    return () => { unsub(); unsubRecv(); };
+    const unsubRecv = addReceivedListener(source => { if (source === 'push') bumpUnread(1); });
+    const syncLocal = () => void syncDeliveredDailyReminders().catch(() => {});
+    syncLocal();
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') syncLocal(); });
+    return () => { unsub(); unsubRecv(); subscription.remove(); };
   }, []);
+
+  useEffect(() => {
+    if (!routeName || routeName === 'Splash' || !pendingDailyReminder.current) return;
+    const params = pendingDailyReminder.current;
+    pendingDailyReminder.current = null;
+    if (TAB_ROUTE_NAMES.has(routeName) && getAuthToken()) navigationRef.navigate('DailyPrediction', params);
+  }, [routeName]);
 
   useEffect(() => {
     if (routeName !== 'Home' && routeName !== 'Main') return;
@@ -167,8 +192,8 @@ function Root() {
       <AppConfigProvider>
         <DialogProvider>
           <PlayerProvider>
-            <RootNavigator />
-            <PlayerSheet hasBottomNav={TAB_ROUTE_NAMES.has(routeName || '')} />
+            <LaunchFlight routeName={routeName}><RootNavigator /></LaunchFlight>
+            <PlayerSheet hasBottomNav={TAB_ROUTE_NAMES.has(routeName || '')} hideDock={routeName === 'AiAstrologer'} />
             {/* custom side drawer — overlays everything, opened via openAppDrawer() */}
             <AppDrawerHost />
             {routeName && routeName !== 'Splash' && <CosmicLoadingOverlay />}

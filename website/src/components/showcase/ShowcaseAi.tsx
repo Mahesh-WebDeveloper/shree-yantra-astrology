@@ -25,7 +25,7 @@ export function ShowcaseAi() {
             <div>
               <p className="showcase-kicker w-fit">
                 <span className="showcase-kicker__mark" aria-hidden />
-                <span>{hi ? 'AI ज्योतिषी' : 'AI Vedic astrologer'}</span>
+                <span>{hi ? 'ज्योतिष मार्गदर्शन' : 'Vedic astrologer'}</span>
               </p>
               <h2 className="mt-4 max-w-xl font-playfair text-[2rem] font-bold tracking-tight text-[var(--sy-text)] sm:text-[2.55rem]">
                 {hi ? 'अपनी कुंडली पर आधारित, कभी भी पूछें' : 'Ask anytime, grounded in your chart'}

@@ -86,7 +86,7 @@ export function NumerologyPage() {
           disabled={readingMutation.isPending}
           onClick={() => readingMutation.mutate()}
         >
-          {readingMutation.isPending ? '…' : hi ? 'व्याख्या (AI)' : 'Interpretation (AI)'}
+          {readingMutation.isPending ? '…' : hi ? 'व्याख्या' : 'Interpretation'}
         </button>
       </div>
       <div className="mt-8">

@@ -121,6 +121,7 @@ router.post('/auth/request-otp', otpSendLimiter, authCtrl.requestOtp); // backwa
 router.post('/auth/resend-otp', otpSendLimiter, authCtrl.resendOtp);
 router.post('/auth/verify-otp', otpVerifyLimiter, authCtrl.verifyOtp);
 router.post('/auth/msg91-widget/verify', otpVerifyLimiter, authCtrl.verifyMsg91Widget);
+router.post('/auth/truecaller', otpVerifyLimiter, authCtrl.truecaller);
 router.post('/auth/google', authCtrl.google);
 router.get('/auth/session', requireAuth, (_req, res) => res.json({ active: true }));
 router.get('/auth/me', requireAuth, authCtrl.me);

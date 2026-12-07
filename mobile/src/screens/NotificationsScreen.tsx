@@ -11,7 +11,8 @@ import { TopBar } from '../components/TopBar';
 import { Chevron } from '../components/icons/CommonIcons';
 import { SunArt } from '../components/icons/WelcomeArt';
 import { useLang } from '../i18n/LanguageProvider';
-import { addReceivedListener, getDailyReminder, needsAlertSettings, setDailyReminder } from '../lib/notifications';
+import { addReceivedListener, getDailyReminder, needsAlertSettings, setDailyReminder, syncDeliveredDailyReminders } from '../lib/notifications';
+import { isDailyReminderItem, updateDailyReminderItems, useDailyReminderItems } from '../lib/dailyReminderInbox';
 import { bumpUnread, getUnread, setUnread } from '../lib/notificationStore';
 import { hSelect, hSuccess, hTap } from '../lib/haptics';
 import {
@@ -144,7 +145,7 @@ function DailyReminderCard({ palette, dark, words, hi }: { palette: Palette; dar
     setBusy(true);
     setFailed(false);
     try {
-      const saved = await setDailyReminder(next, hour, minute);
+      const saved = await setDailyReminder(next, hour, minute, hi);
       if (saved) { setOn(next); setTime({hour, minute}); setPicking(false); if (next) hSuccess(); }
       else setFailed(true);
     } catch {
@@ -248,6 +249,7 @@ export function NotificationsScreen({ navigation }: any) {
   const compact = width < 355 || fontScale > 1.25;
   const [filter, setFilter] = useState<Filter>('all');
   const [notes, setNotes] = useState<AppNotification[] | null>(null);
+  const localNotes = useDailyReminderItems(hi);
   const [detail, setDetail] = useState<{ note: AppNotification; group: Category; time: string } | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -283,7 +285,8 @@ export function NotificationsScreen({ navigation }: any) {
     let active = true;
     const checkAlerts = () => { void needsAlertSettings().then(value => { if (active) setQuietAlerts(value); }).catch(() => {}); };
     checkAlerts();
-    const received = addReceivedListener(() => void load());
+    void syncDeliveredDailyReminders().catch(() => {});
+    const received = addReceivedListener(source => { if (source === 'push') void load(); });
     const resume = AppState.addEventListener('change', state => { setForeground(state === 'active'); if (state === 'active') { checkAlerts(); void load(); } });
     return () => { active = false; loadId.current++; received(); resume.remove(); };
   }, [load, language]));
@@ -291,14 +294,16 @@ export function NotificationsScreen({ navigation }: any) {
   const sections = useMemo(() => {
     const now = new Date();
     const groups = { today: [], yesterday: [], earlier: [] } as Record<Day, { note: AppNotification; group: Category; time: string }[]>;
-    for (const note of notes || []) {
+    const combined = [...localNotes, ...(notes ?? [])].sort((a, b) =>
+      Date.parse(b.sentAt || b.createdAt) - Date.parse(a.sentAt || a.createdAt));
+    for (const note of combined) {
       const group = categoryFor(note.type);
       if (filter !== 'all' && filter !== group) continue;
       const { day, time } = dateLabel(note.sentAt || note.createdAt, now, language);
       groups[day].push({ note, group, time });
     }
     return DAYS.map((day) => ({ day, items: groups[day] })).filter((section) => section.items.length > 0);
-  }, [notes, filter, language]);
+  }, [notes, localNotes, filter, language]);
 
 
 
@@ -335,6 +340,11 @@ export function NotificationsScreen({ navigation }: any) {
   };
   const open = (note: AppNotification, group: Category, time: string) => {
     hTap();
+    if (isDailyReminderItem(note._id)) {
+      void updateDailyReminderItems([note._id], 'read').catch(() => setSaveError(true));
+      navigation.navigate('DailyPrediction', { dailyReminderId: note._id });
+      return;
+    }
     read(note);
     if (note.body) {
       setDetail({ note, group, time });
@@ -344,10 +354,25 @@ export function NotificationsScreen({ navigation }: any) {
     if (route) requestAnimationFrame(() => navigation.navigate(route));
   };
   const deleteOne = (note: AppNotification) => {
-    if (!notes || mutation.current) return;
+    if (mutation.current) return;
     hTap();
+    if (isDailyReminderItem(note._id)) {
+      void updateDailyReminderItems([note._id], 'delete').catch(() => setSaveError(true));
+      return;
+    }
+    if (!notes) return;
     void update(notes.filter((n) => n._id !== note._id), note.read ? 0 : -1, async () => (await deleteNotification(note._id)).unreadCount);
   };
+  useEffect(() => {
+    const unreadLocal = localNotes.filter(note => !note.read).map(note => note._id);
+    if (!focused || !foreground || !unreadLocal.length) return;
+    const timer = setTimeout(() => {
+      if (AppState.currentState === 'active') {
+        void updateDailyReminderItems(unreadLocal, 'read').catch(() => setSaveError(true));
+      }
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [focused, foreground, localNotes]);
   useEffect(() => {
     if (!focused || !foreground || busy || !notes?.length || completedBatch.current === readBatch) return;
     const timer = setTimeout(() => {
@@ -360,9 +385,10 @@ export function NotificationsScreen({ navigation }: any) {
 
   const clearAll = () => {
     setDialog(null);
-    if (!notes?.length || mutation.current) return;
+    if (mutation.current) return;
     hTap();
-    void update([], 'clear', async () => (await clearAllNotifications()).unreadCount);
+    void updateDailyReminderItems(localNotes.map(note => note._id), 'delete').catch(() => setSaveError(true));
+    if (notes?.length) void update([], 'clear', async () => (await clearAllNotifications()).unreadCount);
   };
 
   const surface = theme.isDark ? '#0F0D0A' : theme.bgDeep;
@@ -371,7 +397,7 @@ export function NotificationsScreen({ navigation }: any) {
   return (
     <Page title={words.title} onBack={() => navigation.goBack()} contentStyle={styles.page}
       surfaceColor={surface}
-      right={notes?.length ? <Text style={{color:palette.gold,fontSize:23}}>⋮</Text> : undefined}
+      right={notes?.length || localNotes.length ? <Text style={{color:palette.gold,fontSize:23}}>⋮</Text> : undefined}
       rightLabel={hi ? 'सूचना विकल्प' : 'Notification options'} onRight={() => setDialog('menu')}>
       <Modal transparent visible={!!dialog} animationType="fade" onRequestClose={() => setDialog(null)}>
         <View style={[styles.overlay,dialog==='menu' && styles.topMenu]}>

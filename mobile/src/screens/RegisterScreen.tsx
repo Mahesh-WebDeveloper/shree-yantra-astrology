@@ -82,14 +82,8 @@ function Stepper({ step, theme, fill, hi }: { step: number; theme: Theme; fill: 
 
 function Panel({ theme, children }: { theme: Theme; children: React.ReactNode }) {
   const palette = onboardingPalette(theme);
-  const gold = palette.gold;
-  const corner = (pos: any) => <View style={[styles.fpCorner, { borderColor: gold }, pos]} />;
   return (
     <View style={[styles.formPanel, { borderColor: palette.line, backgroundColor: palette.panel }]}>
-      {corner({ top: -1, left: -1, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 16 })}
-      {corner({ top: -1, right: -1, borderTopWidth: 2, borderRightWidth: 2, borderTopRightRadius: 16 })}
-      {corner({ bottom: -1, left: -1, borderBottomWidth: 2, borderLeftWidth: 2, borderBottomLeftRadius: 16 })}
-      {corner({ bottom: -1, right: -1, borderBottomWidth: 2, borderRightWidth: 2, borderBottomRightRadius: 16 })}
       {children}
     </View>
   );
@@ -320,7 +314,6 @@ const styles = StyleSheet.create({
   lead: { fontFamily: fonts.inter, fontSize: 13.5, textAlign: 'center', marginTop: 6, marginBottom: 14, alignSelf: 'center', maxWidth: 320 },
 
   formPanel: { position: 'relative', borderWidth: 1, borderRadius: 18, padding: 14, marginTop: 2 },
-  fpCorner: { position: 'absolute', width: 16, height: 16 },
 
   footerLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   footerText: { fontFamily: fonts.inter, fontSize: 13 },

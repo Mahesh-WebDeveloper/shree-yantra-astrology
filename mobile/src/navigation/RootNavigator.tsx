@@ -1,7 +1,7 @@
 import React from 'react';
 import { CardStyleInterpolators, createStackNavigator } from '@react-navigation/stack';
 import { useReducedMotion } from 'react-native-reanimated';
-import { stackSpec, forSharedAxisX, forFadeThrough } from './transitions';
+import { stackSpec, forSharedAxisX, forFadeThrough, forChatExpansion } from './transitions';
 
 const Stack = createStackNavigator();
 
@@ -44,12 +44,22 @@ export function RootNavigator() {
         <Stack.Screen name="Register" getComponent={() => require('../screens/RegisterScreen').RegisterScreen} />
         {/* Main = the bottom-tab navigator. The side drawer is a custom Animated
             overlay (AppDrawerHost) rendered above everything in App.tsx. */}
-        <Stack.Screen name="Main" getComponent={() => require('./Tabs').Tabs} />
+        <Stack.Screen name="Main" options={({ route }) => (route.params as { launchFlight?: boolean } | undefined)?.launchFlight ? { animation: 'none' } : {}} getComponent={() => require('./Tabs').Tabs} />
       </Stack.Group>
 
       {/* Detail / content screens — shared-axis X (inherited from defaults). */}
       <Stack.Screen name="DailyPrediction" getComponent={() => require('../screens/DailyPredictionScreen').DailyPredictionScreen} />
-      <Stack.Screen name="AiAstrologer" getComponent={() => require('../screens/JyotishiChatScreen').AiAstrologerScreen} />
+      <Stack.Screen name="AiAstrologer" options={({ route }) => {
+        const fromBubble = (route.params as { fromHomeBubble?: boolean } | undefined)?.fromHomeBubble;
+        if (!fromBubble) return {};
+        return {
+          presentation: 'transparentModal',
+          animation: reducedMotion ? 'none' : 'default',
+          gestureEnabled: false,
+          cardOverlayEnabled: true,
+          cardStyleInterpolator: forChatExpansion,
+        };
+      }} getComponent={() => require('../screens/JyotishiChatScreen').AiAstrologerScreen} />
       <Stack.Screen name="Predictions" getComponent={() => require('../screens/PredictionsScreen').PredictionsScreen} />
       <Stack.Screen name="LibraryReader" getComponent={() => require('../screens/LibraryReaderScreen').LibraryReaderScreen} />
       <Stack.Screen name="ContentBook" getComponent={() => require('../screens/ContentBookScreen').ContentBookScreen} />

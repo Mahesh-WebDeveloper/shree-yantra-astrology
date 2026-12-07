@@ -176,7 +176,13 @@ async function verifyWidgetOtp({ mobile, accessToken, name }) {
   return completeOtpLogin(phone, name);
 }
 
-async function completeOtpLogin(phone, name, UserModel = User) {
+async function loginWithTruecaller(input) {
+  const { verifyTruecallerPhone } = require('./truecaller.service');
+  const phone = await verifyTruecallerPhone(input);
+  return completeOtpLogin(phone, undefined, User, 'truecaller');
+}
+
+async function completeOtpLogin(phone, name, UserModel = User, provider = 'otp') {
   // Match old representations too, then migrate the account to canonical +91 format.
   let user = await UserModel.findOne({ phone: { $in: phoneAliases(phone) } });
   let isNew = false;
@@ -187,7 +193,7 @@ async function completeOtpLogin(phone, name, UserModel = User) {
       user = await UserModel.create({
       name: (name && name.trim()) || 'Friend', // asli naam onboarding me set hoga
       phone,
-      providers: ['otp'],
+      providers: [provider],
       phoneVerified: true,
       phoneVerifiedAt: new Date(),
       activeSessionId: sid,
@@ -203,7 +209,7 @@ async function completeOtpLogin(phone, name, UserModel = User) {
   if (!isNew) {
     if (user.blocked) throw new AuthError('Account blocked', 403);
     user.phone = phone;
-    if (!user.providers.includes('otp')) user.providers.push('otp');
+    if (!user.providers.includes(provider)) user.providers.push(provider);
     user.phoneVerified = true;
     user.phoneVerifiedAt = new Date();
     user.activeSessionId = sid;
@@ -283,6 +289,7 @@ module.exports = {
   resendOtp,
   verifyOtp,
   verifyWidgetOtp,
+  loginWithTruecaller,
   loginWithGoogle,
   setPassword,
   logout,

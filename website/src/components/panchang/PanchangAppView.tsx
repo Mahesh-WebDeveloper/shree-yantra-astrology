@@ -190,8 +190,8 @@ export function PanchangAppView({
             setDetail(d)
             setDetailError(
               hi ?
-                'AI मार्गदर्शन लोड नहीं हुआ — गणना-आधारित विवरण नीचे हैं।'
-              : 'AI guide failed — calculation-based details below.',
+                'मार्गदर्शन लोड नहीं हुआ — गणना-आधारित विवरण नीचे हैं।'
+              : 'guide failed — calculation-based details below.',
             )
             return
           } catch {

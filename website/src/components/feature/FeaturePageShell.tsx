@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { VedicIcon } from '@/components/cosmic/VedicIcon'
-import { SiteFooter } from '@/components/layout/SiteFooter'
 import { SectionHeading } from '@/components/ui/SectionHeading'
 import { serviceTintStyle } from '@/data/welcomeServices'
 import { serviceForRoute } from '@/lib/featureMeta'
@@ -51,7 +50,7 @@ export function FeaturePageShell({
           <span className="bento-card-shine" aria-hidden />
           {children}
         </Panel>
-        <SiteFooter />
+
       </div>
     </div>
   )

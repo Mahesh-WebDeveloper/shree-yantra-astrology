@@ -8,7 +8,7 @@ import {
   absoluteUrl,
 } from '@/lib/seo/config'
 import { getSeoForPath } from '@/lib/seo/routeMeta'
-import { FAQ_ITEMS } from '@/data/brandShowcase'
+import { questions } from '@/atelier/content'
 import {
   articleSchema,
   breadcrumbSchema,
@@ -99,34 +99,20 @@ export function SeoHead({ override }: { override?: SeoOverride }) {
     if (seo.breadcrumbs?.length) {
       schemas.push(breadcrumbSchema(seo.breadcrumbs))
     }
-    if (pathname === '/app') {
+    if (pathname === '/' || pathname === '/faq') {
       schemas.push(
         faqPageSchema(
-          FAQ_ITEMS.slice(0, 6).map((item) => ({ question: item.q.en, answer: item.a.en })),
+          questions.map(([q,a]) => ({ question: q[0], answer: a[0] })),
         ),
       )
     }
     if (pathname === '/shree-yantra') {
       schemas.push(
         articleSchema({
-          headline: 'Ultimate Guide to Shree Yantra — Meaning, Benefits, Puja & Placement',
+          headline: 'A guide to the Shree Yantra',
           description: seo.description,
           pathname: '/shree-yantra',
-          datePublished: '2026-08-10',
-          dateModified: '2026-08-10',
         }),
-        faqPageSchema([
-          {
-            question: 'What is Shree Yantra?',
-            answer:
-              'Shree Yantra is a sacred geometric diagram used for meditation and worship in Hindu and Tantric traditions — not a substitute for professional advice.',
-          },
-          {
-            question: 'Is Shree Yantra the same as Sri Chakra?',
-            answer:
-              'In many contexts both refer to closely related sacred geometry with interlocking triangles around a central bindu.',
-          },
-        ]),
       )
     }
     if (override?.jsonLd) {
@@ -135,10 +121,6 @@ export function SeoHead({ override }: { override?: SeoOverride }) {
     }
     upsertJsonLd('sy-seo-jsonld', combineSchemas(...schemas))
   }, [pathname, seo, override])
-
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
 
   return null
 }

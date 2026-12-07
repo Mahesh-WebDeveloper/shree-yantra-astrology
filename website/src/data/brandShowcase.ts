@@ -268,8 +268,8 @@ export const HOW_IT_WORKS: { n: string; title: LocalizedText; body: LocalizedTex
     n: '03',
     title: { en: 'Understand your astrology', hi: 'अपनी ज्योतिष समझें' },
     body: {
-      en: 'Rashifal, panchang, AI guidance and sacred texts — all in one app.',
-      hi: 'राशिफल, पंचांग, AI मार्गदर्शन और ग्रंथ — एक ऐप में।',
+      en: 'Rashifal, panchang, guidance and sacred texts — all in one app.',
+      hi: 'राशिफल, पंचांग, मार्गदर्शन और ग्रंथ — एक ऐप में।',
     },
     screenId: 'rashifal',
   },
@@ -285,7 +285,7 @@ export const SCROLL_SHOWCASE_COPY: Record<
   },
   home_services: {
     title: { en: 'All services in one place', hi: 'सभी सेवाएँ एक जगह' },
-    body: { en: 'Kundli, AI astrologer, muhurat and more from home.', hi: 'होम से कुंडली, AI, मुहूर्त और और भी।' },
+    body: { en: 'Kundli, astrologer, muhurat and more from home.', hi: 'होम से कुंडली, मार्गदर्शन, मुहूर्त और और भी।' },
   },
   choghadiya: {
     title: { en: 'Choghadiya for daily work', hi: 'दैनिक कार्य के लिए चौघड़िया' },
@@ -308,7 +308,7 @@ export const SCROLL_SHOWCASE_COPY: Record<
     body: { en: 'Daily, weekly, monthly and yearly from your chart.', hi: 'आपकी कुंडली से दैनिक, साप्ताहिक, मासिक।' },
   },
   ai: {
-    title: { en: 'AI Vedic astrologer', hi: 'AI वैदिक ज्योतिषी' },
+    title: { en: 'Vedic astrologer', hi: 'वैदिक ज्योतिषी' },
     body: { en: 'Ask questions grounded in your birth chart data.', hi: 'जन्म कुंडली के आधार पर प्रश्न पूछें।' },
   },
   muhurat: {
@@ -353,8 +353,8 @@ export const FAQ_ITEMS: { q: LocalizedText; a: LocalizedText }[] = [
   {
     q: { en: 'What is Shree Yantraa Astrology?', hi: 'श्री यंत्रा एस्ट्रोलॉजी क्या है?' },
     a: {
-      en: 'It is a Vedic astrology mobile app for Android. Kundli, rashifal, panchang, muhurat, AI guidance and sacred texts live inside the app.',
-      hi: 'यह Android के लिए एक वैदिक ज्योतिष मोबाइल ऐप है। कुंडली, राशिफल, पंचांग, मुहूर्त, AI और ग्रंथ ऐप के अंदर हैं।',
+      en: 'It is a Vedic astrology mobile app for Android. Kundli, rashifal, panchang, muhurat, guidance and sacred texts live inside the app.',
+      hi: 'यह Android के लिए एक वैदिक ज्योतिष मोबाइल ऐप है। कुंडली, राशिफल, पंचांग, मुहूर्त, मार्गदर्शन और ग्रंथ ऐप के अंदर हैं।',
     },
   },
   {
@@ -367,8 +367,8 @@ export const FAQ_ITEMS: { q: LocalizedText; a: LocalizedText }[] = [
   {
     q: { en: 'What can I do inside the app?', hi: 'ऐप में क्या कर सकते हैं?' },
     a: {
-      en: 'Create your kundli, read rashifal, check panchang and choghadiya, find muhurat, match kundlis, ask the AI astrologer, and read Gita, Ramayan, aarti and more.',
-      hi: 'कुंडली बनाएँ, राशिफल पढ़ें, पंचांग/चौघड़िया देखें, मुहूर्त खोजें, मिलान करें, AI से पूछें, और गीता, रामायण, आरती पढ़ें।',
+      en: 'Create your kundli, read rashifal, check panchang and choghadiya, find muhurat, match kundlis, ask the astrologer, and read Gita, Ramayan, aarti and more.',
+      hi: 'कुंडली बनाएँ, राशिफल पढ़ें, पंचांग/चौघड़िया देखें, मुहूर्त खोजें, मिलान करें, सवाल पूछें, और गीता, रामायण, आरती पढ़ें।',
     },
   },
   {
@@ -386,17 +386,17 @@ export const FAQ_ITEMS: { q: LocalizedText; a: LocalizedText }[] = [
     },
   },
   {
-    q: { en: 'How does AI help?', hi: 'AI कैसे मदद करता है?' },
+    q: { en: 'How are charts explained?', hi: 'कुंडली कैसे समझाई जाती है?' },
     a: {
-      en: 'AI explains your chart and panchang context in simpler Hindi or English. It does not replace calculations or guarantee future events.',
-      hi: 'AI आपकी कुंडली और पंचांग को सरल हिंदी/अंग्रेजी में समझाता है। यह गणना का स्थान नहीं लेता।',
+      en: 'Read the meanings your chart and panchang context in simpler Hindi or English. It does not replace calculations or guarantee future events.',
+      hi: 'आपकी कुंडली और पंचांग को सरल हिंदी/अंग्रेजी में समझाता है। यह गणना का स्थान नहीं लेता।',
     },
   },
   {
     q: { en: 'Is the app free?', hi: 'क्या ऐप मुफ़्त है?' },
     a: {
-      en: 'You can start with a ₹1 trial for 7 days. Premium features unlock inside the app after subscription.',
-      hi: '₹1 में 7 दिन का ट्रायल शुरू कर सकते हैं। प्रीमियम सुविधाएँ सदस्यता के बाद ऐप में खुलती हैं।',
+      en: 'You can start with a ₹1 trial for 1 day. Premium features unlock inside the app after subscription.',
+      hi: '₹1 में 1 दिन का ट्रायल शुरू कर सकते हैं। प्रीमियम सुविधाएँ सदस्यता के बाद ऐप में खुलती हैं।',
     },
   },
   {
@@ -421,7 +421,7 @@ export const HERO_COPY = {
   scrollCue: { en: 'Scroll to discover', hi: 'आगे देखें' },
   factAndroid: { en: 'Available on Android', hi: 'Android पर उपलब्ध' },
   factLang: { en: 'Hindi + English', hi: 'हिंदी + English' },
-  factTrial: { en: '7-day trial at ₹1', hi: '₹1 में 7 दिन का ट्रायल' },
+  factTrial: { en: '1-day trial at ₹1', hi: '₹1 में 1 दिन का ट्रायल' },
   noteKundli: { en: 'Birth-data based Kundli', hi: 'जन्म की जानकारी से बनी कुंडली' },
   notePanchang: { en: 'Location-aware Panchang', hi: 'स्थान आधारित पंचांग' },
 }
@@ -461,19 +461,19 @@ export const SACRED_LIBRARY_COPY = {
 }
 
 export const INTELLIGENCE_COPY = {
-  eyebrow: { en: 'AI + Vedic context', hi: 'AI + वैदिक संदर्भ' },
+  eyebrow: { en: 'Vedic context', hi: 'वैदिक संदर्भ' },
   headline1: { en: 'Complex Jyotish, ', hi: 'कठिन ज्योतिष, ' },
   headline2: { en: 'explained like a conversation.', hi: 'सामान्य भाषा में।' },
   body: {
-    en: 'The in-app AI astrologer uses your birth chart and panchang context to explain answers in simpler language.',
-    hi: 'ऐप का AI ज्योतिषी आपकी कुंडली और पंचांग के आधार पर सरल भाषा में उत्तर देता है।',
+    en: 'The in-app astrologer uses your birth chart and panchang context to explain answers in simpler language.',
+    hi: 'ऐप का ज्योतिष मार्गदर्शन आपकी कुंडली और पंचांग के आधार पर सरल भाषा में उत्तर देता है।',
   },
   formula1: { en: 'Vedic calculation', hi: 'वैदिक गणना' },
   formula2: { en: 'Your context', hi: 'आपका संदर्भ' },
   formula3: { en: 'Clear explanation', hi: 'सरल व्याख्या' },
   note: {
-    en: 'AI does not invent planetary positions or guarantee future events.',
-    hi: 'AI ग्रह स्थिति नहीं बनाता और भविष्य की गारंटी नहीं देता।',
+    en: 'Readings use calculated planetary positions.',
+    hi: 'फलादेश में ग्रहों की गणना का आधार लिया जाता है।',
   },
   userQuestion: {
     en: 'What does my current Dasha mean in simple words?',
@@ -496,7 +496,7 @@ export const DOWNLOAD_FINALE_COPY = {
     en: 'Explore Vedic astrology through a modern, intelligent and beautifully designed mobile experience.',
     hi: 'वैदिक ज्योतिष को आधुनिक, स्पष्ट और सुंदर मोबाइल अनुभव में समझें।',
   },
-  trial: { en: '7-day premium trial at ₹1', hi: '₹1 में 7 दिन का प्रीमियम ट्रायल' },
+  trial: { en: '1-day premium trial at ₹1', hi: '₹1 में 1 दिन का प्रीमियम ट्रायल' },
 }
 
 export const JOURNEYS_SECTION = {

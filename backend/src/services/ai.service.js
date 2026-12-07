@@ -992,9 +992,9 @@ const recentChatReplies = new Map();
 async function askAstrologer(input, owner) {
   const question = String(input.question || '').trim();
   if (!question || question.length > 900) throw Object.assign(new Error('Question must be 1–900 characters'), { status: 400 });
-  const previous = Array.isArray(input.previous) ? input.previous.slice(-3)
+  const previous = Array.isArray(input.previous) ? input.previous.slice(-8)
     .filter(turn => typeof turn?.question === 'string' && typeof turn.answer === 'string')
-    .map(turn => ({ question: turn.question.slice(0, 900), answer: turn.answer.slice(0, 600) })) : [];
+    .map(turn => ({ question: turn.question.slice(0, 900), answer: turn.answer.slice(0, 1800) })) : [];
   const now = new Date();
   const key = ['ask', 'v9', owner || 'guest', birthSig(input), Math.floor(+now / 60000), langOf(input),
     questionKey(JSON.stringify([question, previous]))].join('|');

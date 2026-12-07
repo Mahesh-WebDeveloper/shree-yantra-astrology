@@ -80,8 +80,8 @@ export function KundliLearnPage() {
     <FeaturePageShell route="/kundli-learn" titleEn="Learn Kundli" titleHi="कुंडली सीखें">
       <p className="mb-4 text-sm text-[var(--sy-text-soft)]">
         {hi
-          ? 'ऐप की «कुंडली सीखें» स्क्रीन — offline कहानी-शैली में chapters (कोई AI नहीं)।'
-          : 'Same offline story-style chapters as the app «Learn Kundli» screen (no AI).'}
+          ? 'ऐप की «कुंडली सीखें» स्क्रीन — offline कहानी-शैली में chapters।'
+          : 'Same offline story-style chapters as the app «Learn Kundli» screen.'}
       </p>
       <Link to="/kundli" className="mb-6 inline-block text-sm font-semibold text-[var(--sy-accent)] hover:underline">
         {hi ? '← मेरी कुंडली' : '← My Kundli'}

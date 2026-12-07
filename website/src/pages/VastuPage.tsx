@@ -111,7 +111,7 @@ export function VastuPage() {
         ) : null}
       </div>
       <div className="mt-10 border-t border-[var(--sy-glass-border)] pt-8">
-        <SyField label={hi ? 'AI से पूछें' : 'Ask AI (like app)'}>
+        <SyField label={hi ? 'सवाल पूछें' : 'Ask a question'}>
           <textarea className="sy-field-input min-h-[80px]" value={question} onChange={(e) => setQuestion(e.target.value)} />
         </SyField>
         <GoldButton type="button" className="mt-3" disabled={!question.trim() || ask.isPending} onClick={() => ask.mutate()}>

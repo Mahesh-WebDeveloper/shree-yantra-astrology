@@ -4,7 +4,6 @@ import { SmoothScroll } from '@/components/layout/SmoothScroll'
 import { ScrollToTopButton } from '@/components/site/ScrollToTopButton'
 import { SeoHead } from '@/components/seo/SeoHead'
 import { GoogleAnalytics } from '@/components/seo/GoogleAnalytics'
-import { AppProviders } from '@/providers/AppProviders'
 import { AppRoutes } from '@/routes/AppRoutes'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { BrowserRouter } from 'react-router-dom'
@@ -13,8 +12,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <LangProvider>
-        <AppProviders>
-          <ErrorBoundary>
+        <ErrorBoundary>
           <BrowserRouter>
             <SeoHead />
             <GoogleAnalytics />
@@ -23,8 +21,7 @@ export default function App() {
               <AppRoutes />
             </SmoothScroll>
           </BrowserRouter>
-          </ErrorBoundary>
-        </AppProviders>
+        </ErrorBoundary>
       </LangProvider>
     </ThemeProvider>
   )

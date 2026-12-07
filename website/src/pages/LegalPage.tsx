@@ -1,6 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
 import { LEGAL_CONTACT, LEGAL_PRIVACY, LEGAL_TERMS, LEGAL_UPDATED } from '@/data/legal'
-import { SiteFooter } from '@/components/layout/SiteFooter'
 import { useLang } from '@/i18n/LangProvider'
 
 function tabFromPath(pathname: string): 'privacy' | 'terms' {
@@ -67,7 +66,7 @@ export function LegalPage() {
           </a>
         </p>
       </main>
-      <SiteFooter />
+
     </div>
   )
 }

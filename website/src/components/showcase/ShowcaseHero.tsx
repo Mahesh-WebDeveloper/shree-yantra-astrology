@@ -94,8 +94,8 @@ export function ShowcaseHero() {
             className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--sy-text-soft)] sm:text-[17px] lg:mx-0"
           >
             {hi
-              ? 'कुंडली, राशिफल, पंचांग, मुहूर्त, AI ज्योतिषी, वास्तु, उपाय और भक्ति संग्रह — सब आपके फोन में।'
-              : 'Kundli, Rashifal, Panchang, Muhurat, AI Astrologer, Vastu, Remedies and the Divine Library — all on mobile.'}
+              ? 'कुंडली, राशिफल, पंचांग, मुहूर्त, ज्योतिष मार्गदर्शन, वास्तु, उपाय और भक्ति संग्रह — सब आपके फोन में।'
+              : 'Kundli, Rashifal, Panchang, Muhurat, Astrologer, Vastu, Remedies and the Divine Library — all on mobile.'}
           </motion.p>
 
           <motion.div
@@ -120,7 +120,7 @@ export function ShowcaseHero() {
             transition={{ delay: 0.34, duration: 0.6 }}
             className="mt-4 text-center text-[13px] font-semibold text-[var(--sy-gold-strong)] lg:text-left"
           >
-            {hi ? '₹1 में 7 दिन का प्रीमियम ट्रायल' : '7-day premium trial at just ₹1'}
+            {hi ? '₹1 में 1 दिन का प्रीमियम ट्रायल' : '1-day premium trial at just ₹1'}
           </motion.p>
 
           <motion.div

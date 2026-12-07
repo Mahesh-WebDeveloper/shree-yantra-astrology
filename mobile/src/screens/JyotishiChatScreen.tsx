@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, ScrollView, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View,
   type ListRenderItem, type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, useKeyboardController } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { PressableScale } from '../components/PressableScale';
 import { Page } from '../components/Page';
 import { AnswerView } from '../components/AnswerView';
@@ -159,7 +159,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       const createdAt = retryTurn?.createdAt || new Date().toISOString();
       const previous = retryTurn?.previous ?? recentTurns.filter(turn => turn.response?.answer && turn.createdAt < createdAt
         && Date.parse(createdAt) - Date.parse(turn.createdAt) < 2 * 86400000)
-        .slice(0, 3).reverse().map(turn => ({ question: turn.question, answer: turn.response!.answer.slice(0, 600) }));
+        .slice(0, 8).reverse().map(turn => ({ question: turn.question, answer: turn.response!.answer.slice(0, 1800) }));
       const pending = { id, question: text, loading: true, createdAt, previous };
       setHistory(turns => retryId ? turns.map(turn => turn.id === retryId ? pending : turn) : [pending, ...turns]);
       if (!retryId) listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -254,7 +254,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
             <PressableScale accessibilityRole="button" accessibilityLabel={hi ? 'सवाल भेजें' : 'Send question'}
               disabled={!canSend} onPress={() => void sendQuestion(question)} haptic="none" ripple={null}
               style={[styles.sendButton, { backgroundColor: canSend ? theme.gold1 : theme.cardBorder }]}>
-              {sending ? <ActivityIndicator size="small" color={theme.buttonInk} /> : <SendIcon color={canSend ? theme.buttonInk : theme.textMuted} />}
+              {sending ? <ActivityIndicator size="small" color={theme.goldInk} /> : <SendIcon color={canSend ? theme.goldInk : theme.textMuted} />}
             </PressableScale>
           </View>
         </View>
@@ -296,9 +296,9 @@ const ChatThread = memo(function ChatThread({ turns, ready, needsBirth, sending,
     setAwayFromLatest(next);
   }, []);
 
-  const renderTurn = useCallback<ListRenderItem<ChatTurn>>(({ item, index }) => (
-    <ChatMessage turn={item} latest={index === 0} expanded={item.id === expandedId}
-      sending={(!!item.error || index === 0) && sending} onSend={onSend} onToggle={toggleDetails} />
+  const renderTurn = useCallback<ListRenderItem<ChatTurn>>(({ item }) => (
+    <ChatMessage turn={item} expanded={item.id === expandedId}
+      sending={sending} onSend={onSend} onToggle={toggleDetails} />
   ), [expandedId, onSend, sending, toggleDetails]);
 
   const birthNotice = needsBirth ? (
@@ -308,12 +308,12 @@ const ChatThread = memo(function ChatThread({ turns, ready, needsBirth, sending,
         {hi ? 'सही कुंडली के आधार पर उत्तर देने के लिए जन्म तारीख, समय और स्थान चाहिए।' : 'Your birth date, time, and place help ground the answer in your chart.'}
       </Text>
       <Pressable accessibilityRole="button" onPress={addBirthDetails} style={[styles.birthButton, { backgroundColor: theme.gold1 }]}>
-        <Text style={[styles.birthButtonText, { color: theme.buttonInk }]}>{hi ? 'जानकारी भरें' : 'Add details'}</Text>
+        <Text style={[styles.birthButtonText, { color: theme.goldInk }]}>{hi ? 'जानकारी भरें' : 'Add details'}</Text>
       </Pressable>
     </View>
   ) : null;
 
-  if (!turns.length) return <View style={[styles.fill, styles.messages, styles.empty]}>
+  if (!turns.length) return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.messages, styles.empty]}>
     {ready && <View style={styles.assistantRow}>
       <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}>
         <StarIcon color={theme.gold1} size={15} />
@@ -324,8 +324,16 @@ const ChatThread = memo(function ChatThread({ turns, ready, needsBirth, sending,
         </Text>
       </View>
     </View>}
+    {ready && !needsBirth && <View style={styles.followUps}>
+      {(hi ? ['सरकारी नौकरी और करियर', 'शादी और जीवनसाथी', 'पैसा और व्यापार', 'मेरा आने वाला समय कैसा रहेगा?']
+        : ['Government job and career', 'Marriage and life partner', 'Money and business', 'What does the coming year hold for me?']).map(topic =>
+        <Pressable key={topic} accessibilityRole="button" disabled={sending} onPress={() => void onSend(topic)}
+          style={[styles.followUp, { borderColor: theme.gold3, backgroundColor: theme.cardBg2 }]}>
+          <Text style={[styles.followText, { color: theme.goldText }]}>{topic}</Text>
+        </Pressable>)}
+    </View>}
     {birthNotice}
-  </View>;
+  </ScrollView>;
 
   return <View style={styles.fill}>
     <FlatList ref={listRef} data={turns} renderItem={renderTurn} keyExtractor={turnKey}
@@ -348,14 +356,20 @@ const ChatThread = memo(function ChatThread({ turns, ready, needsBirth, sending,
   </View>;
 });
 
+function ReadingPulse({ color }: { color: string }) {
+  const opacity = useSharedValue(1);
+  useEffect(() => { opacity.value = withRepeat(withTiming(0.35, { duration: 750 }), -1, true, undefined, ReduceMotion.System); }, [opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return <Animated.View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }, style]} />;
+}
+
 function MessageSeparator() {
   return <View style={styles.messageSeparator} />;
 }
 
-const ChatMessage = memo(function ChatMessage({ turn, expanded, latest, sending, onSend, onToggle }: {
+const ChatMessage = memo(function ChatMessage({ turn, expanded, sending, onSend, onToggle }: {
   turn: ChatTurn;
   expanded: boolean;
-  latest: boolean;
   sending: boolean;
   onSend: SendQuestion;
   onToggle: (id: string) => void;
@@ -364,9 +378,9 @@ const ChatMessage = memo(function ChatMessage({ turn, expanded, latest, sending,
   const { lang } = useLang();
   const hi = lang === 'hi';
   const response = turn.response;
-  const answerText = useMemo(() => response ? aAstroText(response.answer, lang) : '', [response, lang]);
+  const answerText = response?.answer || '';
   const speechText = useMemo(() => [answerText, ...(response?.sections || []).map(part =>
-    `${aAstroText(part.title, lang)}. ${aAstroText(part.text, lang)}`)], [answerText, response, lang]);
+    `${aAstroText(part.title, lang)}. ${aAstroText(part.text, lang)}`)].map(text => text.replace(/[*#_]/g, '')), [answerText, response, lang]);
   return <View style={styles.turn}>
     <View style={styles.userRow}>
       <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.userBubble}>
@@ -378,8 +392,8 @@ const ChatMessage = memo(function ChatMessage({ turn, expanded, latest, sending,
       <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}><StarIcon color={theme.gold1} size={15} /></View>
       <View style={[styles.assistantBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
         {turn.loading && <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={theme.gold1} />
-          <Text style={[styles.loadingText, { color: theme.textSoft }]}>{hi ? 'उत्तर तैयार हो रहा है…' : 'Preparing your answer…'}</Text>
+          <ReadingPulse color={theme.gold1} />
+          <Text style={[styles.loadingText, { color: theme.textSoft }]}>{hi ? 'आपकी कुंडली के योग देख रहे हैं…' : 'Reading the patterns in your kundli…'}</Text>
         </View>}
         {!!turn.error && <>
           <Text style={[styles.assistantText, { color: theme.red }]}>{turn.error}</Text>
@@ -397,10 +411,10 @@ const ChatMessage = memo(function ChatMessage({ turn, expanded, latest, sending,
               </Pressable>}
           </View>
           {expanded && <AnswerView response={turn.response} detailsOnly />}
-          {latest && !!turn.response.followUpQuestions?.length &&
-            <View style={styles.followUps}>{turn.response.followUpQuestions.slice(0, 2).map((item, index) => (
+          {!!turn.response.followUpQuestions?.length &&
+            <View style={styles.followUps}>{turn.response.followUpQuestions.slice(0, 3).map((item, index) => (
               <Pressable key={index} accessibilityRole="button" disabled={sending} onPress={() => void onSend(item)}
-                style={({pressed}) => [styles.followUp, { borderColor: theme.cardBorder, backgroundColor: theme.bgDeep, opacity: pressed ? 0.75 : 1 }]}>
+                style={({pressed}) => [styles.followUp, { borderColor: theme.gold3, backgroundColor: theme.bgDeep, opacity: pressed ? 0.75 : 1 }]}>
                 <Text style={[styles.followText, { color: theme.goldText }]}>{item}</Text>
                 <SendIcon color={theme.goldText} />
               </Pressable>

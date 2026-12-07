@@ -9,7 +9,7 @@ import { useAuth } from '@/context/AuthProvider'
 import { useLang } from '@/i18n/LangProvider'
 
 const PERKS = [
-  { en: 'Personal rashifal & AI guidance', hi: 'व्यक्तिगत राशिफल और AI मार्गदर्शन' },
+  { en: 'Personal rashifal & guidance', hi: 'व्यक्तिगत राशिफल और मार्गदर्शन' },
   { en: 'Kundli, gochar, remedies, muhurat', hi: 'कुंडली, गोचर, उपाय, मुहूर्त' },
   { en: 'Brihat report & life timeline', hi: 'बृहत रिपोर्ट और दशा समयरेखा' },
   { en: 'Premium support', hi: 'प्रीमियम सहायता' },

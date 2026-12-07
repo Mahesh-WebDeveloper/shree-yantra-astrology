@@ -5,6 +5,7 @@ import Svg, { Polyline } from 'react-native-svg';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
+import { GlassReflection } from '../components/GlassReflection';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { GoldDatePicker } from '../components/GoldDatePicker';
@@ -132,12 +133,11 @@ function HeroBest({ item, lang, theme, expanded, onToggle, place, periodLabel }:
   const { d, m, y } = dmyParts(item.dmy);
   const wd = lang === 'hi' ? (item.weekdayHi || WD_HI[item.weekday] || item.weekday) : item.weekday;
   const dateStr = `${d} ${(lang === 'hi' ? MON_HI : MON_FULL)[(m - 1) % 12]} ${y}`;
-  const top = item.breakdown.filter((b: any) => b.ok && b.pts >= 5).slice(0, 6);
   return (
     <View style={styles.heroGlow}>
-      <LinearGradient colors={['#fff8e9', '#f4e4c6', '#e8cb96']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        {['✦', '✦', '✦'].map((s, i) => <Text key={i} style={[styles.spark, [{ top: 10, right: 14 }, { top: 40, right: 40, fontSize: 9 }, { bottom: 60, left: 16, fontSize: 8 }][i]]}>{s}</Text>)}
-        <Text style={styles.heroCrown}>🏆 {periodLabel}</Text>
+      <View style={styles.hero}>
+        <LinearGradient colors={['#fff8e9', '#f4e4c6', '#e8cb96']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <Text style={styles.heroCrown}>{periodLabel}</Text>
         {!!item.special && <View style={styles.heroSpecial}><Text style={styles.heroSpecialTxt}>⭐ {lang === 'hi' ? item.special.hi : item.special.en} — {lang === 'hi' ? 'खरीदारी के लिए अति शुभ' : 'best day to buy'}</Text></View>}
         {/* DATE = biggest */}
         <Text style={styles.heroDate}>{dateStr}</Text>
@@ -146,18 +146,14 @@ function HeroBest({ item, lang, theme, expanded, onToggle, place, periodLabel }:
         {!!place && <Text style={styles.heroPlace} numberOfLines={1}>📍 {place}</Text>}
         {/* score block, explained */}
         <View style={styles.heroScoreBox}>
-          <Stars score={item.score} size={17} color="#3a2602" />
-          <Text style={styles.heroScoreLabel}>{lang === 'hi' ? 'कुल मुहूर्त स्कोर' : 'Overall Muhurat Score'}</Text>
+          <Text style={styles.heroScoreLabel}>{lang === 'hi' ? 'पंचांग के अनुसार अनुकूलता' : 'Panchang suitability'}</Text>
           <Text style={styles.heroScoreNum}>{item.score}<Text style={styles.heroScoreMax}> / 100</Text>  ·  <Text style={styles.heroRating}>{lang === 'hi' ? item.rating.hi : item.rating.en}</Text></Text>
-        </View>
-        <View style={styles.heroWhy}>
-          {top.map((b: any) => <Text key={b.key} style={styles.heroChk} >✔ {lang === 'hi' ? b.hi : b.en}</Text>)}
         </View>
         <Pressable onPress={() => { hTap(); ease(); onToggle(); }} style={styles.heroBtn}>
           <Text style={styles.heroBtnTxt}>{expanded ? (lang === 'hi' ? 'बंद करें ▲' : 'Close ▲') : (lang === 'hi' ? 'पूरी जानकारी देखें ▼' : 'View full details ▼')}</Text>
         </Pressable>
         {expanded && <View style={styles.heroDetail}><Detail item={item} lang={lang} theme={theme} onLight /></View>}
-      </LinearGradient>
+      </View>
     </View>
   );
 }
@@ -222,8 +218,9 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   const req = cat?.req || { name: 'optional', birth: 'optional', couple: false };
 
   const [name, setName] = useState('');
-  const [placeText, setPlaceText] = useState('');
-  const [loc, setLoc] = useState<{ place?: string; lat?: number; lng?: number } | null>(null);
+  const eventLocation = route?.params?.eventLocation;
+  const [placeText, setPlaceText] = useState<string>(eventLocation?.place || '');
+  const [loc, setLoc] = useState<{ place?: string; lat?: number; lng?: number } | null>(eventLocation || null);
   const [sel, setSel] = useState<'r3' | 'r6' | 'year' | number>('r3');
   const [birth1, setBirth1] = useState<any>({ dob: null, time: '', placeText: '', loc: null });
   const [birth2, setBirth2] = useState<any>({ dob: null, time: '', placeText: '', loc: null });
@@ -234,14 +231,19 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pickedDate, setPickedDate] = useState<Date | null>(null); // "pick any date" via app calendar
+  const [pickedDate, setPickedDate] = useState<Date | null>(() => {
+    const value = route?.params?.eventDate;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return typeof value === 'number' && value >= today.getTime() ? new Date(value) : null;
+  });
+  const [monthsOpen, setMonthsOpen] = useState(false);
   const [showWhenPicker, setShowWhenPicker] = useState(false);
   const scrollRef = useRef<any>(null);
   const resultsY = useRef(0);
 
   useEffect(() => {
     birthFromProfile().then((b: any) => {
-      if (b?.place) { setPlaceText(b.place); setLoc({ place: b.place, lat: b.lat, lng: b.lng }); }
+      if (!eventLocation && b?.place) { setPlaceText(b.place); setLoc({ place: b.place, lat: b.lat, lng: b.lng }); }
       if (b?.dob && b?.place) {
         const [dd, mo, yy] = String(b.dob).split(/[-/]/).map(Number);
         const dobDate = dd && mo && yy ? new Date(yy, mo - 1, dd) : null;
@@ -262,7 +264,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   const birthPayload = (bv: any): MuhuratBirthInput | null => (bv?.dob ? { date: fmtDob(bv.dob), time: bv.time || undefined, place: bv.loc?.place || bv.placeText || undefined, lat: bv.loc?.lat, lng: bv.loc?.lng } : null);
 
   const periodLabel = useMemo(() => {
-    if (pickedDate) return lang === 'hi' ? `${fmtDob(pickedDate)} के आसपास सर्वश्रेष्ठ` : `Best around ${fmtDob(pickedDate)}`;
+    if (pickedDate) return lang === 'hi' ? 'चुनी हुई तारीख का शुभ समय' : 'Recommended time on your date';
     if (sel === 'r3') return lang === 'hi' ? 'अगले 3 महीने का सर्वश्रेष्ठ' : 'Best in the next 3 months';
     if (sel === 'r6') return lang === 'hi' ? 'अगले 6 महीने का सर्वश्रेष्ठ' : 'Best in the next 6 months';
     if (sel === 'year') return lang === 'hi' ? `${new Date().getFullYear()} का सर्वश्रेष्ठ मुहूर्त` : `Best Muhurat of ${new Date().getFullYear()}`;
@@ -281,7 +283,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
     // Build the exact scan window. Every option resolves to [fromDate(today/1st) … toDate].
     let payload: any;
     if (pickedDate) {
-      payload = { targetDate: fmtDob(pickedDate), toDate: fmtDob(pickedDate) };            // today → chosen date, chosen date = target
+      payload = { date: fmtDob(pickedDate), toDate: fmtDob(pickedDate) };
     } else if (sel === 'r3' || sel === 'r6') {
       const end = new Date(); end.setMonth(end.getMonth() + (sel === 'r3' ? 3 : 6));
       payload = { toDate: fmtDob(end) };                                                    // next 3 / 6 months from today
@@ -298,13 +300,13 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
         category: categoryKey, ...payload,
         place: loc?.place || placeText || undefined, lat: loc?.lat, lng: loc?.lng,
         nameRashi: req.name !== 'none' ? rashi : null,
-        birth: birthPayload(birth1), birth2: req.couple ? birthPayload(birth2) : null,
+        birth: req.birth !== 'none' ? birthPayload(birth1) : null, birth2: req.couple ? birthPayload(birth2) : null,
       });
       setReportPlace(loc?.place || placeText.trim());
       setReportPeriod(periodLabel);
       setResult(res);
       if (res.skipped) setError(lang === 'hi' ? `इस खोज में ${res.skipped} दिन का पंचांग उपलब्ध नहीं था।` : `Panchang unavailable for ${res.skipped} days in this search.`);
-      else if (!res.items.length && !res.target) setError(lang === 'hi' ? 'इस अवधि में कोई शुभ मुहूर्त नहीं मिला — आगे का महीना चुनें।' : 'No auspicious muhurat here — try a later month.');
+      else if (!res.items.length && !res.target) setError(lang === 'hi' ? 'चुनी हुई अवधि में दिन का कोई अनुकूल समय नहीं मिला। कोई और तारीख चुनें।' : 'No suitable daytime window was found. Try another date.');
       // auto-scroll to the results so the user lands on them
       setTimeout(() => {
         const s = scrollRef.current;
@@ -375,6 +377,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
     <Page title={catTitle} onBack={() => { hTap(); navigation.goBack(); }} scrollRef={scrollRef}>
       {/* compact category header (small) */}
       <LinearGradient colors={['#24141e', '#49301d', '#352619']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.catHero}>
+        <GlassReflection accent="#edc373" dark={theme.isDark} />
         <Text style={styles.catEmoji}>{cat?.emoji || '🕉'}</Text>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.catName} numberOfLines={1}>{catTitle}</Text>
@@ -392,7 +395,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
           <Text style={[styles.label, { color: theme.gold2 }]}>{lang === 'hi' ? 'कब का मुहूर्त *' : 'When *'}</Text>
           {/* quick range presets */}
           <View style={styles.chipWrap}>
-            {([['r3', lang === 'hi' ? 'अगले 3 महीने' : 'Next 3 months'], ['r6', lang === 'hi' ? 'अगले 6 महीने' : 'Next 6 months'], ['year', lang === 'hi' ? '⭐ पूरे साल' : '⭐ Entire Year']] as ['r3' | 'r6' | 'year', string][]).map(([v, lbl]) => {
+            {([['r3', lang === 'hi' ? 'अगले 3 महीने' : 'Next 3 months'], ['r6', lang === 'hi' ? 'अगले 6 महीने' : 'Next 6 months'], ['year', lang === 'hi' ? 'इस साल' : 'This year']] as ['r3' | 'r6' | 'year', string][]).map(([v, lbl]) => {
               const on = !pickedDate && sel === v;
               return (
                 <Pressable key={v} onPress={() => { hTap(); setPickedDate(null); setSel(v); }} style={[styles.chip, { borderColor: on ? theme.gold1 : theme.cardBorder, backgroundColor: on ? theme.gold1 : (theme.isDark ? 'rgba(233,184,80,0.08)' : '#fff') }]}>
@@ -402,7 +405,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
             })}
           </View>
 
-          <Text style={[styles.orTxt, { color: theme.textMuted }]}>{lang === 'hi' ? '— या कोई खास तारीख —' : '— or a specific date —'}</Text>
+          <View style={{ height: 10 }} />
           <PickerField
             icon={<CalendarIcon color={theme.gold2} size={20} />}
             label={lang === 'hi' ? 'तारीख चुनें (कैलेंडर)' : 'Pick a date (calendar)'}
@@ -411,17 +414,19 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
             theme={theme} lang={lang}
           />
 
-          <Text style={[styles.orTxt, { color: theme.textMuted }]}>{lang === 'hi' ? '— या कोई एक महीना —' : '— or a single month —'}</Text>
-          <View style={styles.chipWrap}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: monthsOpen }} onPress={() => setMonthsOpen(!monthsOpen)} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={[styles.chipTxt, { color: theme.gold2 }]}>{!pickedDate && typeof sel === 'number' ? months[sel].label : lang === 'hi' ? 'कोई महीना चुनें' : 'Choose a month'}  {monthsOpen ? '▴' : '▾'}</Text>
+          </Pressable>
+          {monthsOpen && <View style={styles.chipWrap}>
             {months.map((mo) => {
               const on = !pickedDate && sel === mo.idx;
               return (
-                <Pressable key={mo.idx} onPress={() => { hTap(); setPickedDate(null); setSel(mo.idx); }} style={[styles.chip, { borderColor: on ? theme.gold1 : theme.cardBorder, backgroundColor: on ? theme.gold1 : (theme.isDark ? 'rgba(233,184,80,0.08)' : '#fff') }]}>
+                <Pressable key={mo.idx} onPress={() => { hTap(); setPickedDate(null); setSel(mo.idx); setMonthsOpen(false); }} style={[styles.chip, { borderColor: on ? theme.gold1 : theme.cardBorder, backgroundColor: on ? theme.gold1 : (theme.isDark ? 'rgba(233,184,80,0.08)' : '#fff') }]}>
                   <Text style={[styles.chipTxt, { color: on ? (theme.isDark ? '#1a1206' : theme.goldInk) : theme.gold1 }]}>{mo.label}</Text>
                 </Pressable>
               );
             })}
-          </View>
+          </View>}
           <GoldDatePicker
             visible={showWhenPicker}
             initialDate={pickedDate || new Date()}
@@ -453,8 +458,8 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
 
         <Pressable onPress={loading ? undefined : onFind} style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1, marginTop: 2 }]}>
           <LinearGradient colors={['#fff8e9', '#f4e4c6', '#e8cb96']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.findBtn}>
-            <Text style={styles.findBtnTxt}>{loading ? (lang === 'hi' ? 'गणना हो रही है…' : 'Calculating…') : (lang === 'hi' ? '🔍 शुभ मुहूर्त खोजें' : '🔍 Find Best Muhurat')}</Text>
-            <Text style={styles.findBtnSub}>{lang === 'hi' ? 'पंचांग आधारित सटीक गणना' : 'Panchang-based precise calculation'}</Text>
+            <Text style={styles.findBtnTxt}>{loading ? (lang === 'hi' ? 'गणना हो रही है…' : 'Calculating…') : (lang === 'hi' ? 'शुभ समय देखें' : 'Find a time')}</Text>
+
           </LinearGradient>
         </Pressable>
       </View>
@@ -482,21 +487,11 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
                 <View style={[styles.targetBad, { borderColor: '#e0a92e88', backgroundColor: theme.isDark ? 'rgba(224,169,46,0.10)' : 'rgba(224,169,46,0.12)' }]}>
                   <Text style={[styles.targetBadDate, { color: theme.text }]}>{(() => { const p = dmyParts(result.target.dmy); return `${p.d} ${(lang === 'hi' ? MON_HI : MON_FULL)[(p.m - 1) % 12]} ${p.y}`; })()} · {lang === 'hi' ? (result.target.weekdayHi || WD_HI[result.target.weekday] || result.target.weekday) : result.target.weekday}</Text>
                   <Text style={[styles.targetBadMsg, { color: '#c98a2a' }]}>⚠ {lang === 'hi' ? 'इस दिन शुभ मुहूर्त नहीं' : 'Not auspicious this day'}{result.target.reject ? ` — ${lang === 'hi' ? result.target.reject.hi : result.target.reject.en}` : ''}</Text>
-                  <Text style={[styles.targetBadHint, { color: theme.textMuted }]}>{lang === 'hi' ? 'नीचे दिए शुभ दिनों में से कोई चुनें।' : 'Please pick one of the auspicious days below.'}</Text>
+                  <Text style={[styles.targetBadHint, { color: theme.textMuted }]}>{lang === 'hi' ? 'किसी और तारीख या अवधि में खोजें।' : 'Try another date or a wider range.'}</Text>
                 </View>
               )}
             </View>
           )}
-
-          {/* confidence badge */}
-          <View style={[styles.conf, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(62,199,122,0.06)' : 'rgba(62,199,122,0.08)' }]}>
-            <Text style={[styles.confH, { color: theme.isDark ? '#8fe0ad' : '#2c8a52' }]}>{lang === 'hi' ? 'इनसे गणना की गई' : 'Calculated using'}</Text>
-            <View style={styles.confChips}>
-              {[lang === 'hi' ? 'पंचांग' : 'Panchang', ...(result.best?.time.recommended ? [lang === 'hi' ? 'चौघड़िया' : 'Choghadiya'] : []), ...(result.best?.chandra ? [lang === 'hi' ? 'चंद्रबल' : 'Chandrabal'] : []), ...(result.best?.tara ? [lang === 'hi' ? 'ताराबल' : 'Tara Bal'] : [])].map((t) => (
-                <Text key={t} style={[styles.confTag, { color: theme.textSoft, borderColor: theme.cardBorder }]}>✔ {t}</Text>
-              ))}
-            </View>
-          </View>
 
           {!!result.best && (!result.target || result.target.dmy !== result.best.dmy) && (
             <View style={{ marginTop: 14 }}>
@@ -506,16 +501,16 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
           )}
 
           {/* actions */}
-          <View style={styles.actions}>
+          {!!result.best && <View style={styles.actions}>
             {[['📄', lang === 'hi' ? 'PDF' : 'PDF', sharePdf], ['📤', lang === 'hi' ? 'शेयर' : 'Share', shareText], ['🔔', lang === 'hi' ? 'रिमाइंडर' : 'Reminder', () => addToCal()]].map(([ic, lbl, fn]: any) => (
               <Pressable key={lbl} onPress={fn} style={[styles.actBtn, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.08)' : '#fff' }]}>
                 <Text style={styles.actIc}>{ic}</Text><Text style={[styles.actTxt, { color: theme.gold1 }]}>{lbl}</Text>
               </Pressable>
             ))}
-          </View>
+          </View>}
 
           {/* calendar — always shown so the user can pick the best muhurat BY DATE */}
-          {result.items.length > 0 && (
+          {result.items.length > 1 && (
             <>
               <Text style={[styles.sectionH, { color: theme.goldText }]}>{lang === 'hi' ? '📅 कैलेंडर में शुभ दिन' : '📅 Auspicious days on Calendar'}</Text>
               <MuhuratCalendar items={result.items} bestDmy={result.best?.dmy} lang={lang} selected={open} onPick={(dmy) => { hTap(); ease(); setOpen(open === dmy ? null : dmy); }} />
@@ -615,7 +610,7 @@ const styles = StyleSheet.create({
 
   // hero
   heroGlow: { borderRadius: 24, shadowColor: '#e9b850', shadowOpacity: 0.55, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 12 },
-  hero: { borderRadius: 24, padding: 20, overflow: 'hidden', borderWidth: 2, borderColor: '#fff3cf' },
+  hero: { borderRadius: 24, padding: 21, overflow: 'hidden', backgroundColor: '#fff8e9', borderWidth: 1, borderColor: '#fff3cf' },
   spark: { position: 'absolute', color: 'rgba(255,255,255,0.9)', fontSize: 12 },
   heroCrown: { fontFamily: fonts.interBold, fontSize: 12.5, color: '#3a2602', letterSpacing: 0.5 },
   heroSpecial: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: 'rgba(58,38,2,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },

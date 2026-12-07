@@ -15,6 +15,7 @@ import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { registerPushToken } from './api';
+import { dailyReminderCopy, recordDailyReminder, syncDailyReminderInbox } from './dailyReminderInbox';
 
 const isExpoGo =
   Constants.appOwnership === 'expo' ||
@@ -22,6 +23,14 @@ const isExpoGo =
 
 const DAILY_KEY = 'sy.dailyReminder';
 const DAILY_ID = 'daily-rashifal';
+const isDailyReminder = (notification: Notifications.Notification) => notification.request.identifier === DAILY_ID;
+
+export async function syncDeliveredDailyReminders() {
+  await syncDailyReminderInbox();
+  if (isExpoGo) return;
+  const presented = await Notifications.getPresentedNotificationsAsync();
+  await Promise.all(presented.filter(isDailyReminder).map(note => recordDailyReminder(note.date)));
+}
 
 // how a notification shows while the app is in the FOREGROUND
 try {
@@ -108,7 +117,7 @@ export async function getDailyReminder(): Promise<DailyReminder> {
 }
 
 /** Turn the daily "आज का राशिफल" reminder on/off at a chosen time (local, offline). */
-export async function setDailyReminder(on: boolean, hour = 8, minute = 0): Promise<boolean> {
+export async function setDailyReminder(on: boolean, hour = 8, minute = 0, hi = true): Promise<boolean> {
   if (!isExpoGo) {
     try {
       if (on) {
@@ -117,8 +126,7 @@ export async function setDailyReminder(on: boolean, hour = 8, minute = 0): Promi
         await Notifications.scheduleNotificationAsync({
           identifier: DAILY_ID,
           content: {
-            title: '🌅 आज का राशिफल तैयार है',
-            body: 'आपका आज का व्यक्तिगत राशिफल देखें — शुभ रंग, अंक और समय के साथ।',
+            ...dailyReminderCopy(hi),
             sound: BELL_SOUND,
             data: { screen: 'DailyPrediction' },
           },
@@ -136,10 +144,13 @@ export async function setDailyReminder(on: boolean, hour = 8, minute = 0): Promi
 }
 
 /** Fires when a push ARRIVES while the app is open (foreground). Returns an unsubscribe fn. */
-export function addReceivedListener(onReceived: () => void) {
+export function addReceivedListener(onReceived: (source: 'local' | 'push') => void) {
   try {
     if (isExpoGo) return () => {};
-    const sub = Notifications.addNotificationReceivedListener(() => onReceived());
+    const sub = Notifications.addNotificationReceivedListener(note => {
+      if (!isDailyReminder(note)) { onReceived('push'); return; }
+      void recordDailyReminder(note.date).then(() => onReceived('local')).catch(() => {});
+    });
     return () => sub?.remove?.();
   } catch {
     return () => {};
@@ -150,10 +161,27 @@ export function addReceivedListener(onReceived: () => void) {
 export function addTapListener(onScreen: (screen: string, params?: any) => void) {
   try {
     if (isExpoGo) return () => {};
-    const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
+    let lastResponseKey: string | undefined;
+    const handle = (resp: Notifications.NotificationResponse) => {
+      if (resp.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+      const note = resp.notification;
+      const key = `${note.request.identifier}:${note.date}`;
+      if (key === lastResponseKey) return;
+      lastResponseKey = key;
+      if (isDailyReminder(note)) {
+        Notifications.clearLastNotificationResponse();
+        void recordDailyReminder(note.date, true).catch(() => {});
+        onScreen('DailyPrediction', { dailyReminderId: key });
+        return;
+      }
       const data = resp?.notification?.request?.content?.data as any;
       if (data?.screen) onScreen(data.screen, data.params);
-    });
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(handle);
+    try {
+      const last = Notifications.getLastNotificationResponse();
+      if (last && isDailyReminder(last.notification)) handle(last);
+    } catch { /* The live subscription remains available. */ }
     return () => sub?.remove?.();
   } catch {
     return () => {};

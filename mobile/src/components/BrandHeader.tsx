@@ -85,8 +85,6 @@ export function BrandHeader({ onMenu, onBell, badge, showEmblem = true }: Props)
             </View>
           )}
         </HeaderAction>
-        <LinearGradient colors={[accent + '00', accent + '8A', accent + '00']}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} pointerEvents="none" style={styles.hairline} />
       </LinearGradient>
     </View>
   );
@@ -108,7 +106,6 @@ const styles = StyleSheet.create({
   brandCopy: { flexShrink: 1, minWidth: 0, alignItems: 'stretch' },
   word: { fontFamily: fonts.cinzel, fontSize: 16, letterSpacing: 1.6, textAlign: 'center' },
   tagline: { fontFamily: fonts.interSemi, fontSize: 8.5, letterSpacing: 2.5, textAlign: 'center', marginTop: 1 },
-  hairline: { position: 'absolute', bottom: 0, left: '21%', right: '21%', height: 1 },
   badge: {
     position: 'absolute', top: -4, right: -5, minWidth: 18, minHeight: 18, borderRadius: 9,
     borderWidth: 1.5, paddingHorizontal: 3, justifyContent: 'center', alignItems: 'center',

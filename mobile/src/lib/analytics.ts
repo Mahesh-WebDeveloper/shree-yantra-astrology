@@ -12,6 +12,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDeviceCoords } from './deviceLocation';
+import { getForegroundPermissionsAsync } from 'expo-location';
 import { trackAnalytics, AnalyticsEventIn } from './api';
 import { getStoredUser } from './auth';
 
@@ -77,7 +78,9 @@ async function flush() {
     const did = await getDeviceId();
     const u = await getStoredUser().catch(() => null);
     const meta = getDeviceMeta();
-    const gps = await getDeviceCoords().catch(() => null);
+    // Analytics should never open a permission dialog over onboarding.
+    const permission = await getForegroundPermissionsAsync().catch(() => null);
+    const gps = permission?.granted ? await getDeviceCoords().catch(() => null) : null;
     await trackAnalytics({
       deviceId: did,
       sessionId,

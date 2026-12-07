@@ -395,8 +395,8 @@ export const FAQ_ITEMS: { q: LocalizedText; a: LocalizedText }[] = [
   {
     q: { en: 'Is the app free?', hi: 'क्या ऐप मुफ़्त है?' },
     a: {
-      en: 'You can start with a ₹1 trial for 7 days. Premium features unlock inside the app after subscription.',
-      hi: '₹1 में 7 दिन का ट्रायल शुरू कर सकते हैं। प्रीमियम सुविधाएँ सदस्यता के बाद ऐप में खुलती हैं।',
+      en: 'You can start with a ₹1 trial for 1 day. Premium features unlock inside the app after subscription.',
+      hi: '₹1 में 1 दिन का ट्रायल शुरू कर सकते हैं। प्रीमियम सुविधाएँ सदस्यता के बाद ऐप में खुलती हैं।',
     },
   },
   {
@@ -421,7 +421,7 @@ export const HERO_COPY = {
   scrollCue: { en: 'Scroll to discover', hi: 'आगे देखें' },
   factAndroid: { en: 'Available on Android', hi: 'Android पर उपलब्ध' },
   factLang: { en: 'Hindi + English', hi: 'हिंदी + English' },
-  factTrial: { en: '7-day trial at ₹1', hi: '₹1 में 7 दिन का ट्रायल' },
+  factTrial: { en: '1-day trial at ₹1', hi: '₹1 में 1 दिन का ट्रायल' },
   noteKundli: { en: 'Birth-data based Kundli', hi: 'जन्म की जानकारी से बनी कुंडली' },
   notePanchang: { en: 'Location-aware Panchang', hi: 'स्थान आधारित पंचांग' },
 }
@@ -496,7 +496,7 @@ export const DOWNLOAD_FINALE_COPY = {
     en: 'Explore Vedic astrology through a modern, intelligent and beautifully designed mobile experience.',
     hi: 'वैदिक ज्योतिष को आधुनिक, स्पष्ट और सुंदर मोबाइल अनुभव में समझें।',
   },
-  trial: { en: '7-day premium trial at ₹1', hi: '₹1 में 7 दिन का प्रीमियम ट्रायल' },
+  trial: { en: '1-day premium trial at ₹1', hi: '₹1 में 1 दिन का प्रीमियम ट्रायल' },
 }
 
 export const JOURNEYS_SECTION = {

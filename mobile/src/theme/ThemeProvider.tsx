@@ -1,11 +1,10 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Theme, ThemeName, themes } from './tokens';
 
 const STORE_KEY = 'sy.theme';
-// bump this to force every install back to the dark default once (clears any
-// stale 'light' preference saved during testing)
-const DEFAULT_DARK_MIGRATION = 'sy.theme.defaultDark.v2';
+const launchTheme = requireOptionalNativeModule<{ setLight: (light: boolean) => void }>('LaunchTheme');
 
 interface ThemeCtx {
   theme: Theme;
@@ -25,20 +24,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const migrated = await AsyncStorage.getItem(DEFAULT_DARK_MIGRATION);
-        if (!migrated) {
-          // one-time: enforce dark as the default, clearing any stale preference
-          setName('dark');
-          await AsyncStorage.setItem(STORE_KEY, 'dark');
-          await AsyncStorage.setItem(DEFAULT_DARK_MIGRATION, '1');
-        } else {
-          const saved = await AsyncStorage.getItem(STORE_KEY);
-          if (saved === 'light' || saved === 'dark') setName(saved);
-        }
+        const saved = await AsyncStorage.getItem(STORE_KEY);
+        if (saved === 'light' || saved === 'dark') setName(saved);
       } catch {}
       setReady(true);
     })();
   }, []);
+
+  useEffect(() => {
+    if (ready) launchTheme?.setLight(name === 'light');
+  }, [ready, name]);
 
   const setTheme = useCallback((t: ThemeName) => {
     setName(t);

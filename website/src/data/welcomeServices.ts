@@ -111,11 +111,11 @@ export const ALL_SERVICES: ServiceItem[] = [
   { key: 'remedies', route: '/remedies', icon: 'remedies', accent: '#f7b267', en: { title: 'Remedies', sub: 'Simple upaay for your chart' }, hi: { title: 'उपाय', sub: 'कुंडली अनुसार सरल उपाय' } },
   { key: 'report', route: '/brihat-kundli', icon: 'report', accent: '#e9b850', en: { title: 'Brihat Kundli PDF', sub: 'Detailed report to download' }, hi: { title: 'बृहत कुंडली PDF', sub: 'विस्तृत रिपोर्ट डाउनलोड' } },
   { key: 'reading', route: '/vedic-reading', icon: 'reading', accent: '#c9b8ff', en: { title: 'Vedic Reading', sub: 'Classical chart interpretation' }, hi: { title: 'वैदिक फलादेश', sub: 'शास्त्रीय कुंडली व्याख्या' } },
-  { key: 'ai', route: '/ai-astrologer', icon: 'reading', accent: '#c9b8ff', en: { title: 'AI Astrologer', sub: 'Ask anything from your chart' }, hi: { title: 'AI ज्योतिषी', sub: 'कुंडली से प्रश्न पूछें' } },
+  { key: 'ai', route: '/ai-astrologer', icon: 'reading', accent: '#c9b8ff', en: { title: 'Astrologer', sub: 'Ask anything from your chart' }, hi: { title: 'ज्योतिष मार्गदर्शन', sub: 'कुंडली से प्रश्न पूछें' } },
   { key: 'library', route: '/library', icon: 'shloka', accent: '#e0c8fc', en: { title: 'Library', sub: 'Books & scriptures' }, hi: { title: 'भक्ति', sub: 'पुस्तकें और ग्रंथ' } },
-  { key: 'gita', route: '/gita', icon: 'shloka', accent: '#e0c8fc', en: { title: 'Bhagavad Gita', sub: '18 chapters with AI explain' }, hi: { title: 'भगवद् गीता', sub: '18 अध्याय' } },
+  { key: 'gita', route: '/gita', icon: 'shloka', accent: '#e0c8fc', en: { title: 'Bhagavad Gita', sub: '18 chapters with explanations' }, hi: { title: 'भगवद् गीता', sub: '18 अध्याय' } },
   { key: 'janam', route: '/janam-patri', icon: 'kundli', accent: '#8fb4ff', en: { title: 'Janam Patri', sub: 'Report + naamkaran' }, hi: { title: 'जन्म पत्री', sub: 'रिपोर्ट + नामकरण' } },
-  { key: 'shloka', route: '/daily-shloka', icon: 'shloka', accent: '#e0c8fc', en: { title: 'Daily Shloka', sub: 'Today’s verse + AI' }, hi: { title: 'दैनिक श्लोक', sub: 'आज का श्लोक' } },
+  { key: 'shloka', route: '/daily-shloka', icon: 'shloka', accent: '#e0c8fc', en: { title: 'Daily Shloka', sub: 'Today’s verse and its meaning' }, hi: { title: 'दैनिक श्लोक', sub: 'आज का श्लोक' } },
 ]
 
 export const SIGN_GLYPH: Record<string, string> = {

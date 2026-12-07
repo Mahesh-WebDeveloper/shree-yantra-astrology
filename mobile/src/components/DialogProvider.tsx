@@ -72,8 +72,6 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
               style={[styles.frame, { shadowColor: theme.isDark ? '#000' : '#5c3f12' }]}
             >
               <View style={[styles.card, { backgroundColor: theme.isDark ? '#0a0a12' : '#fffdf7' }]}>
-                <View style={[styles.topGlow, { backgroundColor: theme.isDark ? 'rgba(252,232,168,0.45)' : 'rgba(176,115,22,0.28)' }]} />
-
                 {/* ornament */}
                 <View style={styles.ornament}>
                   <View style={[styles.ornLine, { backgroundColor: theme.line }]} />
@@ -126,7 +124,6 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
   frame: { borderRadius: radii.xl, padding: 1, shadowOpacity: 0.4, shadowRadius: 26, shadowOffset: { width: 0, height: 14 }, elevation: 18 },
   card: { borderRadius: radii.xl - 1, paddingHorizontal: 22, paddingTop: 18, paddingBottom: 18, overflow: 'hidden' },
-  topGlow: { position: 'absolute', top: 0, left: '14%', right: '14%', height: 1 },
   ornament: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 12 },
   ornLine: { width: 34, height: 1 },
   ornDiamond: { fontSize: 9 },

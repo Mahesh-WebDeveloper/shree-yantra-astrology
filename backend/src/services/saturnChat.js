@@ -12,7 +12,7 @@ function transitQuestion(question, previous) {
     !otherSaturnIntent.test(previous.at(-1)?.question || '');
 }
 
-function transitAnswer(question, s, timezone, hi, now = new Date()) {
+function transitAnswer(question, s, timezone, hi, now = new Date(), romanHindi = false) {
   const name = hi ? s.saturnSignNowHi : s.saturnSignNow;
   const moon = hi ? s.natalMoonSignHi : s.natalMoonSign;
   const status = s.active ? (hi ? 'साढ़े साती' : 'Sade Sati') : (hi ? 'ढैय्या' : 'Dhaiya');
@@ -22,7 +22,11 @@ function transitAnswer(question, s, timezone, hi, now = new Date()) {
   const current = s.active ? s.current : s.dhaiyaWindows.current;
   const ongoing = current?.segments.find(p => p.start <= +now && +now < p.end);
   const nextInCycle = current?.segments.find(p => p.start > +now);
-  const answer = hi ? [
+  const answer = romanHindi ? [
+    s.active || s.dhaiya ? `Abhi aapki ${status} chal rahi hai.` : 'Abhi aap par Dhaiya ya Sade Sati nahi chal rahi hai.',
+    ongoing && `Yeh daur kareeb ${date(ongoing.end)} tak chalega.`,
+    nextInCycle && `Beech mein viraam rahega, phir ${date(nextInCycle.start)} se ${date(nextInCycle.end)} tak agla daur rahega.`,
+  ] : hi ? [
     s.active || s.dhaiya ? `अभी शनि की ${status} चल रही है।` : 'अभी शनि की ढैय्या और साढ़े साती दोनों नहीं चल रही हैं।',
     ongoing && `यह दौर करीब ${date(ongoing.end)} तक चलेगा।`,
     nextInCycle && `फिर कुछ समय का ब्रेक होगा। अगला दौर करीब ${date(nextInCycle.start)} से ${date(nextInCycle.end)} तक रहेगा।`,

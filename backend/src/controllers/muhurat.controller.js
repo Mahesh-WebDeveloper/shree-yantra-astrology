@@ -1,6 +1,7 @@
 const asyncHandler = require('../middleware/asyncHandler');
 const { MUHURAT_CATEGORIES } = require('../data/muhuratRules');
 const { findMuhurat } = require('../services/muhurat.service');
+const { parseTzMin } = require('../utils/localEphemeris');
 
 const fromDMY = (v) => {
   if (!v) return null;
@@ -25,14 +26,15 @@ exports.find = asyncHandler(async (req, res) => {
   if (!category) return res.status(400).json({ error: 'category chahiye' });
   if (place == null && (lat == null || lng == null)) return res.status(400).json({ error: 'place YA lat+lng chahiye' });
 
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const localClock = new Date(Date.now() + parseTzMin(tz || '+05:30') * 60000);
+  const today = new Date(localClock.getUTCFullYear(), localClock.getUTCMonth(), localClock.getUTCDate());
   // When the user picks an exact date, scan the whole window from TODAY up to it,
   // so the list shows the best of that range and `target` = the chosen date itself.
   let fromDate = fromDMY(date);
   if (targetDate) fromDate = today;
   else {
     if (!fromDate && month && year) fromDate = new Date(Number(year), Number(month) - 1, 1);
-    if (!fromDate) fromDate = new Date();
+    if (!fromDate) fromDate = today;
   }
   if (fromDate < today) fromDate = today; // never suggest a past muhurat
 

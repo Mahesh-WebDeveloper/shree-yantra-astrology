@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { SiteFooter } from '@/components/layout/SiteFooter'
 import { useLang } from '@/i18n/LangProvider'
 import { LEGAL_CONTACT } from '@/data/legal'
 
@@ -26,7 +25,7 @@ export function DeleteAccountPage() {
         </section>
         <p><Link to="/privacy" className="underline">{hi ? 'गोपनीयता नीति' : 'Privacy policy'}</Link> · <a className="underline" href={`mailto:${LEGAL_CONTACT}?subject=Shree%20Yantra%20account%20deletion`}>{LEGAL_CONTACT}</a></p>
       </main>
-      <SiteFooter />
+
     </div>
   )
 }

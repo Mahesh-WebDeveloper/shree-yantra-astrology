@@ -1,5 +1,12 @@
-﻿import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { setApiLang, type ApiLang } from '@/lib/api'
+﻿import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+type ApiLang = 'en' | 'hi'
 
 type LangContextValue = {
   lang: ApiLang
@@ -23,7 +30,6 @@ export function LangProvider({ children }: { children: ReactNode }) {
 
   const setLang = (l: ApiLang) => {
     setLangState(l)
-    setApiLang(l)
     try {
       localStorage.setItem('sy.lang', l)
     } catch {
@@ -32,7 +38,6 @@ export function LangProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    setApiLang(lang)
     document.documentElement.lang = lang
   }, [lang])
 
@@ -46,4 +51,3 @@ export function useLang() {
   if (!ctx) throw new Error('useLang must be used within LangProvider')
   return ctx
 }
-

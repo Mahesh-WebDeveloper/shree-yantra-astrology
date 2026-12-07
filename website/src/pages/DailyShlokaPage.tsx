@@ -22,7 +22,7 @@ export function DailyShlokaPage() {
           {s.transliteration ? <p className="mt-3 italic text-[var(--sy-text-soft)]">{s.transliteration}</p> : null}
           <p className="mt-4 text-[16px] leading-relaxed">{hi ? s.hindi : s.english || s.hindi}</p>
           <GoldButton type="button" className="mt-6" disabled={explain.isPending} onClick={() => explain.mutate()}>
-            {explain.isPending ? '…' : hi ? 'AI व्याख्या' : 'AI explanation'}
+            {explain.isPending ? '…' : hi ? 'व्याख्या' : 'Explanation'}
           </GoldButton>
           {explain.data ? (
             <p className="mt-4 text-sm leading-relaxed text-[var(--sy-text-soft)]">
