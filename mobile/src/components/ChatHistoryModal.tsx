@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts } from '../theme/tokens';
 import { ChatTurnDto, clearChatHistory, getChatHistory } from '../lib/api';
+import { loadCachedChat } from '../lib/chatCache';
+import { getStoredUser } from '../lib/auth';
 import { rankObservances } from '../lib/fuzzyMatch';
 import { useLang } from '../i18n/LanguageProvider';
 import { useDialog } from './DialogProvider';
@@ -169,11 +171,12 @@ interface Props {
   onClose: () => void;
   /** close the modal and prefill the chat input with this question */
   onAskAgain: (question: string) => void;
+  onContinue: (turn: ChatTurnDto) => void;
   /** parent hook so the live chat list empties too after "clear history" */
   onCleared?: () => void;
 }
 
-export function ChatHistoryModal({ visible, onClose, onAskAgain, onCleared }: Props) {
+export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onCleared }: Props) {
   const { theme } = useTheme();
   const { lang } = useLang();
   const hi = lang === 'hi';
@@ -208,7 +211,14 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onCleared }: Pr
     setLoading(true);
     getChatHistory()
       .then((r) => { if (!on) return; setRows(r.turns); setHasMore(r.hasMore); })
-      .catch(() => { /* offline → whatever loads next time */ })
+      .catch(async () => {
+        const user = await getStoredUser().catch(() => null);
+        const cached = await loadCachedChat(user?.id);
+        if (!on) return;
+        setRows(cached.map(turn => ({ ...turn, response: turn.response ?? null }))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        setHasMore(false);
+      })
       .finally(() => { if (on) setLoading(false); });
     return () => { on = false; };
   }, [visible]);
@@ -477,6 +487,12 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onCleared }: Pr
               <View style={styles.hSpacer} />
             </View>
             <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 28 }} showsVerticalScrollIndicator={false}>
+              <PressableScale accessibilityRole="button" onPress={() => onContinue(detail)}
+                style={[styles.continueButton, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+                <Text style={[styles.askText, { color: theme.goldText }, hi && { fontFamily: fonts.devanagariBold, letterSpacing: 0 }]}>
+                  {hi ? 'बातचीत जारी रखें' : 'Continue chat'}
+                </Text>
+              </PressableScale>
               <View style={[styles.detailCard, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#050505' : '#ffffff' }]}>
                 <Text style={[styles.qLabel, { color: theme.goldText }]}>{hi ? 'प्रश्न' : 'Question'}</Text>
                 <Text style={[styles.qBody, { color: theme.text }]}>{detail.question}</Text>
@@ -526,6 +542,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontFamily: fonts.playfairBold, fontSize: 17, textAlign: 'center' },
   emptyText: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, textAlign: 'center' },
   detailCard: { borderWidth: 1, borderRadius: 20, padding: 16 },
+  continueButton: { minHeight: 44, borderRadius: 14, borderWidth: 1, marginBottom: 12, alignItems: 'center', justifyContent: 'center' },
   qLabel: { fontFamily: fonts.interBold, fontSize: 11, textTransform: 'uppercase' },
   qBody: { fontFamily: fonts.interSemi, fontSize: 14.5, lineHeight: 21, marginTop: 5 },
   noAnswer: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, marginTop: 12 },

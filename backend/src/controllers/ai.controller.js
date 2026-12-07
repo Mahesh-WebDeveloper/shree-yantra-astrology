@@ -52,17 +52,26 @@ exports.nameAsk = asyncHandler(async (req, res) => {
 // POST /api/ai/ask-astrologer  { dob, tob, tz, place|lat+lng, name?, question }
 // optionalAuth lagta hai: jawab sabko milta hai, par logged-in user ka turn
 // history me permanently save ho jaata hai.
+function isChatConversationId(value) {
+  return typeof value === 'string' && /^[a-z0-9-]{12,64}$/.test(value);
+}
+
 exports.askAstrologer = asyncHandler(async (req, res) => {
   const profile = req.user?.profile;
   const birth = needBirth(profile) ? profile : req.body;
   if (!needBirth(birth)) return res.status(400).json({ error: 'Chahiye: dob, tob, tz, aur (place YA lat+lng)' });
   const question = String(req.body.question || '').trim();
   if (!question) return res.status(400).json({ error: 'Question chahiye' });
+  const requestedConversation = req.body.conversationId;
+  if (requestedConversation != null && !isChatConversationId(requestedConversation)) {
+    return res.status(400).json({ error: 'Invalid conversation ID' });
+  }
+  const conversationId = requestedConversation ?? null;
 
   const { dob, tob, tz, place, lat, lng } = birth;
   let previous = req.body.previous;
   if (req.user) {
-    const recent = await ChatMessage.find({ user: req.user._id, 'response.answer': { $type: 'string' } })
+    const recent = await ChatMessage.find({ user: req.user._id, conversationId, 'response.answer': { $type: 'string' } })
       .sort({ _id: -1 }).limit(8).select('question response.answer').lean();
     if (recent.length) previous = recent.reverse().map(turn => ({ question: turn.question, answer: turn.response.answer }));
   }
@@ -71,7 +80,7 @@ exports.askAstrologer = asyncHandler(async (req, res) => {
 
   if (req.user) {
     try {
-      const saved = await ChatMessage.create({ user: req.user._id, question, response, lang: req.body.lang || 'en' });
+      const saved = await ChatMessage.create({ user: req.user._id, conversationId, question, response, lang: req.body.lang || 'en' });
       return res.json({ ...response, messageId: String(saved._id) });
     } catch {
       // A database hiccup must not turn a valid astrologer answer into a chat error.
@@ -86,6 +95,12 @@ exports.chatHistory = asyncHandler(async (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 30));
   const before = req.query.before ? new Date(String(req.query.before)) : null;
   const q = { user: req.user._id };
+  const conversation = req.query.conversationId;
+  if (conversation === 'legacy') q.conversationId = null;
+  else if (conversation !== undefined) {
+    if (!isChatConversationId(conversation)) return res.status(400).json({ error: 'Invalid conversation ID' });
+    q.conversationId = conversation;
+  }
   if (before && !isNaN(before.getTime())) q.createdAt = { $lt: before };
   const cursor = req.query.beforeMessageId;
   if (cursor && !/^[a-f0-9]{24}$/i.test(String(cursor))) return res.status(400).json({ error: 'Invalid cursor' });
@@ -100,6 +115,7 @@ exports.chatHistory = asyncHandler(async (req, res) => {
   const hasMore = rows.length > limit;
   const turns = (hasMore ? rows.slice(0, limit) : rows).map((r) => ({
     id: String(r._id),
+    conversationId: r.conversationId ?? null,
     question: r.question,
     response: r.response || null,
     createdAt: r.createdAt,

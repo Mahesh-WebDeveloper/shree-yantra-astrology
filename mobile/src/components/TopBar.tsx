@@ -11,12 +11,13 @@ interface Props {
   title: string;
   onBack?: () => void;
   right?: React.ReactNode;
+  actions?: React.ReactNode;
   rightLabel?: string;
   onRight?: () => void;
 }
 
 /** The shared compact top bar (RN port of the web `.sy-topbar`). */
-export function TopBar({ title, onBack, right, rightLabel, onRight }: Props) {
+export function TopBar({ title, onBack, right, rightLabel, onRight, actions }: Props) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const barColors = theme.isDark
@@ -34,13 +35,13 @@ export function TopBar({ title, onBack, right, rightLabel, onRight }: Props) {
         </Svg>
       </PressableScale>
       <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-      {right ? (
+      {actions ?? (right ? (
         <PressableScale accessibilityRole="button" accessibilityLabel={rightLabel} onPress={onRight} hitSlop={8} ripple={theme.ripple} rippleBorderless style={[styles.btn, { borderColor: theme.cardBorder, backgroundColor: buttonSurface }]}>
           {right}
         </PressableScale>
       ) : (
         <View style={styles.placeholder} />
-      )}
+      ))}
     </LinearGradient>
   );
 }

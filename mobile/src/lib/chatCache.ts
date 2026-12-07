@@ -3,6 +3,7 @@ import { AiAstrologerResponse } from './api';
 
 export interface CachedTurn {
   id: string;
+  conversationId?: string | null;
   question: string;
   response?: AiAstrologerResponse | null;
   error?: string;
@@ -33,18 +34,15 @@ export async function loadCachedChat(userId?: string | null): Promise<CachedTurn
   } catch { return []; }
 }
 
-export function saveCachedChat(userId: string | null | undefined, turns: CachedTurn[]): Promise<void> {
+export function saveCachedChatTurn(userId: string | null | undefined, turn: CachedTurn): Promise<void> {
   const key = keyFor(userId);
   pending = pending.then(async () => {
     const previous = JSON.parse(await AsyncStorage.getItem(key) || '{}');
-    const existing = new Set<string>(Array.isArray(previous) ? previous.map(turn => turn.id) : previous.ids || []);
-    for (let offset = 0; offset < turns.length; offset += 50) {
-      await AsyncStorage.multiSet(turns.slice(offset, offset + 50).map(turn => [key + '.' + turn.id, JSON.stringify(turn)]));
-    }
-    await AsyncStorage.setItem(key, JSON.stringify({ ids: turns.map(turn => turn.id) }));
-    const live = new Set(turns.map(turn => turn.id));
-    const removed = [...existing].filter(id => !live.has(id));
-    if (removed.length) await AsyncStorage.multiRemove(removed.map(id => key + '.' + id));
+    const older: CachedTurn[] = Array.isArray(previous) ? previous : [];
+    const ids = new Set<string>([...(previous.ids || older.map(item => item.id)), turn.id]);
+    const rows: [string, string][] = [...older, turn].map(item => [key + '.' + item.id, JSON.stringify(item)]);
+    rows.push([key, JSON.stringify({ ids: [...ids] })]);
+    await AsyncStorage.multiSet(rows);
   }).catch(() => {});
   return pending;
 }

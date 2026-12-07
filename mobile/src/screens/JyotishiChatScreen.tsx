@@ -1,32 +1,33 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, ScrollView, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View,
-  type ListRenderItem, type NativeScrollEvent, type NativeSyntheticEvent,
+  useWindowDimensions, type ListRenderItem, type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, useKeyboardController } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { PressableScale } from '../components/PressableScale';
 import { Page } from '../components/Page';
 import { AnswerView } from '../components/AnswerView';
 import { SpeakButton } from '../components/SpeakButton';
+import { GlassReflection } from '../components/GlassReflection';
 import { ChatHistoryModal, HistoryIcon } from '../components/ChatHistoryModal';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
 import { askAiAstrologer, AiAstrologerResponse, getChatPage, ChatTurnDto } from '../lib/api';
-import { loadCachedChat, saveCachedChat, CachedTurn } from '../lib/chatCache';
+import { clearCachedChat, loadCachedChat, saveCachedChatTurn } from '../lib/chatCache';
 import { getStoredUser } from '../lib/auth';
 import { birthFromProfile } from '../lib/birth';
 import { hTap } from '../lib/haptics';
 import { track } from '../lib/analytics';
 import { aAstroText } from '../i18n/astro';
-import { useLang, useT } from '../i18n/LanguageProvider';
-
+import { useLang } from '../i18n/LanguageProvider';
 
 const REPLY_APPEAR = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
+const newConversationId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
 
 type ChatTurn = {
   id: string;
@@ -50,6 +51,12 @@ function StarIcon({ color, size = 19 }: { color: string; size?: number }) {
 function SendIcon({ color }: { color: string }) {
   return <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
     <Path d="M4 12h16m-7-7 7 7-7 7" />
+  </Svg>;
+}
+
+function NewChatIcon({ color }: { color: string }) {
+  return <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M20 12v5a2 2 0 0 1-2 2h-9l-4 2V8a2 2 0 0 1 2-2h5m6-4v8m-4-4h8" />
   </Svg>;
 }
 
@@ -83,16 +90,16 @@ function mergeHistory(current: ChatTurn[], remote: ChatTurn[]): ChatTurn[] {
 export function AiAstrologerScreen({ navigation, route }: any) {
   const { theme } = useTheme();
   const { lang } = useLang();
-  const t = useT();
   const hi = lang === 'hi';
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<ChatTurn[]>([]);
   const [sending, setSending] = useState(false);
   const [needsBirth, setNeedsBirth] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(newConversationId);
+  const [opening, setOpening] = useState(false);
   const isFocused = useIsFocused();
   const initialSentRef = useRef(false);
   const autoFocused = useRef(false);
@@ -103,6 +110,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const pageBusy = useRef(false);
   const historyRevision = useRef(0);
+  const cacheRevision = useRef(0);
   const historyRef = useRef(history);
   const { setEnabled: setKeyboardEnabled } = useKeyboardController();
 
@@ -146,8 +154,11 @@ export function AiAstrologerScreen({ navigation, route }: any) {
     if (!text || sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
+    const revision = historyRevision.current;
+    const cacheVersion = cacheRevision.current;
     try {
-      const birth = await birthFromProfile().catch(() => null);
+      const [birth, user] = await Promise.all([birthFromProfile().catch(() => null), getStoredUser().catch(() => null)]);
+      if (revision !== historyRevision.current) return;
       if (!birth) {
         setNeedsBirth(true);
         setQuestion(text);
@@ -155,6 +166,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       }
       setNeedsBirth(false);
       hTap();
+      Keyboard.dismiss();
       setQuestion(draft => draft.trim() === text ? '' : draft);
       const id = retryId || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const recentTurns = historyRef.current;
@@ -166,11 +178,17 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       setHistory(turns => retryId ? turns.map(turn => turn.id === retryId ? pending : turn) : [pending, ...turns]);
       if (!retryId) listRef.current?.scrollToOffset({ offset: 0, animated: false });
       try {
-        const response = await askAiAstrologer({ ...birth, question: text, previous, appLanguage: hi ? 'hi' : 'en' });
+        const response = await askAiAstrologer({ ...birth, question: text, previous, conversationId, appLanguage: hi ? 'hi' : 'en' });
         track('ai_ask', undefined, { length: text.length });
+        const savedId = response.messageId || id;
+        if (cacheVersion === cacheRevision.current) {
+          void saveCachedChatTurn(user?.id, { id: savedId, conversationId, question: text, response, createdAt });
+        }
+        if (revision !== historyRevision.current) return;
         setHistory((turns) => turns.map((turn) => turn.id === id
-          ? { ...turn, id: response.messageId || turn.id, response, loading: false, animateReply: true, error: undefined } : turn));
+          ? { ...turn, id: savedId, response, loading: false, animateReply: true, error: undefined } : turn));
       } catch (error: any) {
+        if (revision !== historyRevision.current) return;
         const message = String(error?.message || '');
         const friendly = RETRYABLE_ERROR.test(message)
           ? (hi ? 'उत्तर आने में समय लग रहा है। कृपया फिर कोशिश करें।' : 'This is taking longer than expected. Please try again.')
@@ -180,56 +198,59 @@ export function AiAstrologerScreen({ navigation, route }: any) {
           ? { ...turn, loading: false, error: friendly } : turn));
       }
     } finally {
-      sendingRef.current = false;
-      setSending(false);
+      if (revision === historyRevision.current) {
+        sendingRef.current = false;
+        setSending(false);
+      }
     }
-  }, [hi]);
+  }, [hi, conversationId]);
 
-  useEffect(() => {
-    let active = true;
+  const switchChat = (nextId: string | null, draft = '') => {
+    historyRevision.current++;
+    sendingRef.current = false;
+    pageBusy.current = false;
+    historyRef.current = [];
+    Keyboard.dismiss();
+    setConversationId(nextId);
+    setHistoryOpen(false);
+    setQuestion(draft);
+    setHistory([]);
+    setCursor(null);
+    setLoadingOlder(false);
+    setOpening(false);
+    setSending(false);
+  };
+
+  const continueChat = async (turn: ChatTurnDto) => {
+    const nextId = turn.conversationId ?? null;
+    if (nextId === conversationId && historyRef.current.length) {
+      setHistoryOpen(false);
+      return;
+    }
+    switchChat(nextId);
     const revision = historyRevision.current;
-    const canApply = () => active && revision === historyRevision.current;
-    const task = requestIdleCallback(async () => {
+    setOpening(true);
+    try {
+      const page = await getChatPage(nextId);
+      if (revision !== historyRevision.current) return;
+      setHistory(page.turns.length ? page.turns.map(fromDto) : [fromDto(turn)]);
+      setCursor(page.nextCursor);
+    } catch {
       const user = await getStoredUser().catch(() => null);
-      if (!active) return;
-      const id = user?.id ? String(user.id) : null;
-      setUserId(id);
-      const cached = await loadCachedChat(id);
-      if (!active) return;
-      if (canApply() && cached.length) setHistory((turns) => mergeHistory(turns, cached.map((turn) => ({
-        id: turn.id, question: turn.question, response: turn.response || undefined,
-        createdAt: turn.createdAt,
-      }))));
-      setHistoryLoaded(true);
-      if (!id || !canApply()) return;
-      try {
-        const result = await getChatPage();
-        if (canApply()) setCursor(result.nextCursor || null);
-        if (canApply()) setHistory((turns) => mergeHistory(turns, result.turns.map(fromDto)));
-      } catch { /* Keep the local conversation available offline. */ }
-    }, { timeout: 300 });
-    return () => { active = false; cancelIdleCallback(task); };
-  }, []);
+      const cached = (await loadCachedChat(user?.id)).filter(item => (item.conversationId ?? null) === nextId);
+      if (revision !== historyRevision.current) return;
+      setHistory(mergeHistory([fromDto(turn)], cached.map(item => fromDto({ ...item, response: item.response ?? null }))));
+    } finally {
+      if (revision === historyRevision.current) setOpening(false);
+    }
+  };
 
   useEffect(() => {
-    if (!historyLoaded) return;
-    const task = requestIdleCallback(() => {
-      const turns: CachedTurn[] = history.filter((turn) => turn.response).map((turn) => ({
-        id: turn.id, question: turn.question, response: turn.response, createdAt: turn.createdAt,
-      }));
-      void saveCachedChat(userId, turns);
-    }, { timeout: 800 });
-    return () => cancelIdleCallback(task);
-  }, [history, historyLoaded, userId]);
-
-  useEffect(() => {
-    if (!historyLoaded || initialSentRef.current) return;
+    if (initialSentRef.current) return;
     initialSentRef.current = true;
     const initial = String(route?.params?.question || '').trim();
     if (initial) void sendQuestion(initial);
-    // A route question is sent once, after local history is ready.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyLoaded]);
+  }, [route?.params?.question, sendQuestion]);
 
   const loadOlder = async () => {
     if (!cursor || pageBusy.current) return;
@@ -237,29 +258,50 @@ export function AiAstrologerScreen({ navigation, route }: any) {
     pageBusy.current = true;
     setLoadingOlder(true);
     try {
-      const page = await getChatPage(cursor);
+      const page = await getChatPage(conversationId, cursor);
       if (revision !== historyRevision.current) return;
       setHistory(turns => mergeHistory(turns, page.turns.map(fromDto)));
       setCursor(page.nextCursor);
     } catch { /* The older-page button retries this cursor. */ }
-    finally { pageBusy.current = false; setLoadingOlder(false); }
+    finally {
+      if (revision === historyRevision.current) {
+        pageBusy.current = false;
+        setLoadingOlder(false);
+      }
+    }
   };
-  const canSend = !!question.trim() && !sending;
+  const canSend = !!question.trim() && !sending && !opening;
   const addBirthDetails = useCallback(() => navigation.navigate('EditProfile'), [navigation]);
   const focus = useSharedValue(0);
   const focusRing = useAnimatedStyle(() => ({ opacity: focus.value }));
 
-  return <Page title={hi ? 'ज्योतिषी से बातचीत' : 'Astrology Chat'} onBack={() => navigation.goBack()} scroll={false}
-    right={<HistoryIcon color={theme.goldText} size={20}/>} rightLabel={hi ? 'पुरानी बातचीत देखें' : 'Open chat history'}
-    onRight={() => { Keyboard.dismiss(); setHistoryOpen(true); }}
+  const glassSurface = theme.isDark ? 'rgba(36,28,23,0.82)' : 'rgba(255,252,246,0.87)';
+  const newChatLabel = hi ? 'नई चैट' : 'New chat';
+  const title = hi ? (width < 380 ? 'ज्योतिषी चैट' : 'ज्योतिषी से बातचीत') : 'Astrology Chat';
+  return <Page title={title} onBack={() => navigation.goBack()} scroll={false}
+    headerActions={<View style={styles.headerActions}>
+      <PressableScale accessibilityRole="button" accessibilityLabel={hi ? 'पुरानी बातचीत देखें' : 'Open chat history'}
+        onPress={() => { Keyboard.dismiss(); setHistoryOpen(true); }} ripple={null}
+        style={[styles.headerButton, { borderColor: theme.cardBorder, backgroundColor: glassSurface }]}>
+        <HistoryIcon color={theme.goldText} size={18} />
+      </PressableScale>
+      <PressableScale accessibilityRole="button" accessibilityLabel={newChatLabel}
+        onPress={() => switchChat(newConversationId())} ripple={null}
+        style={[styles.headerButton, { borderColor: theme.gold3, backgroundColor: glassSurface }]}>
+        <GlassReflection accent={theme.gold1} dark={theme.isDark} />
+        <NewChatIcon color={theme.goldText} />
+        {width >= 350 && <Text style={[styles.actionText, { color: theme.goldText }]}>{newChatLabel}</Text>}
+      </PressableScale>
+    </View>}
     contentStyle={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: insets.bottom, overflow: 'hidden' }}>
-      <KeyboardAvoidingView style={styles.fill} behavior="translate-with-padding"
+      <KeyboardAvoidingView style={styles.fill} behavior="padding"
         enabled={isFocused && !historyOpen} keyboardVerticalOffset={insets.top + 57}>
-        <ChatThread turns={history} loadOlder={cursor ? loadOlder : undefined} loadingOlder={loadingOlder} ready={historyLoaded} needsBirth={needsBirth} sending={sending}
+        <ChatThread key={conversationId ?? 'legacy'} turns={history} loadOlder={cursor ? loadOlder : undefined} loadingOlder={loadingOlder} opening={opening} needsBirth={needsBirth} sending={sending}
           listRef={listRef} onSend={sendQuestion} addBirthDetails={addBirthDetails} />
 
-        <View style={[styles.composer, { borderTopColor: theme.cardBorder, backgroundColor: theme.bgDeep }]}>
-          <View style={[styles.inputShell, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
+        <View style={styles.composer}>
+          <View style={[styles.inputShell, { borderColor: theme.cardBorder, backgroundColor: glassSurface }]}>
+            <GlassReflection accent={theme.gold1} dark={theme.isDark} />
             <Animated.View pointerEvents="none" style={[styles.focusRing, { borderColor: theme.gold2 }, focusRing]} />
             <TextInput ref={inputRef} onFocus={() => { autoFocused.current = true; focus.value = withTiming(1, { duration: 150 }); }}
               onBlur={() => { focus.value = withTiming(0, { duration: 120 }); }} selectionColor={theme.gold2} value={question} onChangeText={setQuestion} multiline maxLength={900}
@@ -269,15 +311,20 @@ export function AiAstrologerScreen({ navigation, route }: any) {
             <PressableScale accessibilityRole="button" accessibilityLabel={hi ? 'सवाल भेजें' : 'Send question'}
               disabled={!canSend} onPress={() => void sendQuestion(question)} haptic="none" ripple={null}
               style={[styles.sendButton, { backgroundColor: canSend ? theme.gold1 : theme.cardBorder }]}>
-              {sending ? <ActivityIndicator size="small" color={theme.goldInk} /> : <SendIcon color={canSend ? theme.goldInk : theme.textMuted} />}
+              <SendIcon color={canSend ? theme.goldInk : theme.textMuted} />
             </PressableScale>
           </View>
         </View>
       </KeyboardAvoidingView>
 
     <ChatHistoryModal visible={historyOpen} onClose={() => setHistoryOpen(false)}
-      onAskAgain={(text) => { setHistoryOpen(false); setQuestion(text); }}
-      onCleared={() => { historyRevision.current++; setCursor(null); setHistory([]); }} />
+      onAskAgain={(text) => switchChat(newConversationId(), text)}
+      onContinue={turn => void continueChat(turn)}
+      onCleared={() => {
+        cacheRevision.current++;
+        switchChat(newConversationId());
+        void getStoredUser().catch(() => null).then(user => clearCachedChat(user?.id));
+      }} />
   </Page>;
 }
 
@@ -285,11 +332,11 @@ type SendQuestion = (text: string, retryId?: string) => Promise<void>;
 const turnKey = (turn: ChatTurn) => turn.id;
 const keepVisible = { minIndexForVisible: 0, autoscrollToTopThreshold: 40 };
 
-const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, ready, needsBirth, sending, listRef, onSend, addBirthDetails }: {
+const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, opening, needsBirth, sending, listRef, onSend, addBirthDetails }: {
   turns: ChatTurn[];
   loadOlder?: () => Promise<void>;
   loadingOlder: boolean;
-  ready: boolean;
+  opening: boolean;
   needsBirth: boolean;
   sending: boolean;
   listRef: React.RefObject<FlatList<ChatTurn> | null>;
@@ -330,8 +377,10 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, re
     </View>
   ) : null;
 
-  if (!turns.length) return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.messages, styles.empty]}>
-    {ready && <View style={styles.assistantRow}>
+  if (opening) return <View style={styles.opening}><ActivityIndicator color={theme.goldText} /></View>;
+
+  if (!turns.length) return <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.messages, styles.empty]}>
+    <View style={styles.assistantRow}>
       <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}>
         <StarIcon color={theme.gold1} size={15} />
       </View>
@@ -340,8 +389,8 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, re
           {hi ? 'नमस्ते! अपनी कुंडली, आज के दिन या शुभ समय से जुड़ा सवाल यहाँ लिखें।' : 'Namaste! Ask me about your birth chart, today, or a good time for something important.'}
         </Text>
       </View>
-    </View>}
-    {ready && !needsBirth && <View style={styles.followUps}>
+    </View>
+    {!needsBirth && <View style={styles.followUps}>
       {(hi ? ['सरकारी नौकरी और करियर', 'शादी और जीवनसाथी', 'पैसा और व्यापार', 'मेरा आने वाला समय कैसा रहेगा?']
         : ['Government job and career', 'Marriage and life partner', 'Money and business', 'What does the coming year hold for me?']).map(topic =>
         <Pressable key={topic} accessibilityRole="button" disabled={sending} onPress={() => void onSend(topic)}
@@ -353,11 +402,11 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, re
   </ScrollView>;
 
   return <View style={styles.fill}>
-    <FlatList ref={listRef} data={turns} renderItem={renderTurn} keyExtractor={turnKey}
+    <FlatList ref={listRef} style={styles.fill} data={turns} renderItem={renderTurn} keyExtractor={turnKey}
       inverted maintainVisibleContentPosition={keepVisible}
       initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5}
       removeClippedSubviews={false} keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
+      keyboardDismissMode="none" showsVerticalScrollIndicator
       contentContainerStyle={styles.messages} ItemSeparatorComponent={MessageSeparator}
       onEndReached={loadOlder} onEndReachedThreshold={0.35}
       ListFooterComponent={<>{birthNotice}{loadOlder && <Pressable accessibilityRole="button" onPress={loadOlder} disabled={loadingOlder} style={styles.followUp}>
@@ -377,11 +426,26 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, re
   </View>;
 });
 
-function ReadingPulse({ color }: { color: string }) {
-  const opacity = useSharedValue(1);
-  useEffect(() => { opacity.value = withRepeat(withTiming(0.35, { duration: 750 }), -1, true, undefined, ReduceMotion.System); }, [opacity]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return <Animated.View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }, style]} />;
+function TypingIndicator({ color, label }: { color: string; label: string }) {
+  const animate = !useReducedMotion();
+  const phase = useSharedValue(0);
+  useEffect(() => {
+    if (!animate) return;
+    phase.value = withRepeat(withTiming(1, { duration: 1050, easing: Easing.linear }), -1, false);
+    return () => cancelAnimation(phase);
+  }, [animate, phase]);
+  return <View accessible accessibilityRole="progressbar" accessibilityLabel={label}
+    accessibilityLiveRegion="polite" style={styles.typingRow}>
+    {[0, 1, 2].map(position => <TypingDot key={position} color={color} position={position} phase={animate ? phase : undefined} />)}
+  </View>;
+}
+
+function TypingDot({ color, position, phase }: { color: string; position: number; phase?: SharedValue<number> }) {
+  const pulse = useAnimatedStyle(() => {
+    const wave = phase ? Math.max(0, Math.cos((phase.value - position * 0.16) * Math.PI * 2)) : 0;
+    return { opacity: phase ? 0.38 + wave * 0.62 : 0.8, transform: [{ translateY: -wave * 2 }] };
+  });
+  return <Animated.View style={[styles.typingDot, { backgroundColor: color }, pulse]} />;
 }
 
 function MessageSeparator() {
@@ -411,11 +475,9 @@ const ChatMessage = memo(function ChatMessage({ turn, expanded, sending, onSend,
     </View>
     <View style={styles.assistantRow}>
       <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}><StarIcon color={theme.gold1} size={15} /></View>
-      <View style={[styles.assistantBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
-        {turn.loading && <View style={styles.loadingRow}>
-          <ReadingPulse color={theme.gold1} />
-          <Text style={[styles.loadingText, { color: theme.textSoft }]}>{hi ? 'आपकी कुंडली के योग देख रहे हैं…' : 'Reading the patterns in your kundli…'}</Text>
-        </View>}
+      <View style={[styles.assistantBubble, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(36,28,23,0.82)' : 'rgba(255,252,246,0.87)' }]}>
+        <GlassReflection accent={theme.gold1} dark={theme.isDark} />
+        {turn.loading && <TypingIndicator color={theme.goldText} label={hi ? 'उत्तर तैयार हो रहा है' : 'Preparing your reply'} />}
         {!!turn.error && <>
           <Text style={[styles.assistantText, { color: theme.red }]}>{turn.error}</Text>
           <Pressable accessibilityRole="button" disabled={sending} onPress={() => void onSend(turn.question, turn.id)} style={styles.retryAction}>
@@ -448,7 +510,10 @@ const ChatMessage = memo(function ChatMessage({ turn, expanded, sending, onSend,
 });
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  fill: { flex: 1, minHeight: 0 },
+  opening: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerButton: { minWidth: 40, height: 40, paddingHorizontal: 9, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   messages: { paddingHorizontal: 14, paddingVertical: 16 },
   messageSeparator: { height: 14 },
   footer: { marginTop: 12 },
@@ -462,13 +527,13 @@ const styles = StyleSheet.create({
   timeText: { fontFamily: fonts.inter, fontSize: 10, opacity: 0.65, alignSelf: 'flex-end', marginTop: 5 },
   assistantRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingRight: 28 },
   smallAvatar: { width: 29, height: 29, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  assistantBubble: { flexShrink: 1, borderRadius: 19, borderBottomLeftRadius: 5, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 11 },
+  assistantBubble: { flexShrink: 1, borderRadius: 19, borderBottomLeftRadius: 5, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 11, overflow: 'hidden' },
   assistantText: { fontFamily: fonts.inter, fontSize: 15, lineHeight: 24 },
   followUps: { gap: 7, marginTop: 10 },
   followUp: { minHeight: 44, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   followText: { flex: 1, fontFamily: fonts.interSemi, fontSize: 13, lineHeight: 20 },
-  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  loadingText: { fontFamily: fonts.inter, fontSize: 12 },
+  typingRow: { minHeight: 16, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  typingDot: { width: 7, height: 7, borderRadius: 4 },
   answerActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' },
   detailAction: { paddingVertical: 9, paddingHorizontal: 4 },
   retryAction: { paddingVertical: 10, alignSelf: 'flex-start' },
@@ -479,8 +544,8 @@ const styles = StyleSheet.create({
   birthBody: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18, marginTop: 5 },
   birthButton: { alignSelf: 'flex-start', borderRadius: 11, paddingHorizontal: 16, paddingVertical: 10, marginTop: 12 },
   birthButtonText: { fontFamily: fonts.interBold, fontSize: 12 },
-  composer: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 7 },
-  inputShell: { minHeight: 52, borderRadius: 26, borderWidth: 1, paddingLeft: 16, paddingRight: 5, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  composer: { paddingHorizontal: 12, paddingTop: 7, paddingBottom: 7 },
+  inputShell: { minHeight: 52, borderRadius: 26, borderWidth: 1, paddingLeft: 16, paddingRight: 5, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end', gap: 8, overflow: 'hidden' },
   focusRing: { ...StyleSheet.absoluteFillObject, borderWidth: 1.5, borderRadius: 26 },
   input: { flex: 1, minHeight: 38, maxHeight: 112, fontFamily: fonts.inter, fontSize: 16, lineHeight: 23, paddingVertical: 8 },
   sendButton: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },

@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const chatMessageSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    conversationId: { type: String, default: null },
     question: { type: String, required: true },
     // poora AiAstrologerResponse (answer, sections, remedies, basis, followUps…) jaisa ka taisa
     response: { type: mongoose.Schema.Types.Mixed },
@@ -18,5 +19,6 @@ const chatMessageSchema = new mongoose.Schema(
 chatMessageSchema.index({ user: 1, createdAt: -1 });
 
 chatMessageSchema.index({ user: 1, _id: -1 });
+chatMessageSchema.index({ user: 1, conversationId: 1, _id: -1 });
 
 module.exports = mongoose.model('ChatMessage', chatMessageSchema);

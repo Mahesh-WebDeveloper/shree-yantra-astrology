@@ -980,7 +980,7 @@ export interface AiAstrologerResponse {
   basis?: DailyPrediction['basis'];
   contextForChat?: Record<string, any>;
 }
-export const askAiAstrologer = (input: KundliInput & { appLanguage?: "hi" | "en"; name?: string; question: string; previous?: { question: string; answer: string }[] }) =>
+export const askAiAstrologer = (input: KundliInput & { appLanguage?: "hi" | "en"; name?: string; question: string; conversationId?: string | null; previous?: { question: string; answer: string }[] }) =>
   post<AiAstrologerResponse>('/api/ai/ask-astrologer', { ...input, lang: input.appLanguage ?? apiLang, appLanguage: input.appLanguage ?? apiLang }, 'POST', 50000);
 
 // ── User app-data sync (jaap counts, bookmarks, progress, samagri, prefs) ──
@@ -1000,6 +1000,7 @@ export const putUserData = (patch: Partial<UserDataDto>) =>
 // ── Astrologer chat history — DB and local cache retain the full conversation ──
 export interface ChatTurnDto {
   id: string;
+  conversationId?: string | null;
   question: string;
   response: AiAstrologerResponse | null;
   createdAt: string;
@@ -1008,15 +1009,18 @@ export const getChatHistory = (before?: string, limit = 30, q?: string) =>
   get<{ turns: ChatTurnDto[]; hasMore: boolean }>(
     `/api/chat/history?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`
   );
-export async function getChatPage(cursor?: string) {
+export async function getChatPage(conversationId: string | null, cursor?: string) {
   const legacy = cursor?.startsWith('date:');
   const before = cursor ? (legacy ? '&before=' + encodeURIComponent(cursor.slice(5)) : '&beforeMessageId=' + encodeURIComponent(cursor)) : '';
   const page = await get<{ messages?: ChatTurnDto[]; turns?: ChatTurnDto[]; hasMore: boolean; nextCursor?: string | null }>(
-    '/api/chat/history?page=1&limit=15' + before
+    '/api/chat/history?page=1&limit=15&conversationId=' + encodeURIComponent(conversationId ?? 'legacy') + before
   );
   const turns = page.messages ? [...page.messages].reverse() : page.turns || [];
   const oldest = turns[turns.length - 1];
-  return { turns, nextCursor: page.hasMore && oldest ? page.nextCursor || 'date:' + oldest.createdAt : null };
+  return {
+    turns: turns.filter(turn => (turn.conversationId ?? null) === conversationId),
+    nextCursor: page.hasMore && oldest ? page.nextCursor || 'date:' + oldest.createdAt : null,
+  };
 }
 export const clearChatHistory = () => del<{ ok: boolean; deleted: number }>('/api/chat/history');
 
