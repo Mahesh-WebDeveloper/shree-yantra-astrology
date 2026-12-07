@@ -1,6 +1,5 @@
-// Astrologer chat history — ek doc = ek turn (user ka sawaal + poora jawab).
-// DB me HAMESHA rehta hai (all-time). App sirf pichle 2 din local cache karta hai
-// taaki turant dikhe; usse purana "load older" par yahin se aata hai.
+// Astrologer chat history — ek document = ek turn (user ka sawaal + poora jawab).
+// DB me poori history rehti hai. Mobile app isse cursor ke through batches me padhti hai.
 const mongoose = require('mongoose');
 
 const chatMessageSchema = new mongoose.Schema(
@@ -17,5 +16,7 @@ const chatMessageSchema = new mongoose.Schema(
 
 // newest-first per user (history + "before" cursor pagination)
 chatMessageSchema.index({ user: 1, createdAt: -1 });
+
+chatMessageSchema.index({ user: 1, _id: -1 });
 
 module.exports = mongoose.model('ChatMessage', chatMessageSchema);

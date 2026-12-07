@@ -343,7 +343,7 @@ router.post('/ai/ask-astrologer', optionalAuth, aiCtrl.askAstrologer);
 // user app-data sync (protected) — jaap counts, bookmarks, progress, samagri, prefs
 router.get('/me/data', requireAuth, userDataCtrl.getData);
 router.put('/me/data', requireAuth, userDataCtrl.putData);
-// astrologer chat history (protected) — DB me all-time; app 2 din local cache karta hai
+// astrologer chat history (protected) — DB me all-time; mobile cursor se older pages load karta hai
 router.get('/chat/history', requireAuth, aiCtrl.chatHistory);
 router.delete('/chat/history', requireAuth, aiCtrl.clearChatHistory);
 router.post('/ai/insights', aiCtrl.insights);

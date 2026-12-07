@@ -60,35 +60,43 @@ exports.askAstrologer = asyncHandler(async (req, res) => {
   if (!question) return res.status(400).json({ error: 'Question chahiye' });
 
   const { dob, tob, tz, place, lat, lng } = birth;
-  const response = await ai.askAstrologer({ dob, tob, tz, place, lat, lng, question,
-    gender: birth.gender, name: req.user?.name || req.body.name, lang: (req.body.appLanguage ?? req.body.lang) === 'hi' ? 'hi' : 'en', previous: req.body.previous }, req.user?._id);
-
-  // save history — best-effort, jawab kabhi block/fail na ho
+  let previous = req.body.previous;
   if (req.user) {
-    ChatMessage.create({ user: req.user._id, question, response, lang: req.body.lang || 'en' }).catch(() => {});
+    const recent = await ChatMessage.find({ user: req.user._id, 'response.answer': { $type: 'string' } })
+      .sort({ _id: -1 }).limit(8).select('question response.answer').lean();
+    if (recent.length) previous = recent.reverse().map(turn => ({ question: turn.question, answer: turn.response.answer }));
+  }
+  const response = await ai.askAstrologer({ dob, tob, tz, place, lat, lng, question,
+    gender: birth.gender, name: req.user?.name || req.body.name, lang: (req.body.appLanguage ?? req.body.lang) === 'hi' ? 'hi' : 'en', previous }, req.user?._id);
+
+  if (req.user) {
+    try {
+      const saved = await ChatMessage.create({ user: req.user._id, question, response, lang: req.body.lang || 'en' });
+      return res.json({ ...response, messageId: String(saved._id) });
+    } catch {
+      // A database hiccup must not turn a valid astrologer answer into a chat error.
+      return res.json(response);
+    }
   }
   res.json(response);
 });
 
-/* ── Astrologer chat history (protected) ──────────────────────────────────
- * DB me poora all-time record. App pichle 2 din local cache karta hai (turant
- * dikhne ke liye); usse purana yahan se `before` cursor se load hota hai.
- */
-// GET /api/chat/history?before=<ISO>&limit=&q=  → newest-first
-// `q` (optional) = case-insensitive text search on the question OR the stored
-// answer; same auth/user scoping + `before` cursor. q absent = old behaviour.
+// The chat window pages by ID. The searchable archive still accepts its date cursor.
 exports.chatHistory = asyncHandler(async (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 30));
   const before = req.query.before ? new Date(String(req.query.before)) : null;
   const q = { user: req.user._id };
   if (before && !isNaN(before.getTime())) q.createdAt = { $lt: before };
+  const cursor = req.query.beforeMessageId;
+  if (cursor && !/^[a-f0-9]{24}$/i.test(String(cursor))) return res.status(400).json({ error: 'Invalid cursor' });
+  if (cursor) q._id = { $lt: cursor };
   const text = String(req.query.q || '').trim();
   if (text) {
     const rx = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); // escaped → literal match, never a regex injection
     q.$or = [{ question: rx }, { 'response.answer': rx }];
   }
 
-  const rows = await ChatMessage.find(q).sort({ createdAt: -1 }).limit(limit + 1).lean();
+  const rows = await ChatMessage.find(q).sort(req.query.page === '1' || cursor ? { _id: -1 } : { createdAt: -1, _id: -1 }).limit(limit + 1).lean();
   const hasMore = rows.length > limit;
   const turns = (hasMore ? rows.slice(0, limit) : rows).map((r) => ({
     id: String(r._id),
@@ -96,6 +104,9 @@ exports.chatHistory = asyncHandler(async (req, res) => {
     response: r.response || null,
     createdAt: r.createdAt,
   }));
+  if (req.query.page === '1') {
+    return res.json({ messages: [...turns].reverse(), hasMore, nextCursor: hasMore ? turns.at(-1).id : null });
+  }
   res.json({ turns, hasMore });
 });
 

@@ -115,9 +115,12 @@ test('a signed-in chat uses the saved birth profile even when the phone sends st
   const profile = { dob: '11-04-1998', tob: '23:10', place: 'Jaipur', tz: '+05:30' };
   const previous = [{ question: 'My career?', answer: 'Consider the current period.' }];
   const ask = t.mock.method(ai, 'askAstrologer', async () => ({ answer: 'Test reply' }));
+  const query = { sort() { return this; }, limit() { return this; }, select() { return this; },
+    async lean() { return previous.map(({ question, answer }) => ({ question, response: { answer } })); } };
+  t.mock.method(ChatMessage, 'find', () => query);
   t.mock.method(ChatMessage, 'create', async () => ({}));
   await controller.askAstrologer({ user: { _id: 'test-owner', profile }, body: {
-    dob: '01-01-2000', tob: '00:00', place: 'Other', lat: 1, question: 'And when?', previous,
+    dob: '01-01-2000', tob: '00:00', place: 'Other', lat: 1, question: 'And when?', previous: [],
   } }, { json() {} }, err => { throw err; });
   const [input, owner] = ask.mock.calls[0].arguments;
   assert.equal(owner, 'test-owner');

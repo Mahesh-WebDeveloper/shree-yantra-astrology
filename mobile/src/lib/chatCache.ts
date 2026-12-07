@@ -1,20 +1,5 @@
-/**
- * Astrologer chat history — local cache.
- *
- * Server (DB) me poori history HAMESHA rehti hai (all-time). Yeh cache sirf
- * SPEED ke liye hai: app khulte hi pichle 2 din ki chat turant dikh jaati hai
- * (bina network wait ke), phir background me server se fresh history aakar
- * usko replace kar deti hai. 2 din se purane turns cache se hat jaate hain —
- * wo "पुरानी चैट देखें" par server se load hote hain.
- *
- * Per-user key: alag users ki chat kabhi mix na ho.
- */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AiAstrologerResponse } from './api';
-
-export const CACHE_DAYS = 2;
-const CACHE_MS = CACHE_DAYS * 24 * 60 * 60 * 1000;
-const MAX_CACHED = 40; // safety cap — cache chhota aur tez rahe
 
 export interface CachedTurn {
   id: string;
@@ -26,44 +11,49 @@ export interface CachedTurn {
 
 const keyFor = (userId?: string | null) => `sy.chat.${userId || 'guest'}`;
 
-/** 2 din se purane (aur cap se zyada) turns hata do. */
-function prune(turns: CachedTurn[]): CachedTurn[] {
-  const cut = Date.now() - CACHE_MS;
-  return turns
-    .filter((t) => {
-      const at = new Date(t.createdAt).getTime();
-      return Number.isFinite(at) && at >= cut;
-    })
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) // newest first
-    .slice(0, MAX_CACHED);
-}
 
-/** App khulte hi turant dikhane ke liye — pichle 2 din ki chat. */
+// Store each completed exchange separately to stay below Android's per-row limit.
+// The index is published only after all its records have been written.
+let pending: Promise<void> = Promise.resolve();
 export async function loadCachedChat(userId?: string | null): Promise<CachedTurn[]> {
+  const key = keyFor(userId);
   try {
-    const raw = await AsyncStorage.getItem(keyFor(userId));
+    await pending;
+    const raw = await AsyncStorage.getItem(key);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? prune(parsed) : [];
-  } catch {
-    return [];
-  }
+    const index = JSON.parse(raw);
+    if (Array.isArray(index)) return index; // Legacy single-record cache.
+    const ids: string[] = index.ids;
+    const result: CachedTurn[] = [];
+    for (let offset = 0; offset < ids.length; offset += 50) {
+      const rows = await AsyncStorage.multiGet(ids.slice(offset, offset + 50).map(id => key + '.' + id));
+      for (const [, value] of rows) if (value) result.push(JSON.parse(value));
+    }
+    return result;
+  } catch { return []; }
 }
 
-/** Har naye jawab/history-refresh ke baad cache update (sirf 2 din rakhta hai). */
-export async function saveCachedChat(userId: string | null | undefined, turns: CachedTurn[]): Promise<void> {
-  try {
-    await AsyncStorage.setItem(keyFor(userId), JSON.stringify(prune(turns)));
-  } catch {
-    /* cache best-effort — kabhi crash na kare */
-  }
+export function saveCachedChat(userId: string | null | undefined, turns: CachedTurn[]): Promise<void> {
+  const key = keyFor(userId);
+  pending = pending.then(async () => {
+    const previous = JSON.parse(await AsyncStorage.getItem(key) || '{}');
+    const existing = new Set<string>(Array.isArray(previous) ? previous.map(turn => turn.id) : previous.ids || []);
+    for (let offset = 0; offset < turns.length; offset += 50) {
+      await AsyncStorage.multiSet(turns.slice(offset, offset + 50).map(turn => [key + '.' + turn.id, JSON.stringify(turn)]));
+    }
+    await AsyncStorage.setItem(key, JSON.stringify({ ids: turns.map(turn => turn.id) }));
+    const live = new Set(turns.map(turn => turn.id));
+    const removed = [...existing].filter(id => !live.has(id));
+    if (removed.length) await AsyncStorage.multiRemove(removed.map(id => key + '.' + id));
+  }).catch(() => {});
+  return pending;
 }
 
-/** Logout / "clear chat" par local cache bhi saaf. */
-export async function clearCachedChat(userId?: string | null): Promise<void> {
-  try {
-    await AsyncStorage.removeItem(keyFor(userId));
-  } catch {
-    /* ignore */
-  }
+export function clearCachedChat(userId?: string | null): Promise<void> {
+  const key = keyFor(userId);
+  pending = pending.then(async () => {
+    const index = JSON.parse(await AsyncStorage.getItem(key) || '{}');
+    await AsyncStorage.multiRemove([key, ...(index.ids || []).map((id: string) => key + '.' + id)]);
+  }).catch(() => {});
+  return pending;
 }

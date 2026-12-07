@@ -967,6 +967,7 @@ export const getPeriodPrediction = (input: KundliInput & { name?: string }, peri
   post<PeriodPrediction>('/api/ai/period-prediction', { ...input, period, lang: apiLang });
 
 export interface AiAstrologerResponse {
+  messageId?: string;
   question: string;
   answer: string;
   sections: { title: string; text: string }[];
@@ -996,7 +997,7 @@ export const getUserData = () => get<{ data: UserDataDto }>('/api/me/data');
 export const putUserData = (patch: Partial<UserDataDto>) =>
   post<{ data: UserDataDto }>('/api/me/data', patch, 'PUT');
 
-// ── Astrologer chat history — DB me all-time; app 2 din local cache karta hai ──
+// ── Astrologer chat history — DB and local cache retain the full conversation ──
 export interface ChatTurnDto {
   id: string;
   question: string;
@@ -1007,6 +1008,16 @@ export const getChatHistory = (before?: string, limit = 30, q?: string) =>
   get<{ turns: ChatTurnDto[]; hasMore: boolean }>(
     `/api/chat/history?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`
   );
+export async function getChatPage(cursor?: string) {
+  const legacy = cursor?.startsWith('date:');
+  const before = cursor ? (legacy ? '&before=' + encodeURIComponent(cursor.slice(5)) : '&beforeMessageId=' + encodeURIComponent(cursor)) : '';
+  const page = await get<{ messages?: ChatTurnDto[]; turns?: ChatTurnDto[]; hasMore: boolean; nextCursor?: string | null }>(
+    '/api/chat/history?page=1&limit=15' + before
+  );
+  const turns = page.messages ? [...page.messages].reverse() : page.turns || [];
+  const oldest = turns[turns.length - 1];
+  return { turns, nextCursor: page.hasMore && oldest ? page.nextCursor || 'date:' + oldest.createdAt : null };
+}
 export const clearChatHistory = () => del<{ ok: boolean; deleted: number }>('/api/chat/history');
 
 export const getAiInsights = (input: KundliInput) =>

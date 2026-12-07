@@ -16,7 +16,7 @@ import { SpeakButton } from '../components/SpeakButton';
 import { ChatHistoryModal, HistoryIcon } from '../components/ChatHistoryModal';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
-import { askAiAstrologer, AiAstrologerResponse, getChatHistory, ChatTurnDto } from '../lib/api';
+import { askAiAstrologer, AiAstrologerResponse, getChatPage, ChatTurnDto } from '../lib/api';
 import { loadCachedChat, saveCachedChat, CachedTurn } from '../lib/chatCache';
 import { getStoredUser } from '../lib/auth';
 import { birthFromProfile } from '../lib/birth';
@@ -25,7 +25,7 @@ import { track } from '../lib/analytics';
 import { aAstroText } from '../i18n/astro';
 import { useLang, useT } from '../i18n/LanguageProvider';
 
-const THREAD_LIMIT = 12;
+
 const REPLY_APPEAR = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 
 type ChatTurn = {
@@ -69,7 +69,7 @@ const fromDto = (turn: ChatTurnDto): ChatTurn => ({
 
 function mergeHistory(current: ChatTurn[], remote: ChatTurn[]): ChatTurn[] {
   const matches = (local: ChatTurn, saved: ChatTurn) => saved.id === local.id ||
-    (saved.question === local.question &&
+    (!/^[a-f0-9]{24}$/i.test(local.id) && saved.question === local.question &&
       Math.abs(new Date(saved.createdAt).getTime() - new Date(local.createdAt).getTime()) < 120000);
   const localOnly = current.filter((local) => !remote.some((saved) => matches(local, saved)));
   const mergedRemote = remote.map((saved) => {
@@ -99,6 +99,9 @@ export function AiAstrologerScreen({ navigation, route }: any) {
   const sendingRef = useRef(false);
   const listRef = useRef<FlatList<ChatTurn>>(null);
   const inputRef = useRef<TextInput>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const pageBusy = useRef(false);
   const historyRevision = useRef(0);
   const historyRef = useRef(history);
   const { setEnabled: setKeyboardEnabled } = useKeyboardController();
@@ -157,8 +160,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       const recentTurns = historyRef.current;
       const retryTurn = retryId ? recentTurns.find(turn => turn.id === retryId) : undefined;
       const createdAt = retryTurn?.createdAt || new Date().toISOString();
-      const previous = retryTurn?.previous ?? recentTurns.filter(turn => turn.response?.answer && turn.createdAt < createdAt
-        && Date.parse(createdAt) - Date.parse(turn.createdAt) < 2 * 86400000)
+      const previous = retryTurn?.previous ?? recentTurns.filter(turn => turn.response?.answer && turn.createdAt < createdAt)
         .slice(0, 8).reverse().map(turn => ({ question: turn.question, answer: turn.response!.answer.slice(0, 1800) }));
       const pending = { id, question: text, loading: true, createdAt, previous };
       setHistory(turns => retryId ? turns.map(turn => turn.id === retryId ? pending : turn) : [pending, ...turns]);
@@ -167,7 +169,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
         const response = await askAiAstrologer({ ...birth, question: text, previous, appLanguage: hi ? 'hi' : 'en' });
         track('ai_ask', undefined, { length: text.length });
         setHistory((turns) => turns.map((turn) => turn.id === id
-          ? { ...turn, response, loading: false, animateReply: true, error: undefined } : turn));
+          ? { ...turn, id: response.messageId || turn.id, response, loading: false, animateReply: true, error: undefined } : turn));
       } catch (error: any) {
         const message = String(error?.message || '');
         const friendly = RETRYABLE_ERROR.test(message)
@@ -201,7 +203,8 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       setHistoryLoaded(true);
       if (!id || !canApply()) return;
       try {
-        const result = await getChatHistory(undefined, THREAD_LIMIT);
+        const result = await getChatPage();
+        if (canApply()) setCursor(result.nextCursor || null);
         if (canApply()) setHistory((turns) => mergeHistory(turns, result.turns.map(fromDto)));
       } catch { /* Keep the local conversation available offline. */ }
     }, { timeout: 300 });
@@ -228,7 +231,19 @@ export function AiAstrologerScreen({ navigation, route }: any) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyLoaded]);
 
-  const visibleTurns = useMemo(() => history.slice(0, THREAD_LIMIT), [history]);
+  const loadOlder = async () => {
+    if (!cursor || pageBusy.current) return;
+    const revision = historyRevision.current;
+    pageBusy.current = true;
+    setLoadingOlder(true);
+    try {
+      const page = await getChatPage(cursor);
+      if (revision !== historyRevision.current) return;
+      setHistory(turns => mergeHistory(turns, page.turns.map(fromDto)));
+      setCursor(page.nextCursor);
+    } catch { /* The older-page button retries this cursor. */ }
+    finally { pageBusy.current = false; setLoadingOlder(false); }
+  };
   const canSend = !!question.trim() && !sending;
   const addBirthDetails = useCallback(() => navigation.navigate('EditProfile'), [navigation]);
   const focus = useSharedValue(0);
@@ -240,7 +255,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
     contentStyle={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: insets.bottom, overflow: 'hidden' }}>
       <KeyboardAvoidingView style={styles.fill} behavior="translate-with-padding"
         enabled={isFocused && !historyOpen} keyboardVerticalOffset={insets.top + 57}>
-        <ChatThread turns={visibleTurns} ready={historyLoaded} needsBirth={needsBirth} sending={sending}
+        <ChatThread turns={history} loadOlder={cursor ? loadOlder : undefined} loadingOlder={loadingOlder} ready={historyLoaded} needsBirth={needsBirth} sending={sending}
           listRef={listRef} onSend={sendQuestion} addBirthDetails={addBirthDetails} />
 
         <View style={[styles.composer, { borderTopColor: theme.cardBorder, backgroundColor: theme.bgDeep }]}>
@@ -262,7 +277,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
 
     <ChatHistoryModal visible={historyOpen} onClose={() => setHistoryOpen(false)}
       onAskAgain={(text) => { setHistoryOpen(false); setQuestion(text); }}
-      onCleared={() => { historyRevision.current++; setHistory([]); }} />
+      onCleared={() => { historyRevision.current++; setCursor(null); setHistory([]); }} />
   </Page>;
 }
 
@@ -270,8 +285,10 @@ type SendQuestion = (text: string, retryId?: string) => Promise<void>;
 const turnKey = (turn: ChatTurn) => turn.id;
 const keepVisible = { minIndexForVisible: 0, autoscrollToTopThreshold: 40 };
 
-const ChatThread = memo(function ChatThread({ turns, ready, needsBirth, sending, listRef, onSend, addBirthDetails }: {
+const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, ready, needsBirth, sending, listRef, onSend, addBirthDetails }: {
   turns: ChatTurn[];
+  loadOlder?: () => Promise<void>;
+  loadingOlder: boolean;
   ready: boolean;
   needsBirth: boolean;
   sending: boolean;
@@ -290,7 +307,7 @@ const ChatThread = memo(function ChatThread({ turns, ready, needsBirth, sending,
     setExpandedId(current => current === id ? null : id);
   }, []);
   const handleScroll = useCallback(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const next = nativeEvent.contentOffset.y > 100;
+    const next = nativeEvent.contentOffset.y > nativeEvent.layoutMeasurement.height * 0.7;
     if (next === away.current) return;
     away.current = next;
     setAwayFromLatest(next);
@@ -342,7 +359,11 @@ const ChatThread = memo(function ChatThread({ turns, ready, needsBirth, sending,
       removeClippedSubviews={false} keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.messages} ItemSeparatorComponent={MessageSeparator}
-      ListFooterComponent={birthNotice} ListFooterComponentStyle={styles.footer}
+      onEndReached={loadOlder} onEndReachedThreshold={0.35}
+      ListFooterComponent={<>{birthNotice}{loadOlder && <Pressable accessibilityRole="button" onPress={loadOlder} disabled={loadingOlder} style={styles.followUp}>
+        {loadingOlder && <ActivityIndicator color={theme.goldText} />}
+        <Text style={{ color: theme.goldText }}>{loadingOlder ? (hi ? 'पुराने संदेश लोड हो रहे हैं…' : 'Loading earlier messages…') : (hi ? 'पुराने संदेश देखें' : 'See earlier messages')}</Text>
+      </Pressable>}</>} ListFooterComponentStyle={styles.footer}
       onScroll={handleScroll} scrollEventThrottle={80} />
     {awayFromLatest && <Animated.View entering={REPLY_APPEAR} style={styles.jumpWrap} pointerEvents="box-none">
       <Pressable accessibilityRole="button" onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
