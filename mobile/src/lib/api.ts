@@ -1007,7 +1007,7 @@ export interface ChatTurnDto {
 }
 export const getChatHistory = (before?: string, limit = 30, q?: string) =>
   get<{ turns: ChatTurnDto[]; hasMore: boolean }>(
-    `/api/chat/history?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`
+    `/api/chat/history?view=conversations&limit=${limit}${before ? `&beforeMessageId=${encodeURIComponent(before)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`
   );
 export async function getChatPage(conversationId: string | null, cursor?: string) {
   const legacy = cursor?.startsWith('date:');

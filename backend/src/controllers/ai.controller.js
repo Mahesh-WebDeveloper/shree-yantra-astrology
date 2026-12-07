@@ -72,8 +72,8 @@ exports.askAstrologer = asyncHandler(async (req, res) => {
   let previous = req.body.previous;
   if (req.user) {
     const recent = await ChatMessage.find({ user: req.user._id, conversationId, 'response.answer': { $type: 'string' } })
-      .sort({ _id: -1 }).limit(8).select('question response.answer').lean();
-    if (recent.length) previous = recent.reverse().map(turn => ({ question: turn.question, answer: turn.response.answer }));
+      .sort({ _id: -1 }).limit(8).select('question response.answer response.followUpQuestions').lean();
+    if (recent.length) previous = recent.reverse().map(turn => ({ question: turn.question, answer: turn.response.answer, ...(turn.response.followUpQuestions && { followUps: turn.response.followUpQuestions }) }));
   }
   const response = await ai.askAstrologer({ dob, tob, tz, place, lat, lng, question,
     gender: birth.gender, name: req.user?.name || req.body.name, lang: (req.body.appLanguage ?? req.body.lang) === 'hi' ? 'hi' : 'en', previous }, req.user?._id);
@@ -111,7 +111,17 @@ exports.chatHistory = asyncHandler(async (req, res) => {
     q.$or = [{ question: rx }, { 'response.answer': rx }];
   }
 
-  const rows = await ChatMessage.find(q).sort(req.query.page === '1' || cursor ? { _id: -1 } : { createdAt: -1, _id: -1 }).limit(limit + 1).lean();
+  let rows;
+  if (req.query.view === 'conversations') {
+    delete q._id;
+    rows = await ChatMessage.aggregate([
+      { $match: q }, { $sort: { _id: -1 } },
+      { $group: { _id: '$conversationId', latest: { $first: '$$ROOT' } } },
+      { $replaceRoot: { newRoot: '$latest' } },
+      ...(cursor ? [{ $match: { _id: { $lt: new ChatMessage.base.Types.ObjectId(cursor) } } }] : []),
+      { $sort: { _id: -1 } }, { $limit: limit + 1 },
+    ]);
+  } else rows = await ChatMessage.find(q).sort(req.query.page === '1' || cursor ? { _id: -1 } : { createdAt: -1, _id: -1 }).limit(limit + 1).lean();
   const hasMore = rows.length > limit;
   const turns = (hasMore ? rows.slice(0, limit) : rows).map((r) => ({
     id: String(r._id),

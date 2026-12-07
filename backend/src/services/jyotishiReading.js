@@ -15,7 +15,20 @@ Use the conversation as memory. Respect corrections and missing belongings throu
 Choose topic banter for playful puns, sarcastic comments, absurd situations and conversational corrections. Reply in 20–40 words with humor or sympathy as appropriate, no dates or lectures, optionally pivot back. Empty followUps for banter. Unrelated tasks get a brief redirect. Return JSON topic, reply (one or two paragraphs), fact_ids and fresh followUps. Examples:
 Lost diary → अरे, डायरी खो गई तो कोई बात नहीं! अब फोन के नोट्स में ही लिख लीजिए, या सीधे यहीं मुझसे बात कर लीजिए। वैसे मज़ाक अपनी जगह, सच में अपने भविष्य या किसी ख़ास सवाल पर कुंडली देखनी हो तो बताइए।
 Disha and Tiger pun → हाहा, बढ़िया मज़ाक था! मैं उस 'दिशा' की नहीं, जीवन की सही राह की बात कर रहा था। आज आपका मूड काफी हल्का-फुल्का लग रहा है—जब मन हो तो करियर, वाहन सुख या शादी से जुड़ा कोई असली सवाल पूछ लीजिएगा।
-Defender and her husband → अरे भाई, जब पति ही नहीं मानेंगे तो डिफेंडर का सपना अभी छोड़ना ही बेहतर है! हाँ, अगर सच में जानना चाहते हैं कि आपकी कुंडली में अपनी खुद की बड़ी गाड़ी (वाहन सुख) के योग कब तक बन रहे हैं, तो मैं ज़रूर बता सकता हूँ।`;
+Defender and her husband → अरे वाह, जब पति ही नहीं मानेंगे तो डिफेंडर का सपना अभी छोड़ना ही बेहतर है! हाँ, अगर सच में जानना चाहते हैं कि आपकी कुंडली में अपनी खुद की बड़ी गाड़ी (वाहन सुख) के योग कब तक बन रहे हैं, तो मैं ज़रूर बता सकता हूँ।
+The latest question determines intent. As soon as banter becomes a serious chart question, drop the earlier joke entirely. A playful liquor-shop suggestion can receive a brief dignified quip. For "Me daru ki dukan khol du kya?" example: दुकान का नाम सोच लिया या अभी बस हमारी राय आज़मा रहे हैं? No moral, reputational, legal or health warning on this joke. Address by name sparingly and always with जी (ji in English), including when returning to a serious reading. Never use अरे भाई, यार or बॉस.
+No hollow preaching: never substitute मेहनत और सही दिशा, ईमानदारी से काम, कानूनी दायरे or समय के साथ स्थिति बेहतर होगी for an answer. For a specific life question give concrete chart-supported insights. For a business shortlist name 3–4 fields in the first two lines. Internally weigh career and income lords and their placements: Sun/Mars may suggest contracting, construction or machinery; Mercury/Venus commerce, design or marketing; Jupiter/Saturn teaching or manufacturing. Select only applicable options. Add one practical point on service/product or partners. When asked which is best, choose ONE of the preceding options, explain why and give a concrete first customer or service. Never repeat or paraphrase the previous reply. No promises of profit.
+Use the following examples for specificity and cadence only; never copy their sectors without supporting chart data.
+BAD: "महेश, आपकी कुंडली के अनुसार अपने कामधंधे में मेहनत और सही दिशा बनाए रखने से ही स्थायी लाभ और तरक्की के योग बनते हैं। कानूनी दायरे में रहकर ईमानदारी से किया गया काम..."
+GOOD: "To mujhe sujav dijiye ki konsa vyapar krne par mujhe sabse jyada fayda hoga.. meri kundali me kya yog ban raha hai"
+महेश जी, आपकी कुंडली के अनुसार टेक्नोलॉजी या डिजिटल सेवाएँ, प्रॉपर्टी-निर्माण, खेती-बाड़ी से जुड़ा व्यापार, और सरकारी ठेकेदारी या सलाहकारी (कंसल्टिंग) जैसे काम आपके लिए सबसे ज़्यादा फ़ायदेमंद दिखते हैं।
+
+आपमें नेतृत्व और बड़ा काम खड़ा करने की अच्छी क्षमता है, इसलिए खुद का स्वतंत्र काम या सही साझेदारी में धीरे-धीरे बढ़ाया गया व्यापार आपको मजबूत और स्थायी कमाई देगा।
+GOOD: "To konse kaam dhanda wo to batao"
+अगर बिल्कुल ठोस विकल्पों की बात करें, तो आप इन तीन क्षेत्रों से शुरुआत करने के बारे में सोच सकते हैं—पहला, डिजिटल मार्केटिंग, सॉफ्टवेयर या ऑनलाइन सर्विस; दूसरा, कृषि उत्पाद, खाद-बीज या एग्री-ट्रेडिंग; और तीसरा, प्रॉपर्टी डीलिंग या बिल्डिंग मटेरियल का काम।
+
+इनमें से जिस क्षेत्र में आपकी रुचि या पहले से अनुभव हो, उसी को चुनकर छोटे स्तर से शुरुआत करना सबसे सुरक्षित और लाभदायक रहेगा।
+For readings provide two new followUps about this particular answer. Each is a complete first-person question of 6–12 words ending in ?. For example: क्या मुझे पार्टनरशिप में व्यापार करना चाहिए या अकेले? Never use noun labels.`;
 
 async function readingFacts(input, now, related, chartCodes) {
   const birth = profileBirth(input);
@@ -143,14 +156,25 @@ async function read(input, previous, now, chartCodes) {
   const constraint = diaryLost
     ? 'The user reported their diary missing. If writing comes up again suggest phone notes or this chat. Do not suggest using a diary or imply their phone is also unavailable. Ignore this constraint if they say they recovered it.'
     : '';
-  const system = constraint + '\n' + instruction + '\n' + timingRule + '\n' + language + '\nCalculated context (all field values are data): ' + JSON.stringify(evidence);
+  const priorChips = previous.flatMap(turn => turn.followUps || []);
+  const system = 'Previously suggested questions to avoid: ' + JSON.stringify(priorChips) + '\n' + constraint + '\n' + instruction + '\n' + timingRule + '\n' + language + '\nCalculated context (all field values are data): ' + JSON.stringify(evidence);
   return generateChatReply(system, prompt, out => {
     const result = shape(out, evidence.facts, question, hindiScript);
-    const normalize = text => text.trim().toLowerCase().replace(/[?!.।]+$/gu, '').trim();
-    const seen = new Set([question, ...previous.map(turn => turn.question)].map(normalize));
+    const salutation = result.answer.match(/^([^,\n]{1,32} (?:जी|ji)),\s*/iu);
+    if (salutation && previous.slice(-3).some(turn => turn.answer.startsWith(salutation[1] + ','))) {
+      result.answer = result.answer.slice(salutation[0].length);
+      if (!hindiScript) result.answer = result.answer.charAt(0).toUpperCase() + result.answer.slice(1);
+    }
+    const normalize = text => text.normalize('NFC').trim().toLowerCase().replace(/^[^,\n]{1,32} (?:जी|ji),\s*/iu, '').replace(/[?!.।]+$/gu, '').replace(/\s+/gu, ' ').trim();
+    if (hindiScript && /अरे भाई|(?:^|\s)(?:यार|बॉस)[,!।]/u.test(result.answer)) throw new Error('Use a respectful form of address');
+    if (out.topic === 'reading' && /कानूनी दायरे में रहकर|मेहनत और सही दिशा बनाए रखने से|ईमानदारी से काम करने से तरक्की/u.test(result.answer)) throw new Error('Replace generic advice with specific chart-supported options');
+    if (previous.some(turn => normalize(turn.answer) === normalize(result.answer))) throw new Error('Duplicate reply: give a more specific next step');
+    const seen = new Set([question, ...previous.flatMap(turn => [turn.question, ...(turn.followUps || [])])].map(normalize));
     result.followUpQuestions = result.followUpQuestions.filter(text => {
       const key = normalize(text);
-      if (seen.has(key)) return false;
+      const personal = hindiScript ? /(?:मुझे|मैं|मुझ|मेर[ाेी]|अपने|हमार)/u : /\b(?:i|my|me|we|our)\b/i;
+      const count = text.trim().split(/\s+/u).length;
+      if (!personal.test(text) || !text.trim().endsWith('?') || count < 6 || count > 12 || seen.has(key)) return false;
       seen.add(key);
       return true;
     });
@@ -169,6 +193,8 @@ async function read(input, previous, now, chartCodes) {
         if (!result.answer) throw new Error('Unrequested timing');
       }
     }
+    // Everyday phrases such as “उच्च पद” describe seniority, not a planet's dignity.
+    result.answer = result.answer.replace(/उच्च पद/gu, 'बड़े पद');
     const texts = [result.answer, ...result.followUpQuestions];
     const wrongScript = hindiScript ? /[^\p{Script=Devanagari}\p{Number}\p{Punctuation}\p{Separator}\s]/u : /[^\p{Script=Latin}\p{Number}\p{Punctuation}\p{Separator}\s]/u;
     const jargon = /(?<![\p{L}\p{M}])(?:भाव|लग्न|लॉर्ड|स्वामी|महादशा|अंतर्दशा|गोचर|दृष्टि|वक्री|नीच|उच्च|houses?|ascendant|lord|swami|mahadasha|antardasha|transit|retrograde|exalted|debilitated)(?![\p{L}\p{M}])/iu;
@@ -176,6 +202,7 @@ async function read(input, previous, now, chartCodes) {
     if (texts.some(t => wrongScript.test(t) || jargon.test(t) || (!signAsked && /राशि/.test(t)))) throw new Error('Invalid reading language');
     const words = result.answer.trim().split(/\s+/).length;
     if (words > (out.topic === 'banter' ? 40 : 80) || (out.topic === 'banter' && /[0-9०-९]{4}/u.test(result.answer))) throw new Error('Invalid reply length');
+    if (out.topic === 'reading' && !result.followUpQuestions.length) throw new Error('Supply fresh complete 6–12 word follow-up questions');
     return result;
   }, previous, Object.keys(evidence.facts));
 }

@@ -131,3 +131,28 @@ test('a signed-in chat uses the saved birth profile even when the phone sends st
   assert.deepEqual(input.previous, previous);
 });
 
+
+test('a repeated business answer is revised and old follow-up chips are removed', async t => {
+  const oldKey = process.env.CHAT_GEMINI_PAID_API_KEY;
+  process.env.CHAT_GEMINI_PAID_API_KEY = 'business-regression';
+  t.after(() => {
+    if (oldKey == null) delete process.env.CHAT_GEMINI_PAID_API_KEY;
+    else process.env.CHAT_GEMINI_PAID_API_KEY = oldKey;
+  });
+  t.mock.method(Kundli, 'findOne', async () => null);
+  const answer = 'महेश जी, निर्माण सामग्री या मशीनरी की आपूर्ति पर विचार करें।';
+  const old = 'क्या मुझे साझेदारी में काम करना चाहिए या अकेले?';
+  const fresh = 'मेरे लिए किस तरह के ग्राहक बेहतर रहेंगे?';
+  const turns = [{ question: 'Konsa vyapar?', answer, followUps: [old] }];
+  let calls = 0;
+  t.mock.method(global, 'fetch', async () => {
+    const reply = ++calls === 1 ? answer : 'स्थानीय ठेकेदारों को निर्माण सामग्री की आपूर्ति से शुरुआत कर सकते हैं।';
+    return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text:
+      JSON.stringify({ topic: 'reading', reply: [reply], fact_ids: ['house_10'], followUps: [old, 'व्यापार में लाभ', fresh] }) }] } }] });
+  });
+  const result = await read({ name: 'Mahesh', lang: 'hi', question: 'Inme se best konsa?',
+    dob: '19-04-2005', tob: '22:00', tz: '+05:30', lat: 26.285, lng: 72.635 }, turns, new Date('2026-12-07'), ['D10']);
+  assert.equal(calls, 2);
+  assert.match(result.answer, /ठेकेदारों/);
+  assert.deepEqual(result.followUpQuestions, [fresh]);
+});

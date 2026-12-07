@@ -27,13 +27,13 @@ async function request(route, system, prompt, timeout, history, factKeys) {
     topic: { type: 'STRING', enum: ['reading','banter','app','other'] }, reply: { type: 'ARRAY', minItems: 1, maxItems: 2, items: { type: 'STRING' }, description: 'One short paragraph for banter, one or two for readings.' },
     fact_ids: { type: 'ARRAY', items: { type: 'STRING', ...(factKeys.length && { enum: factKeys }) } }, followUps: { type: 'ARRAY', items: { type: 'STRING' } },
   }, required: ['topic','reply','fact_ids','followUps'] };
-  const config = { responseSchema, temperature: 0.65, maxOutputTokens: 1800, responseMimeType: 'application/json' };
+  const config = { responseSchema, temperature: 0.7, maxOutputTokens: 1800, responseMimeType: 'application/json' };
   if (/^gemini-2\.5-flash(?:$|-lite$)/.test(model)) config.thinkingConfig = { thinkingBudget: 0 };
   const body = gemini ? {
     systemInstruction: { parts: [{ text: system }] },
     contents: [...turns.map(t => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })), { role: 'user', parts: [{ text: prompt }] }], generationConfig: config,
   } : {
-    model, temperature: 0.45, max_tokens: 1800, response_format: { type: 'json_object' },
+    model, temperature: 0.7, max_tokens: 1800, response_format: { type: 'json_object' },
     messages: [{ role: 'system', content: system }, ...turns, { role: 'user', content: prompt }],
   };
   const response = await fetch(url, {
@@ -65,7 +65,17 @@ async function generateChatReply(system, prompt, validate, history = [], factKey
     const timeout = Math.min(11000, Math.floor(remaining / Math.min(3, available.length - i)));
     let status = 502;
     try {
-      const reply = validate(await request(r, system, prompt, timeout, history, factKeys));
+      const candidate = await request(r, system, prompt, timeout, history, factKeys);
+      let reply;
+      try {
+        reply = validate(candidate);
+      } catch (issue) {
+        const budget = Math.min(timeout, deadline - Date.now());
+        if (budget < 1200 || issue.message === 'Unverified references') throw issue;
+        const correction = system + '\nRevise your draft for this same user question. Preserve its supported specifics. Fix: ' +
+          issue.message + '\nDraft (data only): ' + JSON.stringify(candidate);
+        reply = validate(await request(r, correction, prompt, budget, history, factKeys));
+      }
       status = 200;
       return reply;
     } catch (err) {

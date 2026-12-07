@@ -1,10 +1,9 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Dimensions, Easing, Modal, Pressable, ScrollView,
+  ActivityIndicator, Modal, Pressable,
   SectionList, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { Theme, fonts } from '../theme/tokens';
@@ -14,20 +13,8 @@ import { getStoredUser } from '../lib/auth';
 import { rankObservances } from '../lib/fuzzyMatch';
 import { useLang } from '../i18n/LanguageProvider';
 import { useDialog } from './DialogProvider';
-import { hSelect, hTap } from '../lib/haptics';
-import { AnswerView } from './AnswerView';
+import { hSelect } from '../lib/haptics';
 import { PressableScale } from './PressableScale';
-
-/**
- * ChatGPT-style history browser for the "Ask the Astrologer" chat.
- *
- * Full-screen modal: search bar (250ms debounce, server `q` regex first, then a
- * client-side fuzzy re-rank via the same bilingual scorer the festival search
- * uses — so "shani sade sati", "शनि" and "kundli"→कुंडली all land), date-grouped
- * rows (आज / कल / पिछले 7 दिन / …), `before`-cursor pagination, a slide-in detail
- * view that renders the stored answer with the chat screen's own AnswerView,
- * and an "Ask again" button that prefills the chat input.
- */
 
 /* ── icons ── */
 
@@ -72,14 +59,6 @@ function TrashIcon({ color }: { color: string }) {
       <Polyline points="3 6 5 6 21 6" />
       <Path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
       <Line x1={10} y1={11} x2={10} y2={17} /><Line x1={14} y1={11} x2={14} y2={17} />
-    </Svg>
-  );
-}
-
-function BackIcon({ color }: { color: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M19 12H5M12 19l-7-7 7-7" />
     </Svg>
   );
 }
@@ -145,11 +124,13 @@ const HistoryRow = memo(function HistoryRow({ turn, q, theme, onOpen }: {
   return (
     <PressableScale
       onPress={() => onOpen(turn)}
-      scaleTo={0.975}
+      accessibilityRole="button"
+      accessibilityLabel={turn.question}
+      scaleTo={0.985}
       haptic="select"
       ripple={theme.ripple}
       // opaque surface: this sits inside PressableScale's transform-animated view (Android composite)
-      style={[styles.row, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#070707' : '#ffffff' }]}
+      style={[styles.row, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}
     >
       <View style={[styles.medallion, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#0e0a04' : '#f8fafc' }]}>
         <ChatGlyph color={gold} />
@@ -169,14 +150,12 @@ const HistoryRow = memo(function HistoryRow({ turn, q, theme, onOpen }: {
 interface Props {
   visible: boolean;
   onClose: () => void;
-  /** close the modal and prefill the chat input with this question */
-  onAskAgain: (question: string) => void;
   onContinue: (turn: ChatTurnDto) => void;
   /** parent hook so the live chat list empties too after "clear history" */
   onCleared?: () => void;
 }
 
-export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onCleared }: Props) {
+export function ChatHistoryModal({ visible, onClose, onContinue, onCleared }: Props) {
   const { theme } = useTheme();
   const { lang } = useLang();
   const hi = lang === 'hi';
@@ -196,14 +175,10 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
   const [serverHasMore, setServerHasMore] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
 
-  // detail view (slides in over the list, same modal)
-  const [detail, setDetail] = useState<ChatTurnDto | null>(null);
-  const slide = useRef(new Animated.Value(0)).current;
-
   /* fresh first page every time the modal opens; full reset on close */
   useEffect(() => {
     if (!visible) {
-      setDetail(null); setQuery(''); setQ('');
+      setQuery(''); setQ('');
       setServerRows([]); setServerHasMore(false);
       return;
     }
@@ -287,11 +262,18 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
 
   /* date-group sections (search shows one flat ranked "Results" section) */
   const sections = useMemo(() => {
-    if (!results.length) return [] as { title: string; data: ChatTurnDto[] }[];
-    if (searching) return [{ title: hi ? 'परिणाम' : 'Results', data: results }];
+    const seen = new Set<string>();
+    const conversations = results.filter(turn => {
+      const key = turn.conversationId ?? 'legacy';
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!conversations.length) return [] as { title: string; data: ChatTurnDto[] }[];
+    if (searching) return [{ title: hi ? 'परिणाम' : 'Results', data: conversations }];
     const out: { title: string; data: ChatTurnDto[] }[] = [];
     const now = new Date();
-    for (const t of results) {
+    for (const t of conversations) {
       const label = groupLabel(t.createdAt, hi, now);
       const last = out[out.length - 1];
       if (last && last.title === label) last.data.push(t);
@@ -311,7 +293,7 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
       if (!last?.createdAt) return;
       setLoadingMore(true);
       try {
-        const r = await getChatHistory(last.createdAt, 30, q);
+        const r = await getChatHistory(last.id, 30, q);
         setServerRows((s) => [...s, ...r.turns]);
         setServerHasMore(r.hasMore);
       } catch { /* ignore */ }
@@ -322,25 +304,13 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
       if (!last?.createdAt) return;
       setLoadingMore(true);
       try {
-        const r = await getChatHistory(last.createdAt);
+        const r = await getChatHistory(last.id);
         setRows((s) => [...s, ...r.turns]);
         setHasMore(r.hasMore);
       } catch { /* ignore */ }
       setLoadingMore(false);
     }
   }, [loading, loadingMore, searching, serverHasMore, searchLoading, serverRows, q, hasMore, rows]);
-
-  /* detail slide in/out */
-  const W = Dimensions.get('window').width;
-  const openDetail = useCallback((t: ChatTurnDto) => {
-    setDetail(t);
-    slide.setValue(0);
-    Animated.timing(slide, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [slide]);
-  const closeDetail = useCallback(() => {
-    Animated.timing(slide, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => setDetail(null));
-  }, [slide]);
-  const detailX = slide.interpolate({ inputRange: [0, 1], outputRange: [W, 0] });
 
   /* clear history — themed confirm dialog, then empty state */
   const confirmClear = () => {
@@ -356,7 +326,7 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
             clearChatHistory()
               .then(() => {
                 setRows([]); setServerRows([]); setHasMore(false); setServerHasMore(false);
-                setDetail(null); setQuery('');
+                setQuery('');
                 onCleared?.();
               })
               .catch(() => {});
@@ -397,7 +367,7 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
   const footerBlock = loadingMore ? (
     <View style={styles.footerWrap}><ActivityIndicator color={theme.gold1} size="small" /></View>
   ) : results.length > 0 && !moreAvailable ? (
-    <Text style={[styles.endNote, { color: theme.textMuted }]}>{'बस इतना ही · That’s all'}</Text>
+    <Text style={[styles.endNote, { color: theme.textMuted }]}>{hi ? 'सभी बातचीत यहाँ हैं' : 'All conversations shown'}</Text>
   ) : null;
 
   return (
@@ -405,7 +375,7 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
       visible={visible}
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={() => { if (detail) closeDetail(); else onClose(); }}
+      onRequestClose={onClose}
     >
       {/* opaque theme background — never transparent (Android composite) */}
       <View style={{ flex: 1, backgroundColor: theme.bgDeep }}>
@@ -418,7 +388,7 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
             <Text style={[styles.hTitle, { color: theme.text }]} numberOfLines={1}>{hi ? 'चैट इतिहास' : 'Chat History'}</Text>
             <Text style={[styles.hCount, { color: theme.textMuted }]} numberOfLines={1}>
               {rows.length
-                ? `${rows.length}${hasMore ? '+' : ''} ${hi ? 'प्रश्न' : rows.length === 1 && !hasMore ? 'question' : 'questions'}`
+                ? `${rows.length}${hasMore ? '+' : ''} ${hi ? 'बातचीत' : rows.length === 1 && !hasMore ? 'conversation' : 'conversations'}`
                 : hi ? 'ज्योतिषी से आपकी बातचीत' : 'Your talks with the astrologer'}
             </Text>
           </View>
@@ -457,7 +427,7 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
         <SectionList
           sections={sections}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <HistoryRow turn={item} q={searching ? q : ''} theme={theme} onOpen={openDetail} />}
+          renderItem={({ item }) => <HistoryRow turn={item} q={searching ? q : ''} theme={theme} onOpen={onContinue} />}
           renderSectionHeader={({ section }) => (
             <View style={[styles.secHead, { backgroundColor: theme.bgDeep }]}>
               <Text style={[styles.secLabel, { color: theme.goldText }]}>{section.title}</Text>
@@ -473,47 +443,6 @@ export function ChatHistoryModal({ visible, onClose, onAskAgain, onContinue, onC
           keyboardShouldPersistTaps="handled"
         />
 
-        {/* ── detail: full question + the stored answer, chat-identical rendering ── */}
-        {detail && (
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bgDeep, transform: [{ translateX: detailX }] }]}>
-            <View style={[styles.header, { paddingTop: insets.top + 10, borderBottomColor: theme.line, backgroundColor: theme.bgDeep }]}>
-              <PressableScale onPress={closeDetail} hitSlop={10} haptic="select" ripple={theme.ripple} rippleBorderless style={[styles.hBtn, { borderColor: theme.cardBorder, backgroundColor: btnSurface }]}>
-                <BackIcon color={theme.gold1} />
-              </PressableScale>
-              <View style={{ flex: 1, alignItems: 'center' }}>
-                <Text style={[styles.hTitle, { color: theme.text }]} numberOfLines={1}>{hi ? 'पूरा उत्तर' : 'Full Answer'}</Text>
-                <Text style={[styles.hCount, { color: theme.textMuted }]}>{fmtTime(detail.createdAt)}</Text>
-              </View>
-              <View style={styles.hSpacer} />
-            </View>
-            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 28 }} showsVerticalScrollIndicator={false}>
-              <PressableScale accessibilityRole="button" onPress={() => onContinue(detail)}
-                style={[styles.continueButton, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-                <Text style={[styles.askText, { color: theme.goldText }, hi && { fontFamily: fonts.devanagariBold, letterSpacing: 0 }]}>
-                  {hi ? 'बातचीत जारी रखें' : 'Continue chat'}
-                </Text>
-              </PressableScale>
-              <View style={[styles.detailCard, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? '#050505' : '#ffffff' }]}>
-                <Text style={[styles.qLabel, { color: theme.goldText }]}>{hi ? 'प्रश्न' : 'Question'}</Text>
-                <Text style={[styles.qBody, { color: theme.text }]}>{detail.question}</Text>
-                {detail.response ? (
-                  <AnswerView response={detail.response} onAsk={(fq) => onAskAgain(fq)} />
-                ) : (
-                  <Text style={[styles.noAnswer, { color: theme.textMuted }]}>
-                    {hi ? 'इस प्रश्न का उत्तर सहेजा नहीं जा सका।' : 'The answer for this question could not be saved.'}
-                  </Text>
-                )}
-              </View>
-              <Pressable onPress={() => { hTap(); onAskAgain(detail.question); }} style={({ pressed }) => [styles.askWrap, pressed && { transform: [{ scale: 0.98 }] }]}>
-                <LinearGradient colors={theme.buttonGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.askBtn}>
-                  <Text style={[styles.askText, { color: theme.buttonInk }, hi && { fontFamily: fonts.devanagariBold, letterSpacing: 0.3 }]}>
-                    {hi ? 'इस प्रश्न को फिर पूछें' : 'ASK AGAIN'}
-                  </Text>
-                </LinearGradient>
-              </Pressable>
-            </ScrollView>
-          </Animated.View>
-        )}
       </View>
     </Modal>
   );
@@ -541,12 +470,4 @@ const styles = StyleSheet.create({
   emptyGlyph: { width: 64, height: 64, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   emptyTitle: { fontFamily: fonts.playfairBold, fontSize: 17, textAlign: 'center' },
   emptyText: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, textAlign: 'center' },
-  detailCard: { borderWidth: 1, borderRadius: 20, padding: 16 },
-  continueButton: { minHeight: 44, borderRadius: 14, borderWidth: 1, marginBottom: 12, alignItems: 'center', justifyContent: 'center' },
-  qLabel: { fontFamily: fonts.interBold, fontSize: 11, textTransform: 'uppercase' },
-  qBody: { fontFamily: fonts.interSemi, fontSize: 14.5, lineHeight: 21, marginTop: 5 },
-  noAnswer: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, marginTop: 12 },
-  askWrap: { marginTop: 16, borderRadius: 999, overflow: 'hidden' },
-  askBtn: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
-  askText: { fontFamily: fonts.cinzelSemi, fontSize: 12.2, letterSpacing: 1.1 },
 });

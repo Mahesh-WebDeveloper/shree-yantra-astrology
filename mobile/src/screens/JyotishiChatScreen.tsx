@@ -54,12 +54,6 @@ function SendIcon({ color }: { color: string }) {
   </Svg>;
 }
 
-function NewChatIcon({ color }: { color: string }) {
-  return <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-    <Path d="M20 12v5a2 2 0 0 1-2 2h-9l-4 2V8a2 2 0 0 1 2-2h5m6-4v8m-4-4h8" />
-  </Svg>;
-}
-
 function timeOf(iso: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
@@ -276,7 +270,6 @@ export function AiAstrologerScreen({ navigation, route }: any) {
   const focusRing = useAnimatedStyle(() => ({ opacity: focus.value }));
 
   const glassSurface = theme.isDark ? 'rgba(36,28,23,0.82)' : 'rgba(255,252,246,0.87)';
-  const newChatLabel = hi ? 'नई चैट' : 'New chat';
   const title = hi ? (width < 380 ? 'ज्योतिषी चैट' : 'ज्योतिषी से बातचीत') : 'Astrology Chat';
   return <Page title={title} onBack={() => navigation.goBack()} scroll={false}
     headerActions={<View style={styles.headerActions}>
@@ -284,13 +277,6 @@ export function AiAstrologerScreen({ navigation, route }: any) {
         onPress={() => { Keyboard.dismiss(); setHistoryOpen(true); }} ripple={null}
         style={[styles.headerButton, { borderColor: theme.cardBorder, backgroundColor: glassSurface }]}>
         <HistoryIcon color={theme.goldText} size={18} />
-      </PressableScale>
-      <PressableScale accessibilityRole="button" accessibilityLabel={newChatLabel}
-        onPress={() => switchChat(newConversationId())} ripple={null}
-        style={[styles.headerButton, { borderColor: theme.gold3, backgroundColor: glassSurface }]}>
-        <GlassReflection accent={theme.gold1} dark={theme.isDark} />
-        <NewChatIcon color={theme.goldText} />
-        {width >= 350 && <Text style={[styles.actionText, { color: theme.goldText }]}>{newChatLabel}</Text>}
       </PressableScale>
     </View>}
     contentStyle={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: insets.bottom, overflow: 'hidden' }}>
@@ -318,7 +304,6 @@ export function AiAstrologerScreen({ navigation, route }: any) {
       </KeyboardAvoidingView>
 
     <ChatHistoryModal visible={historyOpen} onClose={() => setHistoryOpen(false)}
-      onAskAgain={(text) => switchChat(newConversationId(), text)}
       onContinue={turn => void continueChat(turn)}
       onCleared={() => {
         cacheRevision.current++;
