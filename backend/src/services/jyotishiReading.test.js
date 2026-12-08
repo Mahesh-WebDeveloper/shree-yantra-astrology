@@ -65,7 +65,7 @@ test('paid quota failure and invalid evidence preserve the turn through fallback
   const ask = () => generateChatReply('system', prompt, out => shape(out, facts, 'Why?', false), [{ question: 'When?', answer: 'In this period.' }]);
   assert.deepEqual((await ask()).vedastroBasis, [facts.dasha]);
   assert.deepEqual((await ask()).vedastroBasis, [facts.dasha]);
-  assert.deepEqual(routes, ['test-paid', 'test-spare', 'Bearer test-backup', 'Bearer test-backup']);
+  assert.deepEqual(routes, ['test-paid', 'test-spare', 'Bearer test-backup', 'test-spare', 'Bearer test-backup']);
 });
 
 test('out-of-scope replies discard model prose and contain no chart claims', () => {

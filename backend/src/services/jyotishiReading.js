@@ -137,6 +137,14 @@ function shape(out, facts, question, hi) {
 
 async function read(input, previous, now, chartCodes) {
   const question = input.question.trim();
+  // Definitions are independent of birth details and upstream availability.
+  const definition = /^(?:(?:shani (?:ki )?)?(?:dhaya|dhaiy+a|dhaiya|daiya)|ढैया|ढैय्या|ढय्या)\s*(?:or|aur|and|और|व)\s*(?:saa?dhe\s*saati|saa?dhe\s*sati|साढ़े\s*साती)\s*(?:me|mein|में)\s*(?:kya|क्या)\s*(?:far[aqk]+|farak|antar|अंतर|फर्क|फ़र्क)\s*(?:hai|है)?[?।!\s]*$/iu;
+  if (definition.test(question)) {
+    const hi = (input.appLanguage ?? input.lang) === 'hi';
+    const answer = hi ? 'ढैय्या करीब ढाई साल का दौर है। जब शनि आपकी जन्म चंद्र राशि से चौथी या आठवीं राशि में होते हैं, तो उसे ढैय्या कहते हैं।\n\nसाढ़े साती करीब साढ़े सात साल चलती है। इसमें शनि आपकी जन्म चंद्र राशि से एक राशि पहले, फिर उसी राशि में और उसके बाद अगली राशि में रहते हैं।'
+      : 'Dhaiya lasts roughly two and a half years, when Saturn is in the fourth or eighth sign counted from your birth Moon sign.\n\nSade Sati lasts roughly seven and a half years. Saturn moves through the sign before your birth Moon sign, the Moon sign itself and then the following sign.';
+    return { question, answer, sections: [], remedies: [], vedastroBasis: [], sourceNote: '', followUpQuestions: [] };
+  }
   const related = [...previous.map(t => t.question), question].join(' ');
   const evidence = await readingFacts(input, now, related, chartCodes);
   const hindiScript = (input.appLanguage ?? input.lang) === 'hi';
@@ -202,7 +210,6 @@ async function read(input, previous, now, chartCodes) {
     if (texts.some(t => wrongScript.test(t) || jargon.test(t) || (!signAsked && /राशि/.test(t)))) throw new Error('Invalid reading language');
     const words = result.answer.trim().split(/\s+/).length;
     if (words > (out.topic === 'banter' ? 40 : 80) || (out.topic === 'banter' && /[0-9०-९]{4}/u.test(result.answer))) throw new Error('Invalid reply length');
-    if (out.topic === 'reading' && !result.followUpQuestions.length) throw new Error('Supply fresh complete 6–12 word follow-up questions');
     return result;
   }, previous, Object.keys(evidence.facts));
 }

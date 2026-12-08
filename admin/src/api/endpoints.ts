@@ -630,6 +630,8 @@ export interface PaymentTransactionListResponse {
 }
 
 export interface ObservabilityOverview {
+  paidChatCredit?: { estimatedInr: number; model: string } | null
+  externalUsage?: { service: string; attempts: number; failed: number; lastFailure: { status: number | null; at: string } | null }[]
   requestsLastHour: number
   errorsLastHour: number
   slowLastHour: number

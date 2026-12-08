@@ -54,6 +54,21 @@ export default function DashboardPage() {
         action={<ExportPdfButton label="Export summary PDF" generate={exportSummary} />}
       />
 
+      <section className="rounded-lg border border-border bg-card p-4">
+        <h2 className="font-semibold">External API activity</h2>
+        <p className="text-xs text-muted-foreground">Instrumented provider attempts since this API process started</p>
+        {obs.data?.externalUsage?.map(row => <div key={row.service} className="flex flex-wrap justify-between gap-2 border-b border-border py-2 text-sm">
+          <strong>{row.service}</strong><span>{row.attempts} attempts · {row.failed} failed{row.lastFailure?.status ? ` · Last failure ${row.lastFailure.status}` : ''}</span>
+        </div>)}
+        {!obs.data?.externalUsage?.length && <p className="my-2 text-sm">{obs.isError ? 'Usage unavailable' : 'No activity reported yet'}</p>}
+        {obs.data?.paidChatCredit ? <p role={obs.data.paidChatCredit.estimatedInr < 500 ? 'alert' : undefined}
+          className={obs.data.paidChatCredit.estimatedInr < 500 ? 'my-2 font-semibold text-destructive' : 'my-2 text-sm'}>
+          {obs.data.paidChatCredit.estimatedInr < 500 && 'Low estimated credit · '}
+          {inr(obs.data.paidChatCredit.estimatedInr)} estimated remaining · paid chat usage only ({obs.data.paidChatCredit.model})
+        </p> : <p className="my-2 text-sm">Gemini credit estimate unavailable</p>}
+        <a className="text-sm underline" href="https://aistudio.google.com/billing" target="_blank" rel="noreferrer">View Gemini prepaid balance in AI Studio</a>
+      </section>
+
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total users" value={stats.data.totalUsers} icon={Users} tone="size-5 text-primary" />
         <StatCard label="New users 7d" value={stats.data.newUsersLast7Days} icon={UserPlus} tone="size-5 text-accent" />

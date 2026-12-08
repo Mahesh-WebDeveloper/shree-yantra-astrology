@@ -67,6 +67,8 @@ const overview = asyncHandler(async (req, res) => {
   const errorRate = requests1h ? Math.round((errors1h / requests1h) * 1000) / 10 : 0;
 
   res.json({
+    paidChatCredit: await require('../services/chatCredit').snapshot().catch(() => null),
+    externalUsage: require('../services/observability.service').externalUsage(),
     requestsLastHour: requests1h,
     errorsLastHour: errors1h,
     slowLastHour: slow1h,

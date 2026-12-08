@@ -151,7 +151,19 @@ async function recordError(err, ctx = {}) {
   ).catch(() => {});
 }
 
+const externalAttempts = new Map();
+function externalUsage() {
+  return Array.from(externalAttempts, ([service, counts]) => ({ service, ...counts }));
+}
+
 function recordExternalCall({ service, operation, durationMs, ok, requestId, traceId, statusCode, errorCode }) {
+  const counts = externalAttempts.get(service) || { attempts: 0, failed: 0, lastFailure: null };
+  counts.attempts++;
+  if (!ok) {
+    counts.failed++;
+    counts.lastFailure = { status: statusCode || null, at: new Date().toISOString() };
+  }
+  externalAttempts.set(service, counts);
   const event = ok ? 'external_api.success' : 'external_api.failed';
   const level = ok ? 'info' : 'warn';
   logger[level](event, `${service}.${operation}`, {
@@ -168,6 +180,7 @@ module.exports = {
   recordApiRequest,
   recordError,
   recordExternalCall,
+  externalUsage,
   fingerprintError,
   SLOW_MS,
 };

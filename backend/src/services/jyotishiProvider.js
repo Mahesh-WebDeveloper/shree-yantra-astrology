@@ -3,6 +3,30 @@ const { getContext } = require('../lib/observability/context');
 const { recordExternalCall } = require('./observability.service');
 
 const cooldown = new Map();
+let inFlight = 0;
+const maxInFlight = Math.max(1, Math.floor(Number(process.env.CHAT_MAX_PROVIDER_REQUESTS) || 64));
+const waiters = new Set();
+function reserve() {
+  if (inFlight < maxInFlight) {
+    inFlight++;
+    return Promise.resolve();
+  }
+  const busy = () => Object.assign(new Error('Chat capacity temporarily reached'), { status: 503 });
+  if (waiters.size >= maxInFlight * 2) return Promise.reject(busy());
+  return new Promise((resolve, reject) => {
+    const wake = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { waiters.delete(wake); reject(busy()); }, 1500);
+    waiters.add(wake);
+  });
+}
+function release() {
+  const next = waiters.values().next().value;
+  if (next) {
+    waiters.delete(next);
+    next();
+  } else inFlight--;
+}
+
 
 function routes() {
   const model = process.env.CHAT_GEMINI_MODEL || env.ai.geminiModel;
@@ -10,9 +34,9 @@ function routes() {
     (process.env.PALM_GEMINI_PAID_PROJECT === 'true' ? process.env.PALM_GEMINI_API_KEY : '');
   const keys = [...new Set([paid, ...env.ai.geminiKeys].map(k => k?.trim()).filter(Boolean))];
   return [
-    ...keys.map(key => ({ provider: 'gemini', key, model })),
-    { provider: 'groq', key: env.ai.groqKey, model: env.ai.groqModel, url: 'https://api.groq.com/openai/v1/chat/completions' },
-    ...env.ai.openrouterKeys.map(key => ({ provider: 'openrouter', key, model: env.ai.openrouterModel, url: 'https://openrouter.ai/api/v1/chat/completions' })),
+    ...keys.map(key => ({ provider: 'gemini', key, model, paid: key === paid })),
+    { provider: 'groq', key: env.ai.groqKey, model: process.env.CHAT_GROQ_MODEL || (env.ai.groqModel === 'llama-3.3-70b-versatile' ? 'openai/gpt-oss-120b' : env.ai.groqModel), url: 'https://api.groq.com/openai/v1/chat/completions' },
+    ...env.ai.openrouterKeys.map(key => ({ provider: 'openrouter', key, model: process.env.CHAT_OPENROUTER_MODEL || (env.ai.openrouterModel === 'meta-llama/llama-3.3-70b-instruct:free' ? 'openrouter/free' : env.ai.openrouterModel), url: 'https://openrouter.ai/api/v1/chat/completions' })),
   ].filter(r => r.key);
 }
 
@@ -46,6 +70,9 @@ async function request(route, system, prompt, timeout, history, factKeys) {
     throw Object.assign(new Error('Provider unavailable'), { status: response.status });
   }
   const data = await response.json();
+  if (route.paid && data.usageMetadata) {
+    require('./chatCredit').recordUsage(model, data.usageMetadata);
+  }
   const candidate = data.candidates?.[0];
   const content = gemini ? candidate?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('')
     : data.choices?.[0]?.message?.content;
@@ -58,12 +85,14 @@ async function generateChatReply(system, prompt, validate, history = [], factKey
   const available = routes().filter(r => (cooldown.get(r.key + r.model) || 0) <= Date.now());
   for (let i = 0; i < available.length; i++) {
     const r = available[i];
+    if ((cooldown.get(r.key + r.model) || 0) > Date.now()) continue;
     const start = Date.now();
     const remaining = deadline - start;
     if (remaining < 1200) break;
     // Leave time for the next route even if several Gemini projects time out.
     const timeout = Math.min(11000, Math.floor(remaining / Math.min(3, available.length - i)));
     let status = 502;
+    await reserve();
     try {
       const candidate = await request(r, system, prompt, timeout, history, factKeys);
       let reply;
@@ -80,8 +109,10 @@ async function generateChatReply(system, prompt, validate, history = [], factKey
       return reply;
     } catch (err) {
       status = err.status || (err.name === 'TimeoutError' ? 504 : 502);
-      cooldown.set(r.key + r.model, Date.now() + ([401, 402, 403, 404].includes(status) ? 600000 : status === 429 ? 60000 : 10000));
+      // A candidate rejected for one conversation does not make the key unavailable to others.
+      if (err.status || err.name === 'TimeoutError' || err instanceof TypeError) cooldown.set(r.key + r.model, Date.now() + ([401, 402, 403, 404].includes(status) ? 600000 : status === 429 ? 60000 : 10000));
     } finally {
+      release();
       const ctx = getContext();
       recordExternalCall({ service: r.provider, operation: 'astrologer-chat', durationMs: Date.now() - start,
         ok: status === 200, statusCode: status, requestId: ctx.requestId, traceId: ctx.traceId });
