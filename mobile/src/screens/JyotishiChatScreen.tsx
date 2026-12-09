@@ -1,8 +1,9 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, ScrollView, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Image, Modal, Share, ScrollView, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View,
   useWindowDimensions, type ListRenderItem, type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -246,7 +247,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
     if (initial) void sendQuestion(initial);
   }, [route?.params?.question, sendQuestion]);
 
-  const loadOlder = async () => {
+  const loadOlder = useCallback(async () => {
     if (!cursor || pageBusy.current) return;
     const revision = historyRevision.current;
     pageBusy.current = true;
@@ -263,7 +264,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
         setLoadingOlder(false);
       }
     }
-  };
+  }, [conversationId, cursor]);
   const canSend = !!question.trim() && !sending && !opening;
   const addBirthDetails = useCallback(() => navigation.navigate('EditProfile'), [navigation]);
   const focus = useSharedValue(0);
@@ -271,7 +272,7 @@ export function AiAstrologerScreen({ navigation, route }: any) {
 
   const glassSurface = theme.isDark ? 'rgba(36,28,23,0.82)' : 'rgba(255,252,246,0.87)';
   const title = hi ? (width < 380 ? 'ज्योतिषी चैट' : 'ज्योतिषी से बातचीत') : 'Astrology Chat';
-  return <Page title={title} onBack={() => navigation.goBack()} scroll={false}
+  return <Page surfaceColor={theme.bgDeep} title={title} onBack={() => navigation.goBack()} scroll={false}
     headerActions={<View style={styles.headerActions}>
       <PressableScale accessibilityRole="button" accessibilityLabel={hi ? 'पुरानी बातचीत देखें' : 'Open chat history'}
         onPress={() => { Keyboard.dismiss(); setHistoryOpen(true); }} ripple={null}
@@ -331,6 +332,7 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, op
   const { theme } = useTheme();
   const { lang } = useLang();
   const hi = lang === 'hi';
+  const [reading, setReading] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const away = useRef(false);
@@ -347,7 +349,7 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, op
 
   const renderTurn = useCallback<ListRenderItem<ChatTurn>>(({ item }) => (
     <ChatMessage turn={item} expanded={item.id === expandedId}
-      sending={sending} onSend={onSend} onToggle={toggleDetails} />
+      sending={sending} onSend={onSend} onRead={setReading} onToggle={toggleDetails} />
   ), [expandedId, onSend, sending, toggleDetails]);
 
   const birthNotice = needsBirth ? (
@@ -364,26 +366,12 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, op
 
   if (opening) return <View style={styles.opening}><ActivityIndicator color={theme.goldText} /></View>;
 
-  if (!turns.length) return <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.messages, styles.empty]}>
-    <View style={styles.assistantRow}>
-      <View style={[styles.smallAvatar, { borderColor: theme.gold2, backgroundColor: theme.cardBg2 }]}>
-        <StarIcon color={theme.gold1} size={15} />
-      </View>
-      <View style={[styles.assistantBubble, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
-        <Text style={[styles.assistantText, { color: theme.text }]}>
-          {hi ? 'नमस्ते! अपनी कुंडली, आज के दिन या शुभ समय से जुड़ा सवाल यहाँ लिखें।' : 'Namaste! Ask me about your birth chart, today, or a good time for something important.'}
-        </Text>
-      </View>
+  if (!turns.length) return <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.welcome}>
+    <View style={styles.intro}>
+      <Image source={require('../../assets/images/shree-yantra-logo.png')} resizeMode="contain" style={styles.emblem} />
+      <Text accessibilityRole="header" style={[styles.welcomeTitle, { color: theme.text }]}>{hi ? 'आज क्या जानना चाहेंगे?' : 'What’s on your mind?'}</Text>
     </View>
-    {!needsBirth && <View style={styles.followUps}>
-      {(hi ? ['सरकारी नौकरी और करियर', 'शादी और जीवनसाथी', 'पैसा और व्यापार', 'मेरा आने वाला समय कैसा रहेगा?']
-        : ['Government job and career', 'Marriage and life partner', 'Money and business', 'What does the coming year hold for me?']).map(topic =>
-        <Pressable key={topic} accessibilityRole="button" disabled={sending} onPress={() => void onSend(topic)}
-          style={[styles.followUp, { borderColor: theme.gold3, backgroundColor: theme.cardBg2 }]}>
-          <Text style={[styles.followText, { color: theme.goldText }]}>{topic}</Text>
-        </Pressable>)}
-    </View>}
-    {birthNotice}
+    {needsBirth ? birthNotice : <StarterTopics hi={hi} onSend={onSend} />}
   </ScrollView>;
 
   return <View style={styles.fill}>
@@ -391,7 +379,7 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, op
       inverted maintainVisibleContentPosition={keepVisible}
       initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5}
       removeClippedSubviews={false} keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="none" showsVerticalScrollIndicator
+      keyboardDismissMode="on-drag" showsVerticalScrollIndicator
       contentContainerStyle={styles.messages} ItemSeparatorComponent={MessageSeparator}
       onEndReached={loadOlder} onEndReachedThreshold={0.35}
       ListFooterComponent={<>{birthNotice}{loadOlder && <Pressable accessibilityRole="button" onPress={loadOlder} disabled={loadingOlder} style={styles.followUp}>
@@ -399,6 +387,7 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, op
         <Text style={{ color: theme.goldText }}>{loadingOlder ? (hi ? 'पुराने संदेश लोड हो रहे हैं…' : 'Loading earlier messages…') : (hi ? 'पुराने संदेश देखें' : 'See earlier messages')}</Text>
       </Pressable>}</>} ListFooterComponentStyle={styles.footer}
       onScroll={handleScroll} scrollEventThrottle={80} />
+    {!!reading && <ReplyReader answer={reading} close={() => setReading('')} hi={hi} />}
     {awayFromLatest && <Animated.View entering={REPLY_APPEAR} style={styles.jumpWrap} pointerEvents="box-none">
       <Pressable accessibilityRole="button" onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
         style={[styles.jump, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg2 }]}>
@@ -410,6 +399,43 @@ const ChatThread = memo(function ChatThread({ turns, loadOlder, loadingOlder, op
     </Animated.View>}
   </View>;
 });
+
+const topics = [
+  { icon: 'briefcase', hi: 'करियर', en: 'Career', questionHi: 'करियर में मेरा अगला कदम क्या हो?', questionEn: 'What should my next career move be?' },
+  { icon: 'heart', hi: 'रिश्ते', en: 'Relationships', questionHi: 'मेरे लिए कैसा जीवनसाथी अनुकूल रहेगा?', questionEn: 'What kind of partner would suit me?' },
+  { icon: 'trending-up', hi: 'व्यापार', en: 'Business', questionHi: 'मेरे लिए कौन सा व्यापार अच्छा रहेगा?', questionEn: 'What kind of business suits me?' },
+  { icon: 'calendar', hi: 'आने वाला समय', en: 'Looking ahead', questionHi: 'आने वाले महीनों में मुझे किन अवसरों पर ध्यान देना चाहिए?', questionEn: 'Which opportunities should I look for in the months ahead?' },
+] as const;
+
+function StarterTopics({ hi, onSend }: { hi: boolean; onSend: SendQuestion }) {
+  const { theme } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  return <View style={styles.topicGrid}>{topics.map(topic => {
+    const question = hi ? topic.questionHi : topic.questionEn;
+    return <View key={topic.icon} style={{ width: width < 320 || fontScale > 1.4 ? '100%' : '48%' }}><PressableScale accessibilityRole="button" accessibilityLabel={question}
+      onPress={() => void onSend(question)} style={[styles.topicCard, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
+      <View style={styles.topicTop}><Feather name={topic.icon} size={20} color={theme.goldText} /><Feather name="arrow-up-right" size={14} color={theme.textMuted} /></View>
+      <Text style={[styles.topicLabel, { color: theme.text }]}>{hi ? topic.hi : topic.en}</Text>
+    </PressableScale></View>;
+  })}</View>;
+}
+
+function ReplyReader({ answer, close, hi }: { answer: string; close: () => void; hi: boolean }) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [large, setLarge] = useState(false);
+  return <Modal visible animationType="slide" onRequestClose={close} statusBarTranslucent>
+    <View style={[styles.reader, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 8, backgroundColor: theme.bgDeep }]}>
+      <View style={[styles.readerBar, { borderBottomColor: theme.cardBorder }]}>
+        <PressableScale accessibilityRole="button" accessibilityLabel={hi ? 'वापस जाएँ' : 'Go back'} onPress={close} style={styles.tool}><Feather name="arrow-left" size={22} color={theme.text} /></PressableScale>
+        <Text style={[styles.readerTitle, { color: theme.text }]}>{hi ? 'आपका उत्तर' : 'Your reading'}</Text>
+        <PressableScale accessibilityRole="switch" accessibilityState={{ checked: large }} accessibilityLabel={hi ? 'बड़े अक्षर' : 'Large text'} onPress={() => setLarge(value => !value)} style={styles.tool}><Feather name="type" size={20} color={large ? theme.goldText : theme.textMuted} /></PressableScale>
+        <PressableScale accessibilityRole="button" accessibilityLabel={hi ? 'उत्तर साझा करें' : 'Share reply'} onPress={() => { void Share.share({ message: answer }).catch(() => {}); }} style={styles.tool}><Feather name="share-2" size={19} color={theme.goldText} /></PressableScale>
+      </View>
+      <ScrollView contentContainerStyle={styles.readingPage}><Text selectable style={{ color: theme.text, fontSize: large ? 23 : 18, lineHeight: large ? 37 : 30 }}>{answer}</Text></ScrollView>
+    </View>
+  </Modal>;
+}
 
 function TypingIndicator({ color, label }: { color: string; label: string }) {
   const animate = !useReducedMotion();
@@ -437,11 +463,12 @@ function MessageSeparator() {
   return <View style={styles.messageSeparator} />;
 }
 
-const ChatMessage = memo(function ChatMessage({ turn, expanded, sending, onSend, onToggle }: {
+const ChatMessage = memo(function ChatMessage({ turn, expanded, sending, onSend, onToggle, onRead }: {
   turn: ChatTurn;
   expanded: boolean;
   sending: boolean;
   onSend: SendQuestion;
+  onRead: (answer: string) => void;
   onToggle: (id: string) => void;
 }) {
   const { theme } = useTheme();
@@ -473,6 +500,9 @@ const ChatMessage = memo(function ChatMessage({ turn, expanded, sending, onSend,
           <Text style={[styles.assistantText, { color: theme.text }]}>{answerText}</Text>
           <View style={styles.answerActions}>
             <SpeakButton text={speechText} />
+            <PressableScale accessibilityRole="button" onPress={() => { Keyboard.dismiss(); onRead(answerText); }} style={styles.readAction}>
+              <Feather name="book-open" size={16} color={theme.goldText} /><Text style={[styles.actionText, { color: theme.goldText }]}>{hi ? 'खोलकर पढ़ें' : 'Read in full'}</Text>
+            </PressableScale>
             {!!((turn.response.sections || []).length || (turn.response.remedies || []).length) &&
               <Pressable accessibilityRole="button" onPress={() => onToggle(turn.id)} style={styles.detailAction}>
                 <Text style={[styles.actionText, { color: theme.goldText }]}>{expanded ? (hi ? 'विवरण बंद करें' : 'Hide details') : (hi ? 'और विवरण देखें' : 'View reading details')}</Text>
@@ -498,11 +528,24 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
   opening: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  headerButton: { minWidth: 40, height: 40, paddingHorizontal: 9, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  headerButton: { minWidth: 48, height: 48, paddingHorizontal: 9, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   messages: { paddingHorizontal: 14, paddingVertical: 16 },
   messageSeparator: { height: 14 },
   footer: { marginTop: 12 },
-  empty: { gap: 12 },
+  welcome: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 18, gap: 18 },
+  intro: { alignItems: 'center', gap: 9 },
+  emblem: { width: 62, height: 62 },
+  welcomeTitle: { fontSize: 23, lineHeight: 34, textAlign: 'center', fontFamily: fonts.interSemi },
+  topicGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9, width: '100%', maxWidth: 540, alignSelf: 'center' },
+  topicCard: { borderWidth: 1, borderRadius: 17, paddingVertical: 12, paddingHorizontal: 15, gap: 7 },
+  topicTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  topicLabel: { fontSize: 15, lineHeight: 23, fontFamily: fonts.interSemi },
+  reader: { flex: 1 },
+  readerBar: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
+  readerTitle: { flex: 1, fontSize: 18, fontFamily: fonts.interSemi },
+  tool: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
+  readingPage: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 24 },
+  readAction: { minHeight: 48, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 5 },
   jumpWrap: { position: 'absolute', bottom: 8, left: 0, right: 0, alignItems: 'center' },
   jump: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: 14, borderWidth: 1, borderRadius: 22 },
   turn: { gap: 12 },
@@ -510,12 +553,12 @@ const styles = StyleSheet.create({
   userBubble: { maxWidth: '100%', borderRadius: 19, borderBottomRightRadius: 5, paddingHorizontal: 15, paddingVertical: 11 },
   userText: { fontFamily: fonts.interSemi, fontSize: 14, lineHeight: 21 },
   timeText: { fontFamily: fonts.inter, fontSize: 10, opacity: 0.65, alignSelf: 'flex-end', marginTop: 5 },
-  assistantRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingRight: 28 },
+  assistantRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingRight: 2 },
   smallAvatar: { width: 29, height: 29, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   assistantBubble: { flexShrink: 1, borderRadius: 19, borderBottomLeftRadius: 5, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 11, overflow: 'hidden' },
   assistantText: { fontFamily: fonts.inter, fontSize: 15, lineHeight: 24 },
   followUps: { gap: 7, marginTop: 10 },
-  followUp: { minHeight: 44, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  followUp: { minHeight: 48, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   followText: { flex: 1, fontFamily: fonts.interSemi, fontSize: 13, lineHeight: 20 },
   typingRow: { minHeight: 16, flexDirection: 'row', alignItems: 'center', gap: 6 },
   typingDot: { width: 7, height: 7, borderRadius: 4 },
@@ -529,9 +572,9 @@ const styles = StyleSheet.create({
   birthBody: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 18, marginTop: 5 },
   birthButton: { alignSelf: 'flex-start', borderRadius: 11, paddingHorizontal: 16, paddingVertical: 10, marginTop: 12 },
   birthButtonText: { fontFamily: fonts.interBold, fontSize: 12 },
-  composer: { paddingHorizontal: 12, paddingTop: 7, paddingBottom: 7 },
+  composer: { paddingHorizontal: 12, paddingTop: 7, paddingBottom: 17 },
   inputShell: { minHeight: 52, borderRadius: 26, borderWidth: 1, paddingLeft: 16, paddingRight: 5, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end', gap: 8, overflow: 'hidden' },
   focusRing: { ...StyleSheet.absoluteFillObject, borderWidth: 1.5, borderRadius: 26 },
   input: { flex: 1, minHeight: 38, maxHeight: 112, fontFamily: fonts.inter, fontSize: 16, lineHeight: 23, paddingVertical: 8 },
-  sendButton: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { width: 48, height: 48, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
 });
