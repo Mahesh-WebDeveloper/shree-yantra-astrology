@@ -534,7 +534,8 @@ const styles = StyleSheet.create({
   otpDigit: { fontFamily: fonts.interBold, fontSize: 22 },
   otpCaptureInput: {
     position: 'absolute', left: 0, right: 0, top: 8, height: 56,
-    zIndex: 2, color: 'transparent', backgroundColor: 'transparent', fontSize: 22,
+    // Hide the native input even if Android paints its own text color.
+    zIndex: 2, opacity: 0, color: 'transparent', backgroundColor: 'transparent', fontSize: 22,
   },
 
   resend: { alignSelf: 'center', paddingVertical: 6 },

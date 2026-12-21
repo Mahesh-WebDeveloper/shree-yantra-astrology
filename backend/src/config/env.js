@@ -23,10 +23,11 @@ const env = {
   port: process.env.PORT || 4000,
   mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/shree_yantra',
   vedastro: {
-    apiKey: process.env.VEDASTRO_API_KEY || '',
-    tier: (process.env.VEDASTRO_TIER || 'free').toLowerCase(), // 'free' | 'paid' (seed)
+    apiKey: process.env.VEDASTRO_ENABLE_PAID === 'true' ? process.env.VEDASTRO_API_KEY || '' : '',
+    tier: process.env.VEDASTRO_ENABLE_PAID === 'true' ? (process.env.VEDASTRO_TIER || 'free').toLowerCase() : 'free', // 'free' | 'paid' (seed)
     ayanamsa: process.env.VEDASTRO_AYANAMSA || 'LAHIRI',
-    baseUrl: 'https://api.vedastro.org/api',
+    baseUrl: 'https://vedastro.zaishi.net/api',
+    verify: process.env.VEDASTRO_VERIFY === 'true',
   },
   anthropicKey: process.env.ANTHROPIC_API_KEY || '',
   ai: {

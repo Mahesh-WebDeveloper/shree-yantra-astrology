@@ -16,6 +16,10 @@
     },
     "production": {
       "autoIncrement": true,
+      "env": {
+        "TRUECALLER_CLIENT_ID": "bm5gho7tnqdepj6ig0gk8m3nxfi2jrvrpvxgk6gnzdy",
+        "EXPO_PUBLIC_TRUECALLER_ENABLED": "true"
+      },
       "android": {
         "buildType": "app-bundle"
       }

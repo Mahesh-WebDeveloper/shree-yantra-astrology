@@ -8,7 +8,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 exports.getSettings = asyncHandler(async (req, res) => {
   const s = await Settings.getGlobal();
   res.json({
-    vedastroTier: s.vedastroTier,
+    vedastroTier: env.vedastro.apiKey ? s.vedastroTier : 'free',
     hasApiKey: !!env.vedastro.apiKey,
     keyStatus: {
       vedastroKeySet: !!env.vedastro.apiKey,
@@ -58,7 +58,7 @@ exports.updateSettings = asyncHandler(async (req, res) => {
     // paid select karne se pehle key honi chahiye
     if (vedastroTier === 'paid' && !env.vedastro.apiKey) {
       return res.status(400).json({
-        error: 'Paid tier ke liye pehle .env me VEDASTRO_API_KEY daalo aur server restart karo.',
+        error: 'Paid tier ke liye pehle .env me VEDASTRO_ENABLE_PAID=true aur VEDASTRO_API_KEY set karo aur server restart karo.',
       });
     }
     s.vedastroTier = vedastroTier;
@@ -71,7 +71,7 @@ exports.updateSettings = asyncHandler(async (req, res) => {
   }
   await s.save();
   res.json({
-    vedastroTier: s.vedastroTier,
+    vedastroTier: env.vedastro.apiKey ? s.vedastroTier : 'free',
     aiProvider: s.aiProvider,
     message: 'Settings updated successfully.',
   });

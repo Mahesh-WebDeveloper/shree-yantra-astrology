@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { evidence, profileBirth, safeWindow, shape } = require('./personalRashifal');
+require('../config/env').vedastro.verify = true;
 const { getDasha, getKundli } = require('./vedastro.service');
 const Kundli = require('../models/Kundli');
 const Settings = require('../models/Settings');

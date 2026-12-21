@@ -6,21 +6,20 @@
  * computed INSTANTLY and RELIABLY without hammering the rate-limited VedAstro
  * free tier. Outputs sidereal (Lahiri) Sun/Moon longitudes + rise/set times.
  *
- * Accuracy: astronomy-engine Sun/Moon longitude ≈ arc-minute; Lahiri ayanamsa
- * via standard linear precession (error < 0.01° within 1950–2050). Tithi/yoga/
- * karana depend on Sun–Moon angle differences (ayanamsa largely cancels), and
- * nakshatra/sign on absolute sidereal longitude — both well within tolerance.
+ * Apparent ecliptic coordinates and Lahiri must use the same nutation frame.
  */
 
 const Astronomy = require('astronomy-engine');
 
 const norm360 = (x) => ((x % 360) + 360) % 360;
 
-// Lahiri (Chitrapaksha) ayanamsa — linear from J2000 (23.85375°, 50.2719"/yr).
+// Mean Lahiri at J2000 with quadratic precession (centuries TT).
+// Astronomy Engine returns apparent ecliptic longitudes. Include nutation
+// here and in the mean node so it cancels for Rahu/Ketu.
 function lahiriAyanamsa(date) {
-  const J2000 = Date.UTC(2000, 0, 1, 12, 0, 0); // 2000-01-01 12:00 UTC
-  const years = (date.getTime() - J2000) / (365.25 * 86400000);
-  return 23.85375 + years * (50.2719 / 3600);
+  const t = Astronomy.MakeTime(date);
+  const T = t.tt / 36525;
+  return 23.85709233 + T * (1.39688794 + 0.0003071 * T) + Astronomy.e_tilt(t).dpsi / 3600;
 }
 
 // Tropical (of-date) ecliptic longitude in degrees.
@@ -45,8 +44,10 @@ function bodyTropicalLon(name, date) {
   if (name === 'Moon') return Astronomy.EclipticGeoMoon(Astronomy.MakeTime(date)).lon;
   if (name === 'Rahu' || name === 'Ketu') {
     // Mean ascending lunar node (Meeus): standard Vedic Rahu; Ketu = +180°.
-    const T = Astronomy.MakeTime(date).tt / 36525; // Julian centuries (TT) from J2000
-    const om = norm360(125.04452 - 1934.136261 * T + 0.0020708 * T * T + (T * T * T) / 450000);
+    const t = Astronomy.MakeTime(date);
+    const T = t.tt / 36525;
+    const om = norm360(125.04455504 - 1934.136315 * T + 0.0020762 * T * T
+      + T ** 3 / 467410 + Astronomy.e_tilt(t).dpsi / 3600);
     return name === 'Rahu' ? om : norm360(om + 180);
   }
   const body = Astronomy.Body[name];
@@ -60,9 +61,9 @@ function localPlanet(name, date) {
   const trop = bodyTropicalLon(name, date);
   if (trop == null || !Number.isFinite(trop)) return null;
   const lon = norm360(trop - lahiriAyanamsa(date));
-  const nakSpan = 360 / 27;
-  const nakIdx = Math.floor(lon / nakSpan);
-  const pada = Math.floor((lon % nakSpan) / (nakSpan / 4)) + 1;
+  const quarter = Math.floor(lon * 108 / 360);
+  const nakIdx = Math.floor(quarter / 4);
+  const pada = quarter % 4 + 1;
   let isRetrograde = false;
   if (name === 'Rahu' || name === 'Ketu') {
     isRetrograde = true; // nodes are always retrograde
@@ -115,8 +116,7 @@ function riseSetMinutes(bodyName, civilDate, lat, lng, tzMin, direction) {
 function localAscendant(date, lat, lng) {
   const t = Astronomy.MakeTime(date);
   const ramc = norm360(Astronomy.SiderealTime(t) * 15 + Number(lng)); // RA of MC = local apparent sidereal time (deg)
-  const T = t.tt / 36525;
-  const eps = 23.439291 - 0.0130042 * T; // mean obliquity (deg) — sufficient for sign/degree
+  const eps = Astronomy.e_tilt(t).tobl;
   const d2r = Math.PI / 180, r2d = 180 / Math.PI;
   const rr = ramc * d2r, e = eps * d2r, phi = Number(lat) * d2r;
   const tropAsc = norm360(Math.atan2(Math.cos(rr), -(Math.sin(rr) * Math.cos(e) + Math.tan(phi) * Math.sin(e))) * r2d);
@@ -125,7 +125,7 @@ function localAscendant(date, lat, lng) {
 }
 
 // Navamsa (D9) sign from a sidereal longitude (continuous 3°20' scheme).
-function navamsaSign(lon) { return SIGNS[Math.floor(norm360(lon) / (10 / 3)) % 12]; }
+function navamsaSign(lon) { return SIGNS[Math.floor(norm360(lon) * 108 / 360) % 12]; }
 
 // Geocentric declination (degrees) of a body — for Shadbala Ayana Bala.
 function declination(name, date) {

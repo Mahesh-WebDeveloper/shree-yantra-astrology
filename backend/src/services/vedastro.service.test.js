@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Kundli = require('../models/Kundli');
 const Settings = require('../models/Settings');
+require('../config/env').vedastro.verify = true;
 const { getKundli, getGochar, clearVedastroCooldown } = require('./vedastro.service');
 const eph = require('../utils/localEphemeris');
 const logger = require('../lib/observability/logger');
