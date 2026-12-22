@@ -1,3 +1,5 @@
+import { Alert, AppState } from 'react-native';
+import { widget, syncWidget } from '../lib/panchangWidget';
 import { useLaunchFlight } from '../components/LaunchFlight';
 import { BrandLogo } from '../components/BrandLogo';
 import { serviceSurfaces } from '../theme/serviceSurfaces';
@@ -350,6 +352,28 @@ export function WelcomeScreen({ navigation }: any) {
   const [predLoading, setPredLoading] = useState(true);
   const [panch, setPanch] = useState<PanchangResponse | null>(null);
   const [panchLoading, setPanchLoading] = useState(true);
+  const widgetUpdate = useRef<((force:boolean)=>void) | null>(null);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state=>{
+      if (state==='active') widgetUpdate.current?.(false);
+    });
+    return () => listener.remove();
+  }, []);
+  const chooseWidget = () => {
+    const pin = (large:boolean) => {
+      widgetUpdate.current?.(true);
+      if (!widget?.pin(large)) Alert.alert('Shree Yantra',hi?
+        'होम स्क्रीन पर खाली जगह दबाकर रखें। विजेट में Shree Yantra चुनें।':
+        'Long press an empty area of your home screen, open Widgets and select Shree Yantra.');
+    };
+    Alert.alert(hi?'होम स्क्रीन विजेट':'Home screen widgets',hi?
+      'बड़े विजेट में तिथि, नक्षत्र, मंत्र और पर्व भी देखें। समय भारतीय मानक समय में है।':
+      'The large widget also shows tithi, nakshatra, mantra and festivals. Times are in IST.',[
+        {text:hi?'रद्द करें':'Cancel',style:'cancel'},
+        {text:hi?'चौघड़िया':'Choghadiya',onPress:()=>pin(false)},
+        {text:hi?'पंचांग':'Panchang',onPress:()=>pin(true)}
+      ]);
+  };
   const [panchCity, setPanchCity] = useState<string | null>(null);
   useEffect(() => {
     let on = true;
@@ -374,7 +398,13 @@ export function WelcomeScreen({ navigation }: any) {
           ? { lat: loc.lat, lng: loc.lng }
           : { place: loc.place || loc.city };
         const pc = await getPanchang({ ...where, tz: '+05:30' }, { background: true });
-        if (on) setPanch(pc);
+        if (on) {
+          setPanch(pc);
+          widgetUpdate.current = force => {
+            void syncWidget({where,city:loc.city,hi,today:pc},force).catch(()=>{});
+          };
+          widgetUpdate.current(false);
+        }
       })()
         .catch(() => { /* card stays compact */ })
         .finally(() => { if (on) setPanchLoading(false); });
@@ -455,14 +485,14 @@ export function WelcomeScreen({ navigation }: any) {
           pointerEvents="none" importantForAccessibility="no-hide-descendants">
           <GoldGlow size={320} style={{ top: -20 }} dark={theme.isDark} />
           <View style={{ opacity: theme.isDark ? 0.56 : 0.46 }}>
-            <BgZodiac size={262} dark={theme.isDark} />
+            <BgZodiac size={217} dark={theme.isDark} />
           </View>
         </View>
       )}
 
       {/* Logo block */}
       <View style={styles.logoBlock} onLayout={homeLaidOut}>
-        <BrandLogo size={80} />
+        <BrandLogo size={61} />
         <GradientText style={styles.brandTitle} colors={heroColors}>{(brand.appName || 'Shree Yantra').toUpperCase()}</GradientText>
         <View style={styles.brandSubRow}>
           <Ornament dark={theme.isDark} />
@@ -512,6 +542,11 @@ export function WelcomeScreen({ navigation }: any) {
       <View style={styles.dailyCards}>
         <HomePanchangCard panchang={panch} city={panchCity} date={dateShort}
           loading={panchLoading} onOpen={openPanchang} />
+        {!!widget && !!panch && <Pressable onPress={chooseWidget} accessibilityRole="button"
+          style={({pressed})=>({backgroundColor:theme.cardBg,opacity:pressed?0.7:1,borderRadius:16,paddingHorizontal:16,paddingVertical:12,flexDirection:'row',alignItems:'center'})}>
+          <Text style={{color:theme.goldText,fontSize:16,fontWeight:'600',flex:1}}>{hi?'✦  होम स्क्रीन पर विजेट जोड़ें':'✦  Add a home screen widget'}</Text>
+          <Text style={{color:theme.goldText,fontSize:20}}>＋</Text>
+        </Pressable>}
         <HomeRashifalCard prediction={pred} loading={predLoading} date={todayLabel}
           title={home.t('featurePredTitle', t('home.feat.pred.title', 'My Rashifal'))}
           sign={rashiSign} artwork={rashiImg} onOpen={openRashifal} />
@@ -548,21 +583,21 @@ const styles = StyleSheet.create({
 
   logoBlock: { alignItems: 'center', gap: 9, marginTop: 14, paddingVertical: 4 },
   banner: { width: '100%', height: 150, borderRadius: 16, marginTop: 14 },
-  brandTitle: { fontFamily: fonts.cinzelXBold, fontSize: 25, letterSpacing: 3, lineHeight: 31, textAlign: 'center' },
+  brandTitle: { fontFamily: fonts.cinzelXBold, fontSize: 23, letterSpacing: 2, lineHeight: 31, textAlign: 'center' },
   brandSubRow: { flexDirection: 'row', alignItems: 'center', gap: 9, maxWidth: '100%' },
   taglineCopy: { flexShrink: 1 },
   astrology: { fontFamily: fonts.cinzelSemi, fontSize: 11.5, letterSpacing: 3.8, textAlign: 'center' },
 
   welcomeBlock: { marginTop: 20, padding: 16, borderRadius: 18, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, overflow: 'hidden' },
   greetRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  greetText: { flexShrink: 1, fontSize: 12, lineHeight: 17 },
+  greetText: { flexShrink: 1, fontSize: 14, lineHeight: 21 },
   welcomeTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   welcomeTitleCopy: { flexShrink: 1, minWidth: 0 },
   welcomeTitle: { fontSize: 20, lineHeight: 26 },
   welcomeSub: { fontSize: 13, lineHeight: 19, marginTop: 3 },
   zodiacBadge: { alignItems: 'center', gap: 5, maxWidth: '36%' },
   wzIcon: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  wzLabel: { fontSize: 10.5, lineHeight: 15, textAlign: 'center' },
+  wzLabel: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
 
   dailyCards: { marginTop: 14, gap: 10 },
 
@@ -570,7 +605,7 @@ const styles = StyleSheet.create({
   jyotishiCard: { borderWidth: 1, borderRadius: radii.xl, padding: 16, gap: 12, overflow: 'hidden' },
   jyotishiTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   jyotishiText: { flex: 1, minWidth: 0, gap: 4 },
-  jyotishiGuide: { fontSize: 12, lineHeight: 17 },
+  jyotishiGuide: { fontSize: 14, lineHeight: 21 },
   jyotishiTitle: { fontSize: 23, lineHeight: 29 },
   jyotishiArt: { width: '41%', maxWidth: 154, aspectRatio: 1.32, alignItems: 'center', justifyContent: 'center' },
   jyotishiHalo: { position: 'absolute', height: '100%', aspectRatio: 1, borderRadius: radii.pill, borderWidth: 1 },
@@ -596,7 +631,7 @@ const styles = StyleSheet.create({
   serviceCopy: { gap: 2, minWidth: 0 },
   serviceCopyWide: { flex: 1 },
   serviceTitle: { fontSize: 15, lineHeight: 20 },
-  serviceDescription: { fontSize: 12, lineHeight: 17 },
+  serviceDescription: { fontSize: 14, lineHeight: 21 },
   serviceArrow: { justifyContent: 'center', alignItems: 'center' },
   serviceArrowTop: { position: 'absolute', top: 19, right: 14 },
 

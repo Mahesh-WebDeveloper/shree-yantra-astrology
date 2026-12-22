@@ -18,6 +18,7 @@ import { hTap } from '../lib/haptics';
 import { track } from '../lib/analytics';
 import { TABS, PlanetRow, ChartPlanet } from '../data/kundli';
 import { getKundli, getDasha, getAiInsights, getVargaCharts, ApiPlanet, KundliInsight, VargaChart } from '../lib/api';
+import { BirthTimeCheck } from '../components/BirthTimeCheck';
 import { birthFromProfile, type BirthDetails } from '../lib/birth';
 import { useScreen } from '../context/AppConfigProvider';
 import { useT, useLang } from '../i18n/LanguageProvider';
@@ -1315,6 +1316,7 @@ export function KundliScreen({ navigation }: any) {
         </View>
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={theme.gold2} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18l6-6-6-6" /></Svg>
       </Pressable>
+      {birth && <BirthTimeCheck birth={birth} key={JSON.stringify(birth)} />}
       <Pressable accessibilityRole="button" android_ripple={goldRipple}
         onPress={() => { hTap(); navigation.navigate('BrihatKundli'); }}
         style={[styles.milanEntry, { marginTop: 10, borderColor: palette.line, backgroundColor: palette.card[0] }]}

@@ -8,6 +8,7 @@
  * Register/Login success par saveAuth(token,user) — ye sy.profile bhi seed
  * karta hai taaki kundli/panchang/choghadiya screens birth details utha sakein.
  */
+import { clearWidget } from './panchangWidget';
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -46,6 +47,7 @@ export async function clearAuth() {
   // logout par is user ka local chat cache bhi hata do — agle user ko kabhi
   // pichle user ki chat na dikhe (DB me uski history surakshit rehti hai).
   setAuthToken(null);
+  clearWidget();
   const prev = await getStoredUser().catch(() => null);
   await secureDelete(TOKEN_KEY);
   await secureDelete(LEGACY_PREMIUM_KEY);

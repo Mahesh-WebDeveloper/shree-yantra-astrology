@@ -120,7 +120,7 @@ test('a signed-in chat uses the saved birth profile even when the phone sends st
   t.mock.method(ChatMessage, 'find', () => query);
   t.mock.method(ChatMessage, 'create', async () => ({}));
   await controller.askAstrologer({ user: { _id: 'test-owner', profile }, body: {
-    dob: '01-01-2000', tob: '00:00', place: 'Other', lat: 1, question: 'And when?', previous: [],
+    dob: '01-01-2000', tob: '00:00', place: 'Other', lat: 1, question: 'And when?', previous: [], memory: {work:'Teacher', owner:'ignored'},
   } }, { json() {} }, err => { throw err; });
   const [input, owner] = ask.mock.calls[0].arguments;
   assert.equal(owner, 'test-owner');
@@ -129,6 +129,7 @@ test('a signed-in chat uses the saved birth profile even when the phone sends st
   assert.equal(input.place, profile.place);
   assert.equal(input.lat, undefined);
   assert.deepEqual(input.previous, previous);
+  assert.deepEqual(input.memory,{work:'Teacher'});
 });
 
 

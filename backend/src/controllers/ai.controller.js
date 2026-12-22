@@ -75,7 +75,8 @@ exports.askAstrologer = asyncHandler(async (req, res) => {
       .sort({ _id: -1 }).limit(8).select('question response.answer response.followUpQuestions').lean();
     if (recent.length) previous = recent.reverse().map(turn => ({ question: turn.question, answer: turn.response.answer, ...(turn.response.followUpQuestions && { followUps: turn.response.followUpQuestions }) }));
   }
-  const response = await ai.askAstrologer({ dob, tob, tz, place, lat, lng, question,
+  const context = req.user ? require('../services/jyotishiContext').cleanContext(req.body) : {};
+  const response = await ai.askAstrologer({ dob, tob, tz, place, lat, lng, question, ...context,
     gender: birth.gender, name: req.user?.name || req.body.name, lang: (req.body.appLanguage ?? req.body.lang) === 'hi' ? 'hi' : 'en', previous }, req.user?._id);
 
   if (req.user) {

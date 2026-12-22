@@ -1,9 +1,9 @@
 ﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Modal, AppState, Linking, Pressable, ScrollView, SectionList, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Animated, { FadeIn, FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { Page } from '../components/Page';
@@ -41,7 +41,6 @@ const ACTIVE = ['#fce6af', '#edc179'] as const;
 const ACTIVE_INK = '#38250f';
 const ENTER = FadeInDown.duration(360).reduceMotion(ReduceMotion.System);
 const CONTENT_IN = FadeIn.duration(185).reduceMotion(ReduceMotion.System);
-const REFLOW = LinearTransition.duration(195).reduceMotion(ReduceMotion.System);
 const REMINDER_HOUR = 6;
 
 const COPY = {
@@ -198,8 +197,7 @@ function NotificationRow({ note, group, time, busy, palette, words, hi, onOpen, 
   const tint = group === 'account' ? palette.plumTint : group === 'offers' ? palette.goldTint : palette.quietTint;
   const accent = group === 'account' ? palette.plum : palette.gold;
   return (
-    <Animated.View layout={REFLOW}>
-      <ReanimatedSwipeable enabled={!busy} friction={1.8} rightThreshold={60} overshootRight={false}
+    <ReanimatedSwipeable containerStyle={styles.rowSpacing} enabled={!busy} dragOffsetFromLeftEdge={28} dragOffsetFromRightEdge={24} friction={1.8} rightThreshold={60} overshootRight={false}
         onSwipeableOpen={() => { if (!busy) onDelete(); }}
         renderRightActions={() => (
           <Pressable accessibilityRole="button" accessibilityLabel={words.delete} onPress={onDelete}
@@ -212,7 +210,6 @@ function NotificationRow({ note, group, time, busy, palette, words, hi, onOpen, 
           borderColor: unread ? palette.unreadLine : palette.line,
           backgroundColor: unread ? palette.unread : palette.card,
         }]}>
-          {unread && <View style={[styles.unreadRail, { backgroundColor: palette.gold }]} />}
           <Pressable accessibilityRole="button"
             accessibilityLabel={[note.title, unread && (hi ? 'नई' : 'New'), time].filter(Boolean).join('. ')}
             accessibilityHint={note.body ? words.more : undefined}
@@ -233,8 +230,7 @@ function NotificationRow({ note, group, time, busy, palette, words, hi, onOpen, 
             </View>
           </Pressable>
         </View>
-      </ReanimatedSwipeable>
-    </Animated.View>
+    </ReanimatedSwipeable>
   );
 }
 
@@ -246,6 +242,7 @@ export function NotificationsScreen({ navigation }: any) {
   const words = COPY[language];
   const palette = PALETTES[theme.name];
   const { width, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const compact = width < 355 || fontScale > 1.25;
   const [filter, setFilter] = useState<Filter>('all');
   const [notes, setNotes] = useState<AppNotification[] | null>(null);
@@ -302,7 +299,7 @@ export function NotificationsScreen({ navigation }: any) {
       const { day, time } = dateLabel(note.sentAt || note.createdAt, now, language);
       groups[day].push({ note, group, time });
     }
-    return DAYS.map((day) => ({ day, items: groups[day] })).filter((section) => section.items.length > 0);
+    return DAYS.map((day) => ({ key: day, day, data: groups[day] })).filter((section) => section.data.length > 0);
   }, [notes, localNotes, filter, language]);
 
 
@@ -395,7 +392,7 @@ export function NotificationsScreen({ navigation }: any) {
   const detailRoute = detail ? routeFor(detail.note.type) : undefined;
 
   return (
-    <Page title={words.title} onBack={() => navigation.goBack()} contentStyle={styles.page}
+    <Page scroll={false} title={words.title} onBack={() => navigation.goBack()} contentStyle={styles.page}
       surfaceColor={surface}
       right={notes?.length || localNotes.length ? <Text style={{color:palette.gold,fontSize:23}}>⋮</Text> : undefined}
       rightLabel={hi ? 'सूचना विकल्प' : 'Notification options'} onRight={() => setDialog('menu')}>
@@ -442,21 +439,6 @@ export function NotificationsScreen({ navigation }: any) {
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>}
-      <DailyReminderCard palette={palette} dark={theme.isDark} words={words} hi={hi} />
-
-      {quietAlerts && (
-        <Pressable accessibilityRole="button" onPress={() => {
-          Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
-            { key: 'android.provider.extra.APP_PACKAGE', value: 'com.shreeyantra.astrology' },
-          ]).catch(() => Linking.openSettings()).catch(() => {});
-        }} style={[styles.bulkButton, { backgroundColor: palette.goldTint }]}>
-          <Glyph name="all" size={16} color={palette.gold} />
-          <Text style={[styles.actionText, styles.grow, hi && styles.hindi, { color: palette.gold }]}>
-            {hi ? 'आवाज़ और पॉप-अप की सेटिंग खोलें' : 'Open sound and pop-up settings'}
-          </Text>
-          <Chevron dir="right" color={palette.gold} size={14} />
-        </Pressable>
-      )}
       <View accessibilityRole="tablist"
         style={[styles.filters, compact && styles.filtersWrap, { borderColor: palette.line, backgroundColor: palette.controls }]}>
         {FILTERS.map((key) => {
@@ -477,45 +459,75 @@ export function NotificationsScreen({ navigation }: any) {
         })}
       </View>
 
-      {saveError && <Text accessibilityRole="alert" style={[styles.alert, { backgroundColor: palette.dangerPanel, color: palette.danger }]}>{words.saveError}</Text>}
-      {loadError && (
-        <View style={[styles.loadError, { borderColor: palette.line, backgroundColor: palette.card }]}>
-          <Text accessibilityRole="alert" style={[styles.message, styles.grow, { color: palette.text }]}>{words.loadError}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void load()} style={[styles.bulkButton, { backgroundColor: palette.goldTint }]}>
-            <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.retry}</Text>
-          </Pressable>
-        </View>
-      )}
+      <SectionList
+        key={filter}
+        style={styles.list}
+        contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 24 }]}
+        sections={sections}
+        keyExtractor={item => item.note._id}
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <DailyReminderCard palette={palette} dark={theme.isDark} words={words} hi={hi} />
 
-      {sections.length ? (
-        <Animated.View key={filter} entering={CONTENT_IN} style={styles.sections}>
-          {sections.map((section) => (
-            <Animated.View key={section.day} layout={REFLOW} style={styles.group}>
-              <View style={styles.groupLabel}>
-                <Text accessibilityRole="header" style={[styles.day, hi && styles.hindi, { color: palette.muted }]}>{words[section.day]}</Text>
-                <View style={[styles.separator, { backgroundColor: palette.line }]} />
+            {quietAlerts && (
+              <Pressable accessibilityRole="button" onPress={() => {
+                Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+                  { key: 'android.provider.extra.APP_PACKAGE', value: 'com.shreeyantra.astrology' },
+                ]).catch(() => Linking.openSettings()).catch(() => {});
+              }} style={[styles.bulkButton, { backgroundColor: palette.goldTint }]}>
+                <Glyph name="all" size={16} color={palette.gold} />
+                <Text style={[styles.actionText, styles.grow, hi && styles.hindi, { color: palette.gold }]}>
+                  {hi ? 'आवाज़ और पॉप-अप की सेटिंग खोलें' : 'Open sound and pop-up settings'}
+                </Text>
+                <Chevron dir="right" color={palette.gold} size={14} />
+              </Pressable>
+            )}
+            {saveError && <Text accessibilityRole="alert" style={[styles.alert, { backgroundColor: palette.dangerPanel, color: palette.danger }]}>{words.saveError}</Text>}
+            {loadError && (
+              <View style={[styles.loadError, { borderColor: palette.line, backgroundColor: palette.card }]}>
+                <Text accessibilityRole="alert" style={[styles.message, styles.grow, { color: palette.text }]}>{words.loadError}</Text>
+                <Pressable accessibilityRole="button" onPress={() => void load()} style={[styles.bulkButton, { backgroundColor: palette.goldTint }]}>
+                  <Text style={[styles.actionText, hi && styles.hindi, { color: palette.gold }]}>{words.retry}</Text>
+                </Pressable>
               </View>
-              {section.items.map(({ note, group, time }) => (
-                <NotificationRow key={note._id} note={note} group={group} time={time}
-                  busy={busy} palette={palette} words={words} hi={hi}
-                  onOpen={() => open(note, group, time)} onDelete={() => deleteOne(note)} />
-              ))}
-            </Animated.View>
-          ))}
-        </Animated.View>
-      ) : !loadError && (
-        <Animated.View key={notes === null ? 'loading' : filter} entering={CONTENT_IN}
-          style={[styles.empty, { borderColor: palette.line, backgroundColor: palette.card }]}>
-          {notes === null ? <ActivityIndicator color={palette.gold} /> : (
-            <View style={[styles.emptyIcon, { backgroundColor: palette.goldTint }]}>
-              <Glyph name={notes?.length ? filter : 'all'} size={25} color={palette.gold} />
-            </View>
-          )}
-          <Text accessibilityLiveRegion="polite" style={[styles.emptyText, hi && styles.hindi, { color: palette.text }]}>
-            {notes === null ? words.loading : !notes.length || filter === 'all' ? words.empty : words.emptyFilter}
-          </Text>
-        </Animated.View>
-      )}
+            )}
+          </View>
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={styles.groupLabel}>
+            <Text accessibilityRole="header" style={[styles.day, hi && styles.hindiBold, { color: palette.gold }]}>
+              {words[section.day]}
+            </Text>
+            <View style={[styles.separator, { backgroundColor: palette.line }]} />
+            <Text style={[styles.count, { backgroundColor: palette.quietTint, color: palette.muted }]}>
+              {section.data.length}
+            </Text>
+          </View>
+        )}
+        renderItem={({ item: { note, group, time } }) => (
+          <NotificationRow note={note} group={group} time={time}
+            busy={busy} palette={palette} words={words} hi={hi}
+            onOpen={() => open(note, group, time)} onDelete={() => deleteOne(note)} />
+        )}
+        ListEmptyComponent={loadError ? null : (
+          <Animated.View key={notes === null ? 'loading' : filter} entering={CONTENT_IN}
+            style={[styles.empty, { borderColor: palette.line, backgroundColor: palette.card }]}>
+            {notes === null ? <ActivityIndicator color={palette.gold} /> : (
+              <View style={[styles.emptyIcon, { backgroundColor: palette.goldTint }]}>
+                <Glyph name={notes?.length ? filter : 'all'} size={25} color={palette.gold} />
+              </View>
+            )}
+            <Text accessibilityLiveRegion="polite" style={[styles.emptyText, hi && styles.hindi, { color: palette.text }]}>
+              {notes === null ? words.loading : !notes.length || filter === 'all' ? words.empty : words.emptyFilter}
+            </Text>
+          </Animated.View>
+        )}
+      />
     </Page>
   );
 }
@@ -525,7 +537,10 @@ const styles = StyleSheet.create({
   topMenu:{alignItems:'flex-end',justifyContent:'flex-start',paddingTop:55},
   dialog:{borderRadius:17,borderWidth:1,padding:16,gap:8},
   hours:{flexDirection:'row',flexWrap:'wrap',justifyContent:'flex-end',gap:8},
-  page: { flexGrow:1,paddingTop: 14, gap: 12 },
+  page: { paddingTop: 12, paddingBottom: 0 },
+  list: { flex: 1 },
+  listContent: { flexGrow: 1, paddingTop: 12 },
+  listHeader: { gap: 10, marginBottom: 10 },
   grow: { flex: 1, minWidth: 0 },
   hindi: { fontFamily: fonts.devanagari },
   hindiBold: { fontFamily: fonts.devanagariBold },
@@ -542,15 +557,15 @@ const styles = StyleSheet.create({
   filterContent: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, padding: 4 },
   filterText: { fontFamily: fonts.interSemi, fontSize: 11, textAlign: 'center' },
   bulkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, paddingHorizontal: 9, borderRadius: 12, overflow: 'hidden' },
-  sections: { gap: 17 },
-  group: { gap: 8 },
-  groupLabel: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  count: { minWidth: 26, paddingHorizontal: 8, paddingVertical: 3, textAlign: 'center', borderRadius: 11, fontFamily: fonts.interSemi, fontSize: 12 },
+  groupLabel: { marginTop: 4, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
   day: { fontFamily: fonts.interSemi, fontSize: 13 },
   separator: { flex: 1, height: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'flex-start', borderWidth: 1, borderRadius: 17, overflow: 'hidden' },
-  unreadRail: { position: 'absolute', left: 0, top: 15, width: 3, height: 23, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
-  rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 10, paddingVertical: 8, gap: 8 },
-  rowIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  unreadDot: { width: 7, height: 7, borderRadius: 4 },
+  rowSpacing: { marginBottom: 10 },
+  rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, paddingVertical: 12, gap: 11 },
+  rowIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 9, rowGap: 3 },
   rowTitle: { fontFamily: fonts.playfairBold, fontSize: 17, marginTop: 3 },
   message: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 20, marginTop: 2 },

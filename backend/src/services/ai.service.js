@@ -997,8 +997,8 @@ async function askAstrologer(input, owner) {
     .map(turn => ({ question: turn.question.slice(0, 900), answer: turn.answer.slice(0, 1800),
       followUps: Array.isArray(turn.followUps) ? turn.followUps.filter(q => typeof q === 'string').slice(0, 3).map(q => q.slice(0, 160)) : [] })) : [];
   const now = new Date();
-  const key = ['ask', 'v9', owner || 'guest', birthSig(input), Math.floor(+now / 60000), langOf(input),
-    questionKey(JSON.stringify([question, previous]))].join('|');
+  const key = ['ask', 'v10', owner || 'guest', birthSig(input), Math.floor(+now / 60000), langOf(input),
+    questionKey(JSON.stringify([question, previous, input.memory, input.birthAccuracy, input.changed]))].join('|');
   return singleFlight(key, async () => {
     const hit = recentChatReplies.get(key);
     if (hit) return hit;

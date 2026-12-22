@@ -13,7 +13,7 @@ import { birthFromProfile } from '../lib/birth';
 import { getLifeTimeline, LifeTimelineResponse, DashaPeriod } from '../lib/api';
 import { useAutoScroll } from '../lib/useAutoScroll';
 
-const DEFAULT_BIRTH = { dob: '01-01-2000', tob: '06:42', tz: '+05:30', place: 'Jaipur' };
+import { YearExplorer } from '../components/YearExplorer';
 const DIGNITY: Record<string, { en: string; hi: string }> = {
   exalted: { en: 'exalted', hi: 'उच्च' }, own: { en: 'own sign', hi: 'स्वगृही' },
   debilitated: { en: 'debilitated', hi: 'नीच' }, neutral: { en: 'neutral', hi: 'सम' },
@@ -91,6 +91,7 @@ export function LifeTimelineScreen({ navigation }: any) {
   const t = useT();
   const { scrollRef, onResultsLayout, scrollToResults } = useAutoScroll();
   const [data, setData] = useState<LifeTimelineResponse | null>(null);
+  const [missing,setMissing]=useState(false);
   const [err, setErr] = useState(false);
   const [showPast, setShowPast] = useState(false);
 
@@ -98,7 +99,8 @@ export function LifeTimelineScreen({ navigation }: any) {
     let on = true;
     (async () => {
       const b = await birthFromProfile().catch(() => null);
-      try { const r = await getLifeTimeline((b || DEFAULT_BIRTH) as any); if (on) { setData(r); scrollToResults(); } }
+      if (!b) { if(on)setMissing(true); return; }
+      try { const r = await getLifeTimeline(b); if (on) { setData(r); scrollToResults(); } }
       catch (_) { if (on) setErr(true); }
     })();
     return () => { on = false; };
@@ -110,7 +112,8 @@ export function LifeTimelineScreen({ navigation }: any) {
 
   return (
     <Page title={t('timeline.title', 'Life Timeline')} onBack={() => { hTap(); navigation.goBack(); }} scrollRef={scrollRef}>
-      {!data && !err && <View style={styles.center}><ActivityIndicator color={theme.gold1} /><Text style={[styles.load, { color: theme.textMuted }]}>{lang === 'hi' ? 'दशा-काल गणना हो रही है…' : 'Computing your dasha periods…'}</Text></View>}
+      {missing && <Pressable onPress={()=>navigation.navigate('EditProfile')}><Text style={{color:theme.goldText,fontSize:16,padding:16}}>{lang==='hi'?'जन्म विवरण जोड़ें →':'Add birth details →'}</Text></Pressable>}
+      {!data && !missing && !err && <View style={styles.center}><ActivityIndicator color={theme.gold1} /><Text style={[styles.load, { color: theme.textMuted }]}>{lang === 'hi' ? 'दशा-काल गणना हो रही है…' : 'Computing your dasha periods…'}</Text></View>}
       {err && <Text style={[styles.err, { color: theme.textMuted }]}>{lang === 'hi' ? 'लोड नहीं हो पाया — इंटरनेट जाँचें।' : 'Could not load — check internet.'}</Text>}
 
       {data && (
@@ -120,6 +123,7 @@ export function LifeTimelineScreen({ navigation }: any) {
             <Text style={[styles.heroSub, { color: theme.textMuted }]}>{lang === 'hi' ? 'वर्तमान आयु' : 'Current age'} ~{data.currentAge}</Text>
           </View>
 
+          <YearExplorer periods={data.periods} ask={question=>navigation.navigate('AiAstrologer',{question})}/>
           {/* balance at birth — exactly the "X consumed, Y remaining" the user wanted */}
           <View style={[styles.balCard, { borderColor: theme.gold2 + '55', backgroundColor: theme.isDark ? 'rgba(201,150,46,0.07)' : 'rgba(244,195,74,0.1)' }]}>
             <Text style={[styles.balTitle, { color: theme.gold1 }]}>{lang === 'hi' ? 'जन्म के समय दशा-शेष' : 'Dasha Balance at Birth'}</Text>

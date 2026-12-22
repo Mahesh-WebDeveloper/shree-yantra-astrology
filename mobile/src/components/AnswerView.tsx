@@ -43,6 +43,14 @@ export function AnswerView({ response, onAsk, disabled, detailsOnly = false }: {
         <Text style={[styles.answerBody, { color: theme.text }]}>{tx(response.answer)}</Text>
       </>}
 
+      {!!response.vedastroBasis?.length && (
+        <View style={[styles.sectionBox, {borderColor:theme.cardBorder, backgroundColor:theme.bgDeep}]}>
+          <Text style={[styles.sectionTitle,{color:theme.goldText}]}>{lang==='hi'?'गणना का आधार':'Chart references'}</Text>
+          {response.vedastroBasis.map((item,index)=>
+            <Text key={index} selectable style={[styles.sectionText,{color:theme.text}]}>{tx(item)}</Text>)}
+          {!!response.sourceNote && <Text style={[styles.sectionText,{color:theme.textSoft}]}>{response.sourceNote}</Text>}
+        </View>
+      )}
       {sections.map((section, index) => (
         <View key={`${section.title}-${index}`} style={[styles.sectionBox, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.42)' : '#f8fafc' }]}>
           <Text style={[styles.sectionTitle, { color: theme.goldText }]}>{tx(section.title)}</Text>
@@ -93,7 +101,7 @@ const styles = StyleSheet.create({
   answerBody: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 22, marginTop: 6 },
   sectionBox: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 10 },
   sectionTitle: { fontFamily: fonts.playfairBold, fontSize: 15 },
-  sectionText: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 19, marginTop: 5 },
+  sectionText: { fontFamily: fonts.inter, fontSize: 14, lineHeight: 22, marginTop: 5 },
   basisWrap: { marginTop: 14, gap: 8 },
   smallHeading: { fontFamily: fonts.interBold, fontSize: 11, textTransform: 'uppercase' },
   remedyBox: { borderWidth: 1, borderRadius: 12, padding: 10 },

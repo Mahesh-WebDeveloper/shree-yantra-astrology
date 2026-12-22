@@ -419,6 +419,23 @@ export function VastuScreen({ navigation }: any) {
         </Text>
       </LinearGradient>
 
+      <Pressable accessibilityRole="button"
+        onPress={() => { hTap(); navigation.navigate('VastuHomePlanner', {width, depth:length, beds:bedrooms, facing}); }}
+        style={({ pressed }) => ({ marginTop:14, borderRadius:20, overflow:'hidden', opacity:pressed?0.85:1 })}>
+        <LinearGradient colors={['#113e40','#215455']} start={{x:0,y:0}} end={{x:1,y:1}}
+          style={{ flexDirection:'row', alignItems:'center', gap:14, padding:16 }}>
+          <Svg width={60} height={72} viewBox="0 0 60 72">
+            <Path d="M2 8H58V68H2ZM2 34H22M22 8V41M22 49V68M34 8V30H58M34 40V68M34 49H58" fill="none" stroke="#ffda8d" strokeWidth={2}/>
+            <Path d="M4 2H56M40 54H54M40 58H54M40 62H54M26 69V58L23 61M26 58L29 61" stroke="#fff7df" fill="none"/>
+          </Svg>
+          <View style={{ flex:1, gap:4 }}>
+            <Text style={{ color:'#ffda8d', fontSize:18, fontWeight:'700' }}>{hi?'नए घर का नक्शा बनाएं':'Plan a new home'}</Text>
+            <Text style={{ color:'#f3f8ed', fontSize:13, lineHeight:20 }}>{hi?'कमरे, सीढ़ियाँ और पार्किंग चुनकर 2D नक्शे देखें।':'Compare 2D layouts with rooms, stairs and parking.'}</Text>
+          </View>
+          <Text style={{fontSize:24,color:'#ffda8d'}}>›</Text>
+        </LinearGradient>
+      </Pressable>
+
       {/* Chapter-by-chapter Vastu course */}
       <Pressable
         onPress={() => { hTap(); navigation.navigate('VastuLearn'); }}

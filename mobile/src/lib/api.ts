@@ -980,7 +980,7 @@ export interface AiAstrologerResponse {
   basis?: DailyPrediction['basis'];
   contextForChat?: Record<string, any>;
 }
-export const askAiAstrologer = (input: KundliInput & { appLanguage?: "hi" | "en"; name?: string; question: string; conversationId?: string | null; previous?: { question: string; answer: string }[] }) =>
+export const askAiAstrologer = (input: KundliInput & { memory?: import('./jyotishiMemory').Notes; birthAccuracy?: number; changed?: string[]; appLanguage?: "hi" | "en"; name?: string; question: string; conversationId?: string | null; previous?: { question: string; answer: string }[] }) =>
   post<AiAstrologerResponse>('/api/ai/ask-astrologer', { ...input, lang: input.appLanguage ?? apiLang, appLanguage: input.appLanguage ?? apiLang }, 'POST', 50000);
 
 // ── User app-data sync (jaap counts, bookmarks, progress, samagri, prefs) ──
@@ -1522,8 +1522,9 @@ export const askVastu = (input: VastuAnalyzeInput & { question: string; analysis
 
 // ── Life Timeline (Vimshottari Dasha — age-wise) ──
 export interface DashaPeriodPhala { effect?: string; good?: string; caution?: string; remedy?: string }
-export interface Antardasha { lord: string; fromAge: number; toAge: number; fromYear: number; toYear: number; current?: boolean }
+export interface Antardasha { start?: string; end?: string; lord: string; fromAge: number; toAge: number; fromYear: number; toYear: number; current?: boolean }
 export interface DashaPeriod {
+  start?: string; end?: string;
   lord: string; years: number; fromAge: number; toAge: number; fromYear: number; toYear: number;
   partial?: boolean; current?: boolean; past?: boolean;
   house?: number | null; sign?: string | null; dignity?: string; nature?: 'favorable' | 'mixed' | 'challenging';

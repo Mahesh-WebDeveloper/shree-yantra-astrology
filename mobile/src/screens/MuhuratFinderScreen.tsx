@@ -1,3 +1,7 @@
+import * as Notifications from 'expo-notifications';
+import { Alert as PlannerAlert } from 'react-native';
+import { ensureAndroidChannel, requestPermission } from '../lib/notifications';
+import { InsightPanel, Copy, Choice, Row } from '../components/InsightPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, Share, Linking, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -65,6 +69,12 @@ function parse12(t?: string) {
   return { h, m: mm };
 }
 const selectedTime = (item: MuhuratItem) => item.time.recommended ?? item.time.abhijit;
+// The existing finder and calendar use Indian civil time.
+function windowStart(item:MuhuratItem){
+  const s=parse12(selectedTime(item)?.start);
+  const {d,m,y}=dmyParts(item.dmy);
+  return s?Date.UTC(y,m-1,d,s.h,s.m)-330*60000:null;
+}
 function buildIcs(item: MuhuratItem, title: string, place: string) {
   const { d, m, y } = dmyParts(item.dmy);
   const s = parse12(selectedTime(item)?.start);
@@ -221,7 +231,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   const eventLocation = route?.params?.eventLocation;
   const [placeText, setPlaceText] = useState<string>(eventLocation?.place || '');
   const [loc, setLoc] = useState<{ place?: string; lat?: number; lng?: number } | null>(eventLocation || null);
-  const [sel, setSel] = useState<'r3' | 'r6' | 'year' | number>('r3');
+  const [sel, setSel] = useState<'r15' | 'r3' | 'r6' | 'year' | number>(route.params?.days===15?'r15':'r3');
   const [birth1, setBirth1] = useState<any>({ dob: null, time: '', placeText: '', loc: null });
   const [birth2, setBirth2] = useState<any>({ dob: null, time: '', placeText: '', loc: null });
   const [reportPlace, setReportPlace] = useState('');
@@ -265,6 +275,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
 
   const periodLabel = useMemo(() => {
     if (pickedDate) return lang === 'hi' ? 'चुनी हुई तारीख का शुभ समय' : 'Recommended time on your date';
+    if (sel === 'r15') return lang==='hi'?'अगले 15 दिन':'Next 15 days';
     if (sel === 'r3') return lang === 'hi' ? 'अगले 3 महीने का सर्वश्रेष्ठ' : 'Best in the next 3 months';
     if (sel === 'r6') return lang === 'hi' ? 'अगले 6 महीने का सर्वश्रेष्ठ' : 'Best in the next 6 months';
     if (sel === 'year') return lang === 'hi' ? `${new Date().getFullYear()} का सर्वश्रेष्ठ मुहूर्त` : `Best Muhurat of ${new Date().getFullYear()}`;
@@ -284,6 +295,10 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
     let payload: any;
     if (pickedDate) {
       payload = { date: fmtDob(pickedDate), toDate: fmtDob(pickedDate) };
+    } else if (sel === 'r15') {
+      const end=new Date(todayStart);
+      end.setDate(end.getDate()+14);
+      payload={date:fmtDob(todayStart),toDate:fmtDob(end)};
     } else if (sel === 'r3' || sel === 'r6') {
       const end = new Date(); end.setMonth(end.getMonth() + (sel === 'r3' ? 3 : 6));
       payload = { toDate: fmtDob(end) };                                                    // next 3 / 6 months from today
@@ -304,6 +319,11 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
       });
       setReportPlace(loc?.place || placeText.trim());
       setReportPeriod(periodLabel);
+      if(sel==='r15'&&!pickedDate){
+        const usable=res.items.filter(it=>(windowStart(it)??0)>Date.now()).slice(0,3);
+        res.items=usable;
+        res.best=usable[0]||null;
+      }
       setResult(res);
       if (res.skipped) setError(lang === 'hi' ? `इस खोज में ${res.skipped} दिन का पंचांग उपलब्ध नहीं था।` : `Panchang unavailable for ${res.skipped} days in this search.`);
       else if (!res.items.length && !res.target) setError(lang === 'hi' ? 'चुनी हुई अवधि में दिन का कोई अनुकूल समय नहीं मिला। कोई और तारीख चुनें।' : 'No suitable daytime window was found. Try another date.');
@@ -346,6 +366,21 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
   };
   // Open the calendar DIRECTLY with the event pre-filled (Google Calendar template
   // URL → opens the calendar app/web ready to save). Falls back to an .ics share.
+  const reminder = async (it:MuhuratItem)=>{
+    const hi=lang==='hi';
+    const when=(windowStart(it)||0)-30*60000;
+    if(!(when>Date.now()))return PlannerAlert.alert(hi?'इस समय में 30 मिनट से कम बाकी हैं।':'Less than 30 minutes remain.');
+    try{
+      await ensureAndroidChannel();
+      if(!await requestPermission())return PlannerAlert.alert(hi?'नोटिफ़िकेशन की अनुमति दें।':'Allow notifications to receive reminders.');
+      await Notifications.scheduleNotificationAsync({
+        identifier:'sy-muhurat-'+categoryKey+'-'+when,
+        content:{title:catTitle,body:(hi?'30 मिनट में शुभ समय · ':'In 30 minutes · ')+reportPlace+' · '+selectedTime(it)?.start,sound:'default'},
+        trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(when),channelId:'sy_general'},
+      });
+      PlannerAlert.alert(hi?'रिमाइंडर लगा दिया गया':'Reminder scheduled',it.dmy+' · '+selectedTime(it)?.start+' IST');
+    }catch{PlannerAlert.alert(hi?'रिमाइंडर नहीं लग पाया।':'Could not schedule reminder.')}
+  };
   const addToCal = async (item?: MuhuratItem | null) => {
     const b = item || result?.best; if (!b || busy) return; setBusy(true);
     try {
@@ -395,7 +430,7 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
           <Text style={[styles.label, { color: theme.gold2 }]}>{lang === 'hi' ? 'कब का मुहूर्त *' : 'When *'}</Text>
           {/* quick range presets */}
           <View style={styles.chipWrap}>
-            {([['r3', lang === 'hi' ? 'अगले 3 महीने' : 'Next 3 months'], ['r6', lang === 'hi' ? 'अगले 6 महीने' : 'Next 6 months'], ['year', lang === 'hi' ? 'इस साल' : 'This year']] as ['r3' | 'r6' | 'year', string][]).map(([v, lbl]) => {
+            {([['r15',lang==='hi'?'अगले 15 दिन':'Next 15 days'],['r3', lang === 'hi' ? 'अगले 3 महीने' : 'Next 3 months'], ['r6', lang === 'hi' ? 'अगले 6 महीने' : 'Next 6 months'], ['year', lang === 'hi' ? 'इस साल' : 'This year']] as ['r15' | 'r3' | 'r6' | 'year', string][]).map(([v, lbl]) => {
               const on = !pickedDate && sel === v;
               return (
                 <Pressable key={v} onPress={() => { hTap(); setPickedDate(null); setSel(v); }} style={[styles.chip, { borderColor: on ? theme.gold1 : theme.cardBorder, backgroundColor: on ? theme.gold1 : (theme.isDark ? 'rgba(233,184,80,0.08)' : '#fff') }]}>
@@ -500,9 +535,24 @@ export function MuhuratFinderScreen({ navigation, route }: any) {
             </View>
           )}
 
+          {!!result.items.length && <InsightPanel title={lang==='hi'?'अपना समय चुनें · IST':'Plan your day · IST'}>
+            {result.items.filter(it=>(windowStart(it)??0)>Date.now()).slice(0,3).map(it=>{
+              const hi=lang==='hi',w=selectedTime(it),rahu=it.time.rahuKaal;
+              const reason=it.breakdown.filter(b=>b.ok&&b.pts>0).slice(0,2).map(b=>hi?b.hi:b.en).join(' · ');
+              return <View key={it.dmy} style={{gap:8,paddingTop:12,borderTopWidth:1,borderColor:theme.cardBorder}}>
+                <Text style={{fontSize:16,color:theme.goldText,fontWeight:'700'}}>{it.dmy} · {w?.start} – {w?.end}</Text>
+                {!!reason&&<Copy>{reason}</Copy>}
+                {it.tara&&<Copy>{hi?'ताराबल · '+it.tara.hi:'Tara bala · '+it.tara.en}</Copy>}
+                {it.chandra&&<Copy>{hi?'चंद्रबल · '+it.chandra.label.hi:'Chandra bala · '+it.chandra.label.en}</Copy>}
+                {rahu&&<Copy>{hi?'राहुकाल':'Rahu Kaal'} · {rahu.start} – {rahu.end}</Copy>}
+                <Row><Choice label={hi?'कैलेंडर':'Calendar'} onPress={()=>addToCal(it)}/>
+                  <Choice active label={hi?'30 मिनट पहले याद दिलाएँ':'Remind 30 min before'} onPress={()=>reminder(it)}/></Row>
+              </View>;
+            })}
+          </InsightPanel>}
           {/* actions */}
           {!!result.best && <View style={styles.actions}>
-            {[['📄', lang === 'hi' ? 'PDF' : 'PDF', sharePdf], ['📤', lang === 'hi' ? 'शेयर' : 'Share', shareText], ['🔔', lang === 'hi' ? 'रिमाइंडर' : 'Reminder', () => addToCal()]].map(([ic, lbl, fn]: any) => (
+            {[['📄', lang === 'hi' ? 'PDF' : 'PDF', sharePdf], ['📤', lang === 'hi' ? 'शेयर' : 'Share', shareText], ['🔔', lang === 'hi' ? 'कैलेंडर' : 'Calendar', () => addToCal()]].map(([ic, lbl, fn]: any) => (
               <Pressable key={lbl} onPress={fn} style={[styles.actBtn, { borderColor: theme.cardBorder, backgroundColor: theme.isDark ? 'rgba(233,184,80,0.08)' : '#fff' }]}>
                 <Text style={styles.actIc}>{ic}</Text><Text style={[styles.actTxt, { color: theme.gold1 }]}>{lbl}</Text>
               </Pressable>

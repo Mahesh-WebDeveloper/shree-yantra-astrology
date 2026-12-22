@@ -48,7 +48,7 @@ async function request(route, system, prompt, timeout, history, factKeys) {
     { role: 'user', content: question }, { role: 'assistant', content: answer },
   ]);
   const responseSchema = { type: 'OBJECT', properties: {
-    topic: { type: 'STRING', enum: ['reading','banter','app','other'] }, reply: { type: 'ARRAY', minItems: 1, maxItems: 2, items: { type: 'STRING' }, description: 'One short paragraph for banter, one or two for readings.' },
+    topic: { type: 'STRING', enum: ['reading','banter','app','other'] }, reply: { type: 'ARRAY', minItems: 1, maxItems: 8, items: { type: 'STRING' }, description: 'Choose the natural length for this question. One item per paragraph.' },
     fact_ids: { type: 'ARRAY', items: { type: 'STRING', ...(factKeys.length && { enum: factKeys }) } }, followUps: { type: 'ARRAY', items: { type: 'STRING' } },
   }, required: ['topic','reply','fact_ids','followUps'] };
   const config = { responseSchema, temperature: 0.7, maxOutputTokens: 1800, responseMimeType: 'application/json' };

@@ -227,7 +227,7 @@ export const HomeRashifalCard = React.memo(function HomeRashifalCard({ predictio
           </View>
           <View style={[styles.reading, { borderLeftColor: accent + '84', backgroundColor: theme.isDark ? '#30203e' : '#fffdfb' }]}>
             <Text style={[styles.body, { fontFamily: bodyFont, color: theme.text }]}
-              numberOfLines={fontScale > 1.25 || !reading ? undefined : 4}>{summary}</Text>
+              numberOfLines={fontScale > 1.25 || !reading ? undefined : 6}>{summary}</Text>
           </View>
           {!!highlights.length && <DailyMetrics items={highlights} accent={accent} tint={theme.isDark ? '#281b35' : '#fffafd'} />}
           <View style={styles.cta}>
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   headerCopy: { flex: 1, minWidth: 0, gap: 3 },
   calendar: { width: 43, height: 43, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: 21, lineHeight: 27 },
-  meta: { fontSize: 12, lineHeight: 17 },
+  meta: { fontSize: 14, lineHeight: 20 },
   arrow: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   panchangArc: { position: 'absolute', top: -93, right: -38 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
@@ -259,16 +259,16 @@ const styles = StyleSheet.create({
   metricHalf: { flexBasis: '46%', flexGrow: 1 },
   metricWide: { flexBasis: '100%' },
   metricLabelRow: { flexDirection: 'row', gap: 5, alignItems: 'center' },
-  metricLabel: { fontSize: 11, lineHeight: 16, flexShrink: 1 },
-  metricValue: { fontSize: 14, lineHeight: 20 },
+  metricLabel: { fontSize: 13, lineHeight: 19, flexShrink: 1 },
+  metricValue: { fontSize: 16, lineHeight: 23 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   noteText: { flex: 1 },
   rashifalCopy: { flex: 1, minWidth: 0, gap: 5 },
   rashifalTitle: { fontSize: 26, lineHeight: 33 },
-  sign: { alignSelf: 'flex-start', fontSize: 11.5, lineHeight: 17, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderRadius: 9 },
+  sign: { alignSelf: 'flex-start', fontSize: 13, lineHeight: 19, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderRadius: 9 },
   zodiac: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   reading: { paddingHorizontal: 11, paddingVertical: 9, borderLeftWidth: 2, borderRadius: 10 },
-  body: { fontSize: 14, lineHeight: 21 },
+  body: { fontSize: 16, lineHeight: 25 },
   cta: { borderRadius: 14, overflow: 'hidden' },
   ctaFill: { minHeight: 47, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   ctaText: { flexShrink: 1, textAlign: 'center', fontSize: 14, lineHeight: 20, color: '#39220f' },

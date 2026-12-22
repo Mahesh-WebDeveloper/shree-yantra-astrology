@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -10,7 +10,7 @@ import { GradientText } from '../components/GradientText';
 import { GoldButton } from '../components/GoldButton';
 import { GoldDatePicker } from '../components/GoldDatePicker';
 import { GoldTimePicker } from '../components/GoldTimePicker';
-import { VedicChart } from '../components/VedicChart';
+import { VargaSlider } from '../components/VargaSlider';
 import { Feather } from '@expo/vector-icons';
 import { BirthPlaceField } from '../components/BirthPlaceField';
 import { CalendarIcon, ClockIcon } from '../components/icons/ProfileIcons';
@@ -471,7 +471,6 @@ type ReportTab = 'chart' | 'dasha' | 'reading' | 'details';
 
 export function BrihatKundliScreen({ navigation }: any) {
   const { theme } = useTheme();
-  const { width } = useWindowDimensions();
   const { lang } = useLang();
   const hi = lang === 'hi';
   const L = (en: string, hindi: string) => hi ? hindi : en;
@@ -572,7 +571,6 @@ export function BrihatKundliScreen({ navigation }: any) {
   const chartOrder = ['D1', 'MOON', 'D9'];
   const orderedCharts = [...charts.filter(item => chartOrder.includes(item.code)).sort((a, b) => chartOrder.indexOf(a.code) - chartOrder.indexOf(b.code)),
     ...charts.filter(item => !chartOrder.includes(item.code))];
-  const chart = charts.find(item => item.code === chartCode) || charts[0];
   const panchang = report?.data.reading?.birthPanchang;
   const birthDateLabel = (value: string) => calendarDate(value)?.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   const dasha = s?.activeDasha;
@@ -658,15 +656,9 @@ export function BrihatKundliScreen({ navigation }: any) {
           </Pressable>)}
         </View>
         {tab === 'chart' && <>
-          {chart && <ShellCard>
+          {orderedCharts.length > 0 && <ShellCard>
             <Text style={[styles.blockTitle, { color: theme.text }]}>{L('Your charts', 'कुंडली चक्र')}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }} contentContainerStyle={{ gap: 8 }}>
-              {orderedCharts.map(item => <Pressable key={item.code} accessibilityRole="tab" accessibilityState={{ selected: chart.code === item.code }}
-                onPress={() => setChartCode(item.code)} style={[styles.smallChip, { borderColor: chart.code === item.code ? theme.gold2 : theme.cardBorder }]}>
-                <Text style={{ color: chart.code === item.code ? theme.goldText : theme.textSoft }}>{L(item.name, item.nameHi || item.code)}</Text>
-              </Pressable>)}
-            </ScrollView>
-            <View style={{ alignItems: 'center' }}><VedicChart key={chart.code} planets={chart.planets} ascendant={chart.ascendantSign} lang={lang} style="north" size={Math.min(width - 72, 360)} /></View>
+            <VargaSlider gochar={report.data.gochar} charts={orderedCharts} code={chartCode} onSelect={setChartCode} lang={lang} />
           </ShellCard>}
           {panchang && <ShellCard><Text style={[styles.blockTitle, { color: theme.text }]}>{L('Panchang at birth', 'जन्म का पंचांग')}</Text>
             <View style={styles.metrics}>
@@ -767,8 +759,6 @@ const styles = StyleSheet.create({
   domainMeta: { fontFamily: fonts.inter, fontSize: 11.5, marginTop: 3 },
   domainText: { fontFamily: fonts.inter, fontSize: 12.5, lineHeight: 18.5, marginTop: 10 },
   domainChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 },
-  smallChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 },
-  smallChipText: { fontFamily: fonts.interSemi, fontSize: 10.5 },
   roadmapGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   roadmap: { width: '48%', borderWidth: 1, borderRadius: 13, padding: 10 },
   roadmapTitle: { flex: 1, minWidth: 0, fontFamily: fonts.interSemi, fontSize: 12 },

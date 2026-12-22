@@ -101,7 +101,7 @@ export const darkTheme: Theme = {
   cardBorder: 'rgba(201,150,46,0.30)',
   text: '#f3e7c4',
   textSoft: '#d8cba8',
-  textMuted: '#9c916f',
+  textMuted: '#bdb193',
   blue: '#4499ff',
   green: '#32cd32',
   saffron: '#ff9900',

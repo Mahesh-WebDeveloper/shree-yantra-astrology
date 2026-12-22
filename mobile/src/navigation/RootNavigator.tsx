@@ -94,7 +94,7 @@ export function RootNavigator() {
       <Stack.Screen name="VedicReading" getComponent={() => require('../screens/VedicReadingScreen').VedicReadingScreen} />
       <Stack.Screen name="LifeTimeline" getComponent={() => require('../screens/LifeTimelineScreen').LifeTimelineScreen} />
       <Stack.Screen name="JanamPatri" getComponent={() => require('../screens/JanamPatriScreen').JanamPatriScreen} />
-      <Stack.Screen name="BrihatKundli" getComponent={() => require('../screens/BrihatKundliScreen').BrihatKundliScreen} />
+      <Stack.Screen name="BrihatKundli" options={{ gestureResponseDistance: 18 }} getComponent={() => require('../screens/BrihatKundliScreen').BrihatKundliScreen} />
       <Stack.Screen name="KundliLearn" getComponent={() => require('../screens/KundliLearnScreen').KundliLearnScreen} />
       <Stack.Screen name="KundliExplore" getComponent={() => require('../screens/KundliExploreScreen').KundliExploreScreen} />
       <Stack.Screen name="ExampleKundli" getComponent={() => require('../screens/ExampleKundliScreen').ExampleKundliScreen} />
@@ -104,6 +104,7 @@ export function RootNavigator() {
       <Stack.Screen name="BabyNames" getComponent={() => require('../screens/BabyNamesScreen').BabyNamesScreen} />
       <Stack.Screen name="Numerology" getComponent={() => require('../screens/NumerologyScreen').NumerologyScreen} />
       <Stack.Screen name="Vastu" getComponent={() => require('../screens/VastuScreen').VastuScreen} />
+      <Stack.Screen name="VastuHomePlanner" getComponent={() => require('../screens/VastuHomePlannerScreen').VastuHomePlannerScreen} />
       <Stack.Screen name="VastuLearn" getComponent={() => require('../screens/VastuLearnScreen').VastuLearnScreen} />
       <Stack.Screen name="PalmReading" getComponent={() => require('../screens/PalmReadingScreen').PalmReadingScreen} />
       <Stack.Screen name="EditProfile" getComponent={() => require('../screens/EditProfileScreen').EditProfileScreen} />

@@ -11,9 +11,10 @@ import { hTap } from '../lib/haptics';
    Reusable: <SpeakButton text={answer} /> ya <SpeakButton text={[a, b, c]} />. */
 const MAX = 3800; // Android TTS per-utterance safe limit
 
-export function SpeakButton({ text, label }: { text: string | string[]; label?: string }) {
+export function SpeakButton({ text, label, speedControl }: { speedControl?: boolean; text: string | string[]; label?: string }) {
   const { theme } = useTheme();
   const { lang } = useLang();
+  const [rate,setRate]=useState(1);
   const [speaking, setSpeaking] = useState(false);
   const ownsSpeech = useRef(false);
 
@@ -35,7 +36,7 @@ export function SpeakButton({ text, label }: { text: string | string[]; label?: 
     setSpeaking(true);
     Speech.speak(full, {
       language: lang === 'hi' ? 'hi-IN' : 'en-IN',
-      rate: lang === 'hi' ? 0.94 : 1.0,
+      rate: rate * (lang === 'hi' ? 0.94 : 1.0),
       pitch: 1.0,
       onDone: finish,
       onStopped: finish,
@@ -48,11 +49,17 @@ export function SpeakButton({ text, label }: { text: string | string[]; label?: 
   const col = speaking ? theme.goldInk : theme.gold1;
 
   return (
+    <>
+    {speedControl && <Pressable accessibilityRole="button" accessibilityLabel={lang==='hi'?'पढ़ने की गति':'Reading speed'} onPress={()=>{
+      if(speaking){void Speech.stop();finish()}
+      setRate(r => r === 1 ? 1.25 : r === 1.25 ? 0.8 : 1);
+    }} style={styles.speedButton}><Text style={[styles.speedLabel, {color:theme.goldText}]}>{rate}×</Text></Pressable>}
     <Pressable
       onPress={toggle}
-      hitSlop={8}
+      hitSlop={speedControl ? {top: 7, bottom: 7} : 8}
       style={({ pressed }) => [
         styles.btn,
+        speedControl && styles.chatButton,
         speaking
           ? { backgroundColor: theme.gold1, borderColor: theme.gold1 }
           : { backgroundColor: theme.isDark ? 'rgba(233,184,80,0.12)' : 'rgba(176,115,22,0.10)', borderColor: theme.cardBorder },
@@ -67,12 +74,17 @@ export function SpeakButton({ text, label }: { text: string | string[]; label?: 
           <Path d="M15.5 8.5a5 5 0 010 7" /><Path d="M18.5 5.5a9 9 0 010 13" />
         </Svg>
       )}
-      <Text style={[styles.label, { color: col }]}>{txt}</Text>
+      <Text style={[styles.label, speedControl && styles.chatLabel, { color: col }]}>{txt}</Text>
     </Pressable>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  speedButton: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
+  speedLabel: { fontFamily: fonts.interSemi, fontSize: 14, lineHeight: 20, includeFontPadding: false },
+  chatButton: { alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  chatLabel: { lineHeight: 20, includeFontPadding: false },
   btn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
   label: { fontFamily: fonts.interSemi, fontSize: 12, letterSpacing: 0.3 },
 });

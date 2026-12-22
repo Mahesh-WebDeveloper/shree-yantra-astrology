@@ -421,12 +421,11 @@ function BreathGlow({ size, anchor, color, reduced }: { size: number; anchor: nu
   );
 }
 
-/** Memoized rows keep live progress updates local to the active period. */
 const PeriodRow = React.memo(function PeriodRow({
-  idx, name, time, tag, tone, isActive, isPast, pct, theme, lang,
+  idx, name, time, tag, tone, isActive, isPast, theme, lang,
 }: {
   idx: number; name: string; time: string; tag: string; tone: ColorKey;
-  isActive: boolean; isPast: boolean; pct: number; theme: Theme; lang: Lang;
+  isActive: boolean; isPast: boolean; theme: Theme; lang: Lang;
 }) {
   const palette = choghadiyaPalette(theme);
   const accent = palette[tone];
@@ -438,11 +437,10 @@ const PeriodRow = React.memo(function PeriodRow({
         styles.row,
         {
           backgroundColor: isActive ? palette.tint.gold : isPast ? palette.inset : palette.tile,
-          borderColor: isActive ? palette.gold : palette.line,
+          borderColor: isActive ? 'transparent' : palette.line,
         },
       ]}
     >
-      {isActive && <View style={[styles.rowEdge, { backgroundColor: palette.gold }]} pointerEvents="none" />}
       <View style={[styles.rowIcon, { backgroundColor: tint }]}>
         <ChoghadiyaSymbol name={name} color={accent} />
       </View>
@@ -456,10 +454,6 @@ const PeriodRow = React.memo(function PeriodRow({
         <Text style={[styles.rowTime, { color: palette.textSoft }]}>{keepTimeTogether(time)}</Text>
       </View>
       <Text style={[styles.rowTag, { color: accent, backgroundColor: tint, fontFamily: strong }]}>{tag}</Text>
-      {/* live progress along the bottom edge of the running period (same fraction as the hero bar) */}
-      {isActive && (
-        <View style={[styles.rowFill, { backgroundColor: accent, width: `${Math.min(100, Math.max(0, pct))}%` }]} pointerEvents="none" />
-      )}
     </View>
   );
 });
@@ -656,7 +650,6 @@ export function ChoghadiyaScreen({ navigation }: any) {
   });
 
   // 8-row list — rows are memoized (<PeriodRow/>) with primitive props, so the
-  // 15s clock tick re-renders only the active row (its pct prop moves)
   const phaseList = phaseTab === 'night' ? nightList : dayList;
 
   const confirmDate = (d: Date) => {
@@ -873,7 +866,6 @@ export function ChoghadiyaScreen({ navigation }: any) {
               tone={p.meta.color}
               isActive={active === p}
               isPast={isToday && p.end.getTime() <= now.getTime()}
-              pct={active === p ? progressPct : 0}
               theme={theme}
               lang={lang}
             />
@@ -1007,9 +999,6 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingRight: 10, paddingLeft: 11, borderRadius: 13, borderWidth: 1, overflow: 'hidden' },
   // 4px accent strip on the left edge — nature visible at a glance
-  rowEdge: { position: 'absolute', left: 0, top: 7, bottom: 7, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
-  // active row's live progress along the bottom edge
-  rowFill: { position: 'absolute', left: 0, bottom: 0, height: 3, borderRadius: 1.5, opacity: 0.6 },
   periodHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 7 },
   nowLabel: { fontSize: 11, lineHeight: 18 },
   rowIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
